@@ -274,7 +274,7 @@ export default function Home() {
             <div className="window__bar">
               <span className="window__title">
                 <img src="/logo.png" width={16} height={16} alt="" />
-                <span className="window__name">Flash STT — Paramètres</span>
+                <span className="window__name">Flash STT - Paramètres</span>
               </span>
               <span className="caption" aria-hidden="true">
                 <svg viewBox="0 0 10 10" width="10" height="10"><path d="M0 5h10" stroke="currentColor" /></svg>

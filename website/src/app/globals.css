@@ -1,4 +1,4 @@
-/* Flash STT — site de présentation, dans le monde de l'app : Fluent Windows 11
+/* Flash STT : site de présentation, dans le monde de l'app : Fluent Windows 11
    sombre (Mica, surfaces en blanc alpha, séparateurs 1px, rayons 4/8px,
    accent #60cdff, Segoe UI Variable). Aucun gradient de marque : seul le fond
    d'écran du bureau de démonstration porte une couleur diffuse. */
@@ -106,7 +106,7 @@ figure {
   top: 12px;
 }
 
-/* — Contrôles — */
+/* Contrôles */
 .accent-btn {
   display: inline-flex;
   flex-direction: column;
@@ -200,7 +200,7 @@ kbd {
     transform 90ms ease;
 }
 
-/* — Navigation (acrylique, comme une barre Windows 11) — */
+/* Navigation (acrylique, comme une barre Windows 11) */
 .nav {
   position: sticky;
   top: 0;
@@ -255,7 +255,7 @@ kbd {
   gap: 8px;
 }
 
-/* — Héros : le bureau Windows 11 — */
+/* Héros : le bureau Windows 11 */
 main {
   max-width: 1280px;
   margin-inline: auto;
@@ -625,7 +625,7 @@ main {
   font-size: 0.75rem;
 }
 
-/* — Sections — */
+/* Sections */
 .section {
   margin-top: clamp(80px, 10vw, 136px);
   scroll-margin-top: 72px;
@@ -1224,7 +1224,7 @@ main {
 }
 
 
-/* — Mise en page immersive (plein écran) — */
+/* Mise en page immersive (plein écran) */
 body {
   overflow-x: clip;
 }
@@ -1432,7 +1432,7 @@ main {
   transform: none;
 }
 
-/* — Adaptation — */
+/* Adaptation */
 @media (max-width: 1040px) {
   .nav__links {
     display: none;
@@ -1520,7 +1520,7 @@ main {
 }
 
 
-/* — Immersif : adaptations — */
+/* Immersif : adaptations */
 @media (max-width: 1040px) {
   .nav {
     grid-template-columns: 1fr auto;

@@ -112,7 +112,7 @@ export function HeroDemo({ children }: { children: ReactNode }) {
           <div className="window__bar">
             <span className="window__title">
               <span className="window__name">
-                {scene.file} — {scene.app}
+                {scene.file} - {scene.app}
               </span>
             </span>
             <CaptionButtons />

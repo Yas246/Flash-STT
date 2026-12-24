@@ -12,14 +12,14 @@ const fallback = Open_Sans({
 });
 
 const description =
-  "Appuie sur un raccourci, parle : Flash STT tape ton texte dans l'application ouverte. Transcription vocale 100 % locale pour Windows, gratuite et open source.";
+  "Appuie sur un raccourci, parle : Flash STT écrit ton texte dans l'application ouverte. Transcription vocale 100 % locale pour Windows, gratuite et open source.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE.url),
-  title: "Flash STT — ta voix devient texte, sur ton PC",
+  title: "Flash STT : ta voix devient texte, sur ton PC",
   description,
   openGraph: {
-    title: "Flash STT — ta voix devient texte, sur ton PC",
+    title: "Flash STT : ta voix devient texte, sur ton PC",
     description,
     type: "website",
     locale: "fr_FR",

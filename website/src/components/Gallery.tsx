@@ -72,7 +72,7 @@ export function Gallery({ version }: { version: string }) {
         </div>
       </div>
       <figcaption>
-        <strong>{page.label}</strong> — {page.text}
+        <strong>{page.label}.</strong> {page.text}
       </figcaption>
     </figure>
   );
