@@ -1,0 +1,21 @@
+// Déploiement Cloudflare (Workers + fichiers statiques), construit à chaque
+// push par Workers Builds depuis le dossier website/ :
+//   build : npm run build  (export statique Next.js dans out/)
+//   deploy : npx wrangler deploy
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "flash-stt",
+  "main": "worker/index.js",
+  "compatibility_date": "2026-12-01",
+  // Adresse publique flash-stt.<compte>.workers.dev activée.
+  "workers_dev": true,
+  "preview_urls": true,
+  "assets": {
+    "directory": "./out",
+    "binding": "ASSETS",
+    "not_found_handling": "404-page"
+  },
+  // L'installeur, stocké dans R2 et servi par /telecharger/<fichier>.exe.
+  "r2_buckets": [{ "binding": "DOWNLOADS", "bucket_name": "flash-stt" }],
+  "observability": { "enabled": true }
+}

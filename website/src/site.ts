@@ -3,12 +3,14 @@ export const SITE = {
   name: "Flash STT",
   version: "3.1.0",
   installerSize: "553 Mo",
-  // Téléchargement direct : à remplacer par l'URL Cloudflare R2 une fois le
-  // bucket créé. En attendant, la page des versions GitHub.
-  downloadUrl: "https://github.com/Yas246/Flash-STT/releases/latest",
+  // Téléchargement direct depuis Cloudflare R2, servi par le Worker
+  // (worker/index.js) sur l'adresse du site, avec reprise possible.
+  downloadUrl: "/telecharger/Flash-STT-Setup-x64.exe",
+  // Le même fichier dans la dernière release GitHub (nom stable).
+  githubDownloadUrl: "https://github.com/Yas246/Flash-STT/releases/latest/download/Flash-STT-Setup-x64.exe",
   githubUrl: "https://github.com/Yas246/Flash-STT",
   // Adresse publique du site (aperçus de partage). À ajuster au domaine final.
-  url: process.env.NEXT_PUBLIC_SITE_URL ?? "https://flash-stt.pages.dev",
+  url: process.env.NEXT_PUBLIC_SITE_URL ?? "https://flash-stt.bigwabi01.workers.dev",
 };
 
 /** Catalogue réel de l'app (src-tauri/src/models.rs), tailles en Mo. */
