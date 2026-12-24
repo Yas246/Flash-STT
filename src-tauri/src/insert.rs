@@ -1,6 +1,7 @@
 //! Insertion de texte par simulation de frappe clavier (SendInput Unicode).
 //!
-//! Le presse-papier n'est jamais touché — c'est le mode par défaut du v3.
+//! Dans ce mode, le presse-papier n'est jamais touché (le mode par défaut
+//! est le collage via le presse-papier, voir InsertionMode).
 //! Les caractères sont envoyés en UTF-16 (surrogates inclus pour les emoji).
 
 use std::time::Duration;

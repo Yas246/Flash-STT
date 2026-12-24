@@ -1,4 +1,4 @@
-//! Commands Tauri — surface exposée au frontend.
+//! Commands Tauri, surface exposée au frontend.
 
 use std::sync::{Arc, Mutex, RwLock};
 use tauri::{Manager, State};
@@ -666,7 +666,7 @@ pub fn transcribe_file(app: tauri::AppHandle, state: State<'_, ManagedState>, pa
     let app2 = app.clone();
     let path2 = path.clone();
     std::thread::spawn(move || {
-        // FSM refusée si une dictée est en cours — sinon décode et transcrit.
+        // FSM refusée si une dictée est en cours, sinon décode et transcrit.
         let result = (|| -> Result<String, String> {
             let samples = crate::audio::decode_file_to_16k(std::path::Path::new(&path2))?;
             if samples.is_empty() {

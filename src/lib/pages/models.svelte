@@ -70,7 +70,7 @@
       }
       if (d.error === "annulé" || d.error === "annule") {
         // Annulation : le .part est supprimé côté backend, on repart du bouton
-        // Télécharger — pas une erreur à afficher.
+        // Télécharger, pas une erreur à afficher.
         const p = { ...progress };
         delete p[d.id];
         progress = p;
@@ -246,7 +246,7 @@
 {/each}
 
 <div class="card">
-  <h2>Plus de modèles — Hugging Face</h2>
+  <h2>Plus de modèles sur Hugging Face</h2>
   <p class="desc" style="margin: 0 0 10px">
     La liste ci-dessous est récupérée en ligne automatiquement : tous les repos
     compatibles whisper.cpp. Utilise la recherche pour affiner.

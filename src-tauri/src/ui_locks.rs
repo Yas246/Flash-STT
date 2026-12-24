@@ -1,5 +1,5 @@
 //! Verrous de régression UI : assertions de structure sur les fichiers
-//! frontend (pas de framework DOM test ici — on verrouille en lisant les
+//! frontend (pas de framework DOM test ici, on verrouille en lisant les
 //! sources). Chaque régression déjà corrigée une fois doit rester fixée.
 
 use std::path::Path;
@@ -32,7 +32,7 @@ mod tests {
 
     /// L'accent choisi doit teinter tout le pop-up : dot d'enregistrement ET
     /// jauge de niveau audio. La jauge a déjà régressé une fois vers #e5484d
-    /// en dur — verrouillée maintenant.
+    /// en dur, verrouillée maintenant.
     #[test]
     fn overlay_accent_on_meter_and_dot() {
         let src = read("../src/lib/Overlay.svelte");
@@ -81,7 +81,7 @@ mod tests {
     }
 
     /// La prévisualisation est un INSTANTANÉ : l'overlay remplace le texte
-    /// affiché. Il le concaténait — le stream natif aurait montré
+    /// affiché. Il le concaténait, le stream natif aurait montré
     /// « Bonjour Bonjour comment Bonjour comment… ».
     #[test]
     fn overlay_replaces_preview_text() {

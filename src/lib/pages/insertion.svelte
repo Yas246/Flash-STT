@@ -65,7 +65,7 @@
       <div>
         <div class="label">Délai avant insertion</div>
         <div class="desc">
-          {settings.insert_delay_ms} ms — laisse l'app cible reprendre le focus
+          {settings.insert_delay_ms} ms : laisse l'app cible reprendre le focus
           après l'overlay. Augmente si des collages sont « avalés ».
         </div>
       </div>

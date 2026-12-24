@@ -84,7 +84,7 @@
     <div class="row">
       <div>
         <div class="label">Silence avant arrêt</div>
-        <div class="desc">{(settings.silence_duration_ms / 1000).toFixed(1)} s — mode Auto seulement.</div>
+        <div class="desc">{(settings.silence_duration_ms / 1000).toFixed(1)} s, mode Auto seulement.</div>
       </div>
       <input
         type="range" min="500" max="5000" step="100"

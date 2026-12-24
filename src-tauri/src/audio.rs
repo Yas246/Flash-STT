@@ -1,4 +1,4 @@
-//! Capture audio via cpal — pattern thread-owner.
+//! Capture audio via cpal, pattern thread-owner.
 //!
 //! `cpal::Stream` n'est pas `Send` : il est créé, joué et détruit dans un
 //! thread dédié qui ne reçoit qu'une commande `Stop`. Le buffer d'échantillons
@@ -137,7 +137,7 @@ impl AudioCapture {
                     let channels = cfg.channels() as usize;
                     // Les chunks du callback partent à 16 kHz : le streaming
                     // natif et la prévisualisation les donnent tels quels au
-                    // modèle. Seul `stop()` rééchantillonnait — un micro à
+                    // modèle. Seul `stop()` rééchantillonnait, un micro à
                     // 48 kHz fournissait de la parole ralentie ×3 (texte vide).
                     let mut to16k = Downsampler::new(rate, 16000);
 
@@ -333,7 +333,7 @@ mod tests {
             match AudioCapture::start(move |_, chunk| { total_cb.fetch_add(chunk.len(), Ordering::Relaxed); }, None) {
                 Ok(c) => c,
                 Err(e) => {
-                    eprintln!("pas de micro ({e}) — skippé");
+                    eprintln!("pas de micro ({e}) : skippé");
                     return;
                 }
             };
@@ -351,7 +351,7 @@ mod tests {
     }
 }
 
-/// Décode n'importe quel fichier audio (mp3, m4a, ogg, flac, wav — symphonia)
+/// Décode n'importe quel fichier audio (mp3, m4a, ogg, flac, wav, symphonia)
 /// vers mono f32 16 kHz, prêt pour whisper/Nemotron.
 pub fn decode_file_to_16k(path: &std::path::Path) -> Result<Vec<f32>, String> {
     use symphonia::core::audio::SampleBuffer;

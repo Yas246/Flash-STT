@@ -8,7 +8,7 @@ Rust + Tauri v2 (WebView2) · moteur transcribe.cpp (ggml, CUDA) · UI Svelte 5.
 
 ## Fonctionnalités
 
-- **Hotkey globale** `Ctrl+Espace` (configurable) — modes manuel (défaut :
+- **Hotkey globale** `Ctrl+Espace` (configurable), modes manuel (défaut :
   second appui pour arrêter), VAD (arrêt auto après 1,5 s de silence) ou
   push-to-talk. `Échap` annule
   l'enregistrement. `Ctrl+Shift+P` met en pause : modèle déchargé, hotkey
@@ -36,7 +36,7 @@ Rust + Tauri v2 (WebView2) · moteur transcribe.cpp (ggml, CUDA) · UI Svelte 5.
 - Node.js + Rust (toolchain MSVC)
 - **CUDA Toolkit 12.x** dans `C:\Program Files\NVIDIA GPU Computing Toolkit\CUDA\`
   (le build prend automatiquement la version la plus récente installée)
-- **LLVM** dans `C:\Program Files\LLVM` (libclang pour bindgen — voir
+- **LLVM** dans `C:\Program Files\LLVM` (libclang pour bindgen, voir
   `src-tauri/.cargo/config.toml`)
 
 ### DLL CUDA

@@ -225,7 +225,7 @@ mod tests {
     #[test]
     fn sortformer_runs_on_real_audio() {
         let Some(path) = std::env::var_os("FLASHSTT_TEST_DIARIZE").map(std::path::PathBuf::from) else {
-            eprintln!("FLASHSTT_TEST_DIARIZE absent — skippé");
+            eprintln!("FLASHSTT_TEST_DIARIZE absent : skippé");
             return;
         };
         let pcm = crate::transcriber::test_support::load_wav_16k();

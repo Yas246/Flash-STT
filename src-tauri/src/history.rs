@@ -1,4 +1,4 @@
-//! Historique des dictées — SQLite (appdata/flashstt.db).
+//! Historique des dictées, SQLite (appdata/flashstt.db).
 //! La recherche normalise accents et casse : "ca" trouve "ça".
 
 use rusqlite::Connection;

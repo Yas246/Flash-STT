@@ -212,7 +212,7 @@
       <Languages size={16} strokeWidth={1.5} class="ic" />
       <div class="grow">
         <div class="label">Prévisualisation fenêtre glissante (expérimental)</div>
-        <div class="desc">Pour les modèles batch (Whisper .bin) : texte indicatif recalculé sur les dernières secondes — approximatif. Les modèles streaming (Nemotron GGUF) affichent TOUJOURS leur prévisualisation mot à mot native, sans ce réglage.</div>
+        <div class="desc">Pour les modèles batch (Whisper .bin) : texte indicatif recalculé sur les dernières secondes (approximatif). Les modèles streaming (Nemotron GGUF) affichent TOUJOURS leur prévisualisation mot à mot native, sans ce réglage.</div>
       </div>
       <button
         aria-label="Prévisualisation en direct"
@@ -225,7 +225,7 @@
       <Cpu size={16} strokeWidth={1.5} class="ic" />
       <div class="grow">
         <div class="label">Accélération GPU</div>
-        <div class="desc">Modèles Whisper (.bin) et GGUF via transcribe.cpp — CUDA natif, un seul moteur unifié. Auto : GPU si présent, sinon CPU. Les modèles Nemotron/Parakeet ONNX tournent sur CPU (optimisé).</div>
+        <div class="desc">Modèles Whisper (.bin) et GGUF via transcribe.cpp : CUDA natif, un seul moteur unifié. Auto : GPU si présent, sinon CPU. Les modèles Nemotron/Parakeet ONNX tournent sur CPU (optimisé).</div>
       </div>
       <FluentSelect
         value={settings.engine_backend}
@@ -441,7 +441,7 @@
       <ScrollText size={16} strokeWidth={1.5} class="ic" />
       <div class="grow">
         <div class="label">Niveau de log</div>
-        <div class="desc">Debug = détaillé (FSM, threads) — utile pour diagnostiquer.</div>
+        <div class="desc">Debug = détaillé (FSM, threads), utile pour diagnostiquer.</div>
       </div>
       <FluentSelect
         value={settings.log_level}

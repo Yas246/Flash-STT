@@ -38,7 +38,7 @@ parakeet-rs = "0.4"
 ureq = { version = "2", features = ["tls", "json"] }
 windows = { version = "0.58", features = ["Win32_Foundation", "Win32_Media_Audio", "Win32_UI_Input_KeyboardAndMouse", "Win32_System_SystemInformation"] }
 # Un SEUL ggml statique dans l'exe (conflit de symboles si deux crates ggml :
-# la première lib liée sert tous les symboles — registre CUDA jamais vu).
+# la première lib liée sert tous les symboles, registre CUDA jamais vu).
 # CUDA activé ici ; les .bin ET les .gguf passent par transcribe.cpp.
 transcribe-cpp = { version = "0.6.0", default-features = false, features = ["cuda"] }
 
@@ -46,7 +46,7 @@ transcribe-cpp = { version = "0.6.0", default-features = false, features = ["cud
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration
 [profile.release]
 codegen-units = 1
-lto = "thin" # full-LTO tué par OOM 3× sur cette machine (16 Go partagés) — thin : fiable, ~2 % de différence
+lto = "thin" # full-LTO tué par OOM 3× sur cette machine (16 Go partagés), thin : fiable, ~2 % de différence
 opt-level = 3
 panic = "abort"
 strip = true

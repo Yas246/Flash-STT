@@ -1,6 +1,6 @@
 //! DictationEngine : orchestre FSM → capture → transcription → insertion.
 //!
-//! Découplé de Tauri via l'`Emitter` injectable — testable sans UI ni micro
+//! Découplé de Tauri via l'`Emitter` injectable, testable sans UI ni micro
 //! (fakes `Transcriber`/`Inserter` en tests).
 
 use std::path::PathBuf;
@@ -115,7 +115,7 @@ pub struct DictationEngine {
     last_duration: Mutex<u64>,
     last_used: Mutex<std::time::Instant>,
     /// AppHandle optionnel : unregister du raccourci Échap à la fin de
-    /// l'enregistrement (register conditionnel — ne pas voler Échap au reste
+    /// l'enregistrement (register conditionnel, ne pas voler Échap au reste
     /// du système hors enregistrement).
     app: std::sync::RwLock<Option<tauri::AppHandle>>,
     /// Workers de streaming natif qui n'ont pas encore rendu le transcriber
@@ -204,7 +204,7 @@ impl DictationEngine {
     }
 
     /// Suspend le système : modèle déchargé, FSM Paused (la hotkey d'enregistrement
-    /// est désactivée par l'appelant — la hotkey de pause reste active).
+    /// est désactivée par l'appelant, la hotkey de pause reste active).
     pub fn pause(&self) {
         self.fsm.force_state(SystemState::Paused, "system paused");
         self.unload_model();
@@ -304,7 +304,7 @@ impl DictationEngine {
 
     pub fn request_start(self: &Arc<Self>) -> Result<(), String> {
         // Modèle absent (ex. Small par défaut, jamais téléchargé) : ne pas
-        // faire parler l'utilisateur pour rien — on l'envoie le télécharger.
+        // faire parler l'utilisateur pour rien, on l'envoie le télécharger.
         let model = self.settings.read().unwrap_or_else(std::sync::PoisonError::into_inner).model_name.clone();
         if !self.model_installed(&model) {
             crate::sounds::play(crate::sounds::SoundKind::Reject);
@@ -378,7 +378,7 @@ impl DictationEngine {
         };
         *self.last_duration.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = session.started_at.elapsed().as_millis() as u64;
         // Streaming natif : le worker a l'audio en direct. On l'arrête et sa
-        // conclusion part dans un thread — le caller n'attend pas.
+        // conclusion part dans un thread, le caller n'attend pas.
         if let Some(stream) = session.stream.take() {
             let audio = std::mem::take(&mut session.partial_buf);
             let _ = session.capture.stop();
@@ -405,7 +405,7 @@ impl DictationEngine {
     }
 
     /// Échap pendant l'enregistrement : jette la session SANS transcrire ni
-    /// insérer — retour direct à Idle.
+    /// insérer, retour direct à Idle.
     pub fn request_cancel(&self) -> Result<(), String> {
         self.unregister_escape();
         let session = self.session.lock().unwrap_or_else(std::sync::PoisonError::into_inner).take();
@@ -413,7 +413,7 @@ impl DictationEngine {
             return Err("Aucun enregistrement en cours".into());
         };
         // Streaming natif : stoppe le worker (il conclut et rend le modèle au
-        // cache) — le résultat est jeté, on annule.
+        // cache), le résultat est jeté, on annule.
         if let Some(stream) = session.stream.take() {
             stream.stop.store(true, Ordering::Relaxed);
         }
@@ -567,8 +567,8 @@ impl DictationEngine {
         self.finish_dictation(text, samples)
     }
 
-    /// Fin commune d'une dictée (batch ou stream natif) : insère le texte —
-    /// ou signale le silence — remet la FSM à Idle, joue le son, écrit
+    /// Fin commune d'une dictée (batch ou stream natif) : insère le texte,
+    /// ou signale le silence, remet la FSM à Idle, joue le son, écrit
     /// l'historique et, si la collecte est activée, conserve la paire
     /// audio/texte (`audio` : la dictée complète à 16 kHz).
     fn finish_dictation(&self, text: String, audio: &[f32]) -> Result<String, String> {
@@ -632,7 +632,7 @@ impl DictationEngine {
     /// Termine une dictée en streaming natif et renvoie son texte final.
     /// Bloquant mais court : attend la conclusion du worker, puis, s'il n'a
     /// pas traité toute la dictée ou n'a rien produit, re-transcrit l'audio
-    /// complet en batch — une dictée n'est jamais perdue.
+    /// complet en batch, une dictée n'est jamais perdue.
     fn end_native_stream(&self, stream: NativeStream, audio: &[f32]) -> String {
         stream.stop.store(true, Ordering::Relaxed);
         let deadline = std::time::Instant::now() + Duration::from_secs(15);
@@ -643,7 +643,7 @@ impl DictationEngine {
                 break;
             }
             if std::time::Instant::now() > deadline {
-                log::warn!("stream natif sans résultat sous 15 s — repli batch");
+                log::warn!("stream natif sans résultat sous 15 s, repli batch");
                 break;
             }
             std::thread::sleep(Duration::from_millis(20));
@@ -771,7 +771,7 @@ impl DictationEngine {
                 std::thread::sleep(std::time::Duration::from_millis(50));
                 let mut guard = me.session.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
                 let Some(sess) = guard.as_mut() else {
-                    return; // session terminée — watcher s'arrête
+                    return; // session terminée, watcher s'arrête
                 };
                 // Streaming partiel : toutes les 2 s, transcrit une fenêtre
                 // glissante des ~10 dernières secondes (un fragment isolé trop
@@ -785,7 +785,7 @@ impl DictationEngine {
                     && sess.partial_buf.len() > 48000
                     && sess.stream.is_none()
                 // Streaming natif actif : le worker possède le transcriber et
-                // émet déjà les partiels — le watcher batch ne doit PAS
+                // émet déjà les partiels, le watcher batch ne doit PAS
                 // recharger le modèle ni transcrire en parallèle.
                 {
                     let start = sess.partial_buf.len().saturating_sub(160_000); // 10 s @16 kHz
@@ -818,7 +818,7 @@ impl DictationEngine {
                         }
                         if let Some(t) = guard.as_mut() {
                             // Modèles streaming (Nemotron ONNX) : transcribe()
-                            // alimente un état accumulé interne — un partiel ici
+                            // alimente un état accumulé interne, un partiel ici
                             // polluerait le flush final. Pas de preview pour eux.
                             if t.is_streaming() {
                                 return;
@@ -849,7 +849,7 @@ impl DictationEngine {
                     return;
                 }
 
-                // Auto-stop VAD (mode Auto uniquement — le mode est figé au start).
+                // Auto-stop VAD (mode Auto uniquement, le mode est figé au start).
                 let event = sess.vad.push_frame(sess.last_rms);
                 if sess.last_rms >= sess.vad.threshold() {
                     sess.saw_speech = true;

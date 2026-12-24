@@ -1,7 +1,7 @@
 //! Transcription whisper.cpp derrière le trait `Transcriber`.
 //!
 //! Note : le modèle est chargé à chaque dictée en Phase 1 (load + transcribe +
-//! drop) — un cache de modèle chargé en continu arrivera en Phase 2/3.
+//! drop), un cache de modèle chargé en continu arrivera en Phase 2/3.
 
 use std::path::Path;
 use thiserror::Error;
@@ -59,7 +59,7 @@ pub trait Transcriber: Send {
     }
 
     /// Streaming natif cache-aware (Nemotron GGUF) : le modèle consomme
-    /// l'audio par chunks et maintient son contexte — texte incrémental propre
+    /// l'audio par chunks et maintient son contexte, texte incrémental propre
     /// sans re-transcription (impossible avec un modèle batch comme Whisper).
     fn supports_native_streaming(&self) -> bool {
         false
@@ -70,7 +70,7 @@ pub trait Transcriber: Send {
     /// - `audio_rx` : chunks 16 kHz mono poussés par le callback de capture ;
     /// - `stop` : mis à true par l'engine à la fin de l'enregistrement ;
     /// - `on_preview` : instantané du texte courant (committed + tentative),
-    ///   à afficher EN REMPLACEMENT du précédent — pas un delta.
+    ///   à afficher EN REMPLACEMENT du précédent, pas un delta.
     fn run_native_stream(
         &mut self,
         _audio_rx: std::sync::mpsc::Receiver<Vec<f32>>,
@@ -232,14 +232,14 @@ impl GgufTranscriber {
         };
         // Pas de buffer interne : chaque appel transcrit exactement les
         // échantillons reçus (le buffer d'origine s'accumulait entre dictées
-        // et partiels — résultat vide/n'importe quoi dès la 2e dictée).
+        // et partiels, résultat vide/n'importe quoi dès la 2e dictée).
         let result = match self.session.run(samples, &opts) {
             Ok(r) => r,
             // Certains modèles (ex. GGUF Nemotron, biaisé EN) rejettent la
             // langue choisie : on retombe sur l'autodétection du modèle.
             Err(e) if e.to_string().contains("unsupported language") => {
                 log::warn!(
-                    "Langue {:?} non supportée par ce modèle — bascule en autodétection",
+                    "Langue {:?} non supportée par ce modèle, bascule en autodétection",
                     self.language
                 );
                 self.session
@@ -437,7 +437,7 @@ mod engine_tests {
                 .map(PathBuf::from)
                 .unwrap_or_default();
             if dir.as_os_str().is_empty() {
-                eprintln!("modèle Nemotron absent — skippé");
+                eprintln!("modèle Nemotron absent : skippé");
                 return;
             }
         }
@@ -459,7 +459,7 @@ mod engine_tests {
         assert!(expect_recognized(&full), "transcription Nemotron inattendue: {full:?}");
     }
 
-    /// Nemotron GGUF (transcribe.cpp) — détecte le cache HF partagé.
+    /// Nemotron GGUF (transcribe.cpp), détecte le cache HF partagé.
     #[test]
     fn gguf_nemotron_transcribes_known_speech() {
         let cache = std::env::var("USERPROFILE")
@@ -483,12 +483,12 @@ mod engine_tests {
             }
         }
         let Some(path) = gguf else {
-            eprintln!("GGUF Nemotron absent du cache — skippé");
+            eprintln!("GGUF Nemotron absent du cache : skippé");
             return;
         };
         eprintln!("GGUF utilisé: {}", path.display());
         let samples = load_wav_16k();
-        // Compare Auto (GPU si dispo) vs CPU forcé — un modèle streaming peut
+        // Compare Auto (GPU si dispo) vs CPU forcé, un modèle streaming peut
         // échouer silencieusement sur GPU (GTX 1650 sans tensor cores).
         let mut auto = GgufTranscriber::new(&path, false, false, None).unwrap();
         let out_auto = auto.transcribe(&samples).unwrap_or_default();
@@ -507,7 +507,7 @@ mod engine_tests {
         assert!(expect_recognized(&out_fr), "fallback langue fr: {out_fr:?}");
     }
 
-    /// .bin (whisper.cpp) via transcribe.cpp — un seul ggml dans l'exe, CUDA natif.
+    /// .bin (whisper.cpp) via transcribe.cpp, un seul ggml dans l'exe, CUDA natif.
     /// Backend Auto = GPU si présent. Affiche le backend réellement utilisé.
     #[test]
     fn bin_backend_and_transcription() {
@@ -517,7 +517,7 @@ mod engine_tests {
         crate::logging::init(&log_path, log::LevelFilter::Info);
         let path = std::env::var("FLASHSTT_TEST_MODEL").unwrap_or_default();
         if path.is_empty() {
-            eprintln!("FLASHSTT_TEST_MODEL non défini — skippé");
+            eprintln!("FLASHSTT_TEST_MODEL non défini : skippé");
             return;
         }
         let mut t = GgufTranscriber::new_bin(Path::new(&path), false, false, Some("fr".into()))
@@ -540,7 +540,7 @@ mod engine_tests {
     fn cached_transcriber_survives_partials_and_repeat() {
         let path = std::env::var("FLASHSTT_TEST_MODEL").unwrap_or_default();
         if path.is_empty() {
-            eprintln!("FLASHSTT_TEST_MODEL non défini — skippé");
+            eprintln!("FLASHSTT_TEST_MODEL non défini : skippé");
             return;
         }
         let samples = load_wav_16k();
@@ -685,7 +685,7 @@ pub(crate) mod test_support {
             }
         }
         if gguf.is_none() {
-            eprintln!("GGUF Nemotron absent du cache — skippé");
+            eprintln!("GGUF Nemotron absent du cache : skippé");
         }
         gguf
     }

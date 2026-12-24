@@ -1,5 +1,5 @@
 //! Sons de feedback synthétisés (WAV PCM16 en mémoire) + PlaySound winmm.
-//! Aucun fichier embarqué — chaque son est généré par oscillateur avec fade.
+//! Aucun fichier embarqué, chaque son est généré par oscillateur avec fade.
 
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 

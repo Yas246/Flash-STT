@@ -1,23 +1,23 @@
 # Le seul libclang natif de ce poste (C:/mingw64/bin) génère des bindings
-# bindgen incorrects — on force le libclang LLVM officiel.
+# bindgen incorrects, on force le libclang LLVM officiel.
 [env]
 LIBCLANG_PATH = "C:\\Program Files\\LLVM\\bin"
 
 # Ninja au lieu de Visual Studio pour le build CMake de transcribe-cpp-sys :
 # le générateur VS compile les ~190 fichiers CUDA de ggml-cuda UN PAR UN
-# (MSBuild ne parallélise pas les .cu d'un même projet) — plusieurs heures en
+# (MSBuild ne parallélise pas les .cu d'un même projet), plusieurs heures en
 # release multi-archi. Ninja les compile en parallèle.
 # NB : changer de générateur exige un dossier de build CMake vierge :
 #   cargo clean -p transcribe-cpp-sys [--release]
 CMAKE_GENERATOR = "Ninja"
 # Plafond de compilations simultanées (pool Ninja) : un nvcc sur les
-# template-instances fattn prend 1-2 Go de RAM — 12 en parallèle sur 16 Go =
+# template-instances fattn prend 1-2 Go de RAM, 12 en parallèle sur 16 Go =
 # OOM. CMAKE_ARGS est lu en plus de TRANSCRIBE_CMAKE_ARGS, qui reste libre
 # pour les args de distribution du build release.
 CMAKE_ARGS = "-DCMAKE_JOB_POOLS=compile=6 -DCMAKE_JOB_POOL_COMPILE=compile"
 
 # NB : les args CMake de DISTRIBUTION (GGML_NATIVE=OFF + CUDA multi-archi) ne
-# vont PAS ici — ils toucheraient aussi le debug (recompil nvcc multi-archi
+# vont PAS ici, ils toucheraient aussi le debug (recompil nvcc multi-archi
 # inutile et OOM répétitif). Ils sont passés uniquement au build release :
 #   npm run tauri build  avec
 #   TRANSCRIBE_CMAKE_ARGS="-DGGML_NATIVE=OFF -DCMAKE_CUDA_ARCHITECTURES=75-real;86-real;89-real;120-real;75-virtual"

@@ -2,7 +2,7 @@
 //! le micro, mixés en 16 kHz mono.
 //!
 //! Loopback : sous WASAPI, cpal active le mode loopback quand on ouvre un flux
-//! d'ENTRÉE sur un périphérique de SORTIE — on capte ce qui sort des
+//! d'ENTRÉE sur un périphérique de SORTIE, on capte ce qui sort des
 //! haut-parleurs / du casque, sans pilote virtuel.
 //!
 //! Piège : en loopback, Windows n'envoie AUCUN paquet tant que rien ne joue.

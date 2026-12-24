@@ -177,7 +177,7 @@
           {session.diarizing ? "Identification des intervenants…" : session.running ? "Session en cours" : "Prêt"}
         </div>
         <div class="desc">
-          Raccourci <span class="kbd">{settings.hotkey_session}</span> — le texte s'affiche ici, il n'est pas tapé dans l'app au focus.
+          Raccourci <span class="kbd">{settings.hotkey_session}</span> : le texte s'affiche ici, il n'est pas tapé dans l'app au focus.
         </div>
       </div>
       <button

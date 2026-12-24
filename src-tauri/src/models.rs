@@ -26,7 +26,7 @@ pub fn catalog() -> Vec<ModelInfo> {
         ("ggml-large-v3-turbo-q5_0.bin", "Large v3 Turbo Q5_0 (recommandé)", "Le meilleur rapport qualité/vitesse : même précision que Large v3 Turbo, 2,5x plus rapide sur GPU NVIDIA, 1 Go de VRAM en moins (576 Mo). Idéal en dictée.", 574),
         ("ggml-small.bin", "Small", "Très bonne qualité de transcription française, rapide même sur CPU. Le léger de référence.", 466),
         ("ggml-large-v3-turbo.bin", "Large v3 Turbo", "Qualité quasi maximale (FP16), 8x plus rapide que Large. GPU conseillé.", 809),
-        ("ggml-large-v3.bin", "Large v3", "La meilleure qualité Whisper. Lourd et lent sur CPU — GPU fortement conseillé.", 3100),
+        ("ggml-large-v3.bin", "Large v3", "La meilleure qualité Whisper. Lourd et lent sur CPU, GPU fortement conseillé.", 3100),
         ("ggml-medium.bin", "Medium", "Qualité supérieure, plus lent. Pour un usage sans contrainte de temps.", 1533),
         ("ggml-base.bin", "Base", "Rapide, qualité correcte pour usage simple. Bon compromis CPU modeste.", 145),
         ("ggml-tiny.bin", "Tiny", "Ultra rapide, qualité basique. Idéal pour tester ou machine très modeste.", 78),
@@ -45,7 +45,7 @@ pub fn catalog() -> Vec<ModelInfo> {
     // Nemotron ONNX retiré du catalogue (décision 06-11) : il transcrit dans
     // le test isolé mais pas dans l'app (chargement ort à clarifier). Le code
     // NemotronTranscriber reste dormant. Le GGUF Nemotron couvre l'usage.
-    // GGUF transcribe.cpp — détecte aussi le cache HF partagé (Handy, etc.).
+    // GGUF transcribe.cpp, détecte aussi le cache HF partagé (Handy, etc.).
     v.push(ModelInfo {
         id: "parakeet-unified-en-0.6b-Q8_0.gguf".into(),
         repo: "handy-computer/parakeet-unified-en-0.6b-gguf".into(),
@@ -73,7 +73,7 @@ pub fn installed_list(models_dir: &Path) -> Vec<String> {
 }
 
 /// Télécharge un modèle avec progression : `on_progress(downloaded, total)`.
-/// Écrit dans `<dir>/<id>.part` puis renomme — un download interrompu ne
+/// Écrit dans `<dir>/<id>.part` puis renomme, un download interrompu ne
 /// laisse jamais un fichier corrompu prétendument complet.
 pub fn download(
     models_dir: &Path,
@@ -128,7 +128,7 @@ pub fn download(
             return Err(DownloadError("annulé".into()));
         }
         if pause.load(Ordering::Relaxed) {
-            // Pause : on garde le .part — la reprise repartira en Range HTTP.
+            // Pause : on garde le .part, la reprise repartira en Range HTTP.
             drop(file);
             pause.store(false, Ordering::Relaxed);
             return Err(DownloadError("paused".into()));
@@ -165,7 +165,7 @@ pub struct HfFile {
     pub repo: String,
 }
 
-/// Recherche de repos sur l'API Hugging Face — SANS filtre par nom : des
+/// Recherche de repos sur l'API Hugging Face, SANS filtre par nom : des
 /// modèles custom ne contiennent aucun mot-clé connu. Le tri se fait sur les
 /// téléchargements ; la compatibilité est vérifiée au niveau des FICHIERS
 /// (.bin/.ggml/.gguf) quand on déplie un repo.
@@ -218,7 +218,7 @@ pub fn repo_files(repo: &str) -> Result<Vec<HfFile>, String> {
             let path = item["path"].as_str().unwrap_or("").to_string();
             let low = path.to_lowercase();
             // Formats supportés par les moteurs : whisper.cpp (.bin/.ggml)
-            // ET GGUF (transcribe.cpp — Nemotron, Parakeet, Whisper GGUF…).
+            // ET GGUF (transcribe.cpp, Nemotron, Parakeet, Whisper GGUF…).
             if !(low.ends_with(".bin") || low.ends_with(".ggml") || low.ends_with(".gguf")) {
                 continue;
             }
@@ -325,7 +325,7 @@ pub fn download_dir(
 }
 
 /// Résout un modèle : dossier `models/` d'abord, puis le cache Hugging Face
-/// partagé (un GGUF téléchargé par une autre app — ex. Handy — est détecté
+/// partagé (un GGUF téléchargé par une autre app, ex. Handy, est détecté
 /// automatiquement, sans copie).
 pub fn resolve_model(models_dir: &Path, id: &str) -> PathBuf {
     let local = models_dir.join(id);

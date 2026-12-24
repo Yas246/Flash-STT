@@ -160,7 +160,7 @@
     <h2>À savoir</h2>
     <p class="desc">
       La capture ne peut pas utiliser les touches déjà réservées par Windows ou
-      par d'autres applications — si l'app ne réagit plus après un changement,
+      par d'autres applications : si l'app ne réagit plus après un changement,
       reviens sur <span class="kbd">ctrl+shift+d</span>.
     </p>
   </div>

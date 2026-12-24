@@ -81,7 +81,7 @@ pub fn clean(text: &str) -> String {
 
 /// Nettoyage adapté aux PARTIELS de prévisualisation : en plus de `clean`,
 /// casse les répétitions d'hallucination (« on du on du on du test on du »,
-/// « oui oui oui oui ») — un mot ou bigramme/trigramme répété 3× de suite est
+/// « oui oui oui oui »), un mot ou bigramme/trigramme répété 3× de suite est
 /// compressé à une occurrence. Le texte final n'utilise PAS ce filtre (une
 /// vraie répétition parlée peut être légitime).
 pub fn clean_partial(text: &str) -> String {

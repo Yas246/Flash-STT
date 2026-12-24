@@ -147,7 +147,7 @@
       <div class="model num">{model}</div>
     </div>
     {#if paused}
-      <span class="pausetag">Système suspendu — les raccourcis sont désactivés</span>
+      <span class="pausetag">Système suspendu : les raccourcis sont désactivés</span>
     {/if}
   </div>
   {#if !paused}
@@ -169,7 +169,7 @@
       {state === "Recording" ? "Arrêter" : "Démarrer la transcription"}
     </button>
     <p class="hint">
-      N'importe où dans Windows : <span class="kbd">{hotkey}</span> — le texte s'écrit
+      Partout dans Windows, appuie sur <span class="kbd">{hotkey}</span> : le texte s'écrit
       dans l'app au focus.
     </p>
   {:else}

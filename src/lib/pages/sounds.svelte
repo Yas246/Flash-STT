@@ -28,7 +28,7 @@
     <div class="row">
       <div>
         <div class="label">Sons de feedback</div>
-        <div class="desc">Bips courts à chaque étape de la transcription — aucun fichier, tout est synthétisé.</div>
+        <div class="desc">Bips courts à chaque étape de la transcription : aucun fichier, tout est synthétisé.</div>
       </div>
       <button
         aria-label="Activer les sons"

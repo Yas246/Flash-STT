@@ -1,4 +1,4 @@
-//! Flash STT v3 — assembly Tauri : plugins, moteur, hotkey, commands.
+//! Flash STT v3, assembly Tauri : plugins, moteur, hotkey, commands.
 
 mod audio;
 mod postprocess;

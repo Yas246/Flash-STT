@@ -1,7 +1,7 @@
 fn main() {
     emit_manifest();
     // transcribe-cpp-sys (feature cuda) compile ggml-cuda mais n'émet pas le
-    // lien vers le runtime CUDA — le link échoue avec LNK2019 sinon.
+    // lien vers le runtime CUDA, le link échoue avec LNK2019 sinon.
     // Pièges gérés ici :
     // - CUDA_PATH peut pointer une version différente de celle du build :
     //   on prend TOUJOURS le toolkit le plus récent installé (lib↔DLL 12.9
@@ -9,7 +9,7 @@ fn main() {
     // - cudart_static : le runtime est intégré à l'exe (aucune cudart64_12.dll
     //   à embarquer, aucun entrypoint fragile) ;
     // - delay-load nvcuda/cublas : un PC sans NVIDIA (ou sans les DLL) démarre
-    //   normalement en CPU — ggml ne charge CUDA qu'à l'usage.
+    //   normalement en CPU, ggml ne charge CUDA qu'à l'usage.
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows") {
         let mut lib_dir: Option<std::path::PathBuf> = None;
         if let Ok(entries) = std::fs::read_dir(r"C:\Program Files\NVIDIA GPU Computing Toolkit\CUDA") {
@@ -35,7 +35,7 @@ fn main() {
             }
             // Les DLL cublas doivent être À CÔTÉ DE L'EXE chez l'utilisateur
             // final (sans toolkit, le loader ne les trouve pas dans le PATH).
-            // On les copie dans dlls/ (chemin RELATIF dans bundle.resources —
+            // On les copie dans dlls/ (chemin RELATIF dans bundle.resources,
             // un chemin absolu ferait le bundler recréer l'arborescence
             // C:\Program Files\... sous _root_, jamais trouvé par le loader).
             let manifest_dir = std::env::var("CARGO_MANIFEST_DIR").unwrap();
@@ -78,7 +78,7 @@ fn emit_manifest() {
         println!("cargo:rustc-link-arg=/MANIFEST:EMBED");
         println!("cargo:rustc-link-arg=/MANIFESTINPUT:test.manifest");
     }
-    // Double protection, INCONDITIONNELLE : delay-load de comctl32 — le
+    // Double protection, INCONDITIONNELLE : delay-load de comctl32, le
     // loader ne vérifie plus son entrypoint au chargement (les binaires de
     // test sans manifest Tauri chargeaient comctl32 v5.82, sans
     // DefSubclassProc -> STATUS_ENTRYPOINT_NOT_FOUND). Le bin app charge

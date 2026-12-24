@@ -1,4 +1,4 @@
-//! Presse-papier via arboard — copie, lecture, restauration.
+//! Presse-papier via arboard, copie, lecture, restauration.
 
 pub fn copy(text: &str) -> Result<(), String> {
     arboard::Clipboard::new()
@@ -17,7 +17,7 @@ pub fn save() -> Option<String> {
     get().ok()
 }
 
-/// Restaure un contenu sauvegardé. Silencieux en cas d'échec — le collage
+/// Restaure un contenu sauvegardé. Silencieux en cas d'échec, le collage
 /// a déjà réussi, on ne veut pas d'erreur parasite.
 pub fn restore(prev: Option<String>) {
     if let Some(text) = prev {

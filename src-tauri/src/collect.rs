@@ -2,7 +2,7 @@
 //! sur l'accent et le vocabulaire des utilisateurs.
 //!
 //! Chaque dictée réussie est conservée en paire, reliée par le même nom :
-//! - `audio/<id>.wav` : 16 kHz, mono, PCM 16 bits — exactement ce que le
+//! - `audio/<id>.wav` : 16 kHz, mono, PCM 16 bits, exactement ce que le
 //!   moteur a entendu (après rééchantillonnage du micro) ;
 //! - `transcriptions/<id>.txt` : le texte produit par le modèle, BRUT (il
 //!   sera corrigé avant l'entraînement) ;
@@ -10,7 +10,7 @@
 //!   (`audio_filepath`, `duration`, `text`) + métadonnées.
 //!
 //! Seules les dictées sont collectées (micro de la personne, qui a donné son
-//! accord) — jamais les sessions (son du PC, d'autres voix). Rien ne quitte
+//! accord), jamais les sessions (son du PC, d'autres voix). Rien ne quitte
 //! le PC : l'utilisateur exporte un zip et le transmet lui-même.
 
 use std::io::Write;
