@@ -55,39 +55,42 @@ pub struct Settings {
     pub auto_unload_minutes: u32, // 0 = jamais
 }
 
+// Valeurs livrées : la configuration d'usage du créateur de l'app (décision
+// du 2026-12-24), sauf ce qui demande un téléchargement ou un accord
+// (identification des intervenants, collecte de données).
 impl Default for Settings {
     fn default() -> Self {
         Self {
-            hotkey: "ctrl+shift+d".into(),
+            hotkey: "ctrl+space".into(),
             hotkey_pause: "ctrl+shift+p".into(),
             hotkey_session: "ctrl+shift+space".into(),
             session_source: "pc".into(),
             session_diarize: false,
-            record_mode: RecordMode::Vad,
-            insertion_mode: InsertionMode::Direct,
-            restore_clipboard: true,
+            record_mode: RecordMode::Manual,
+            insertion_mode: InsertionMode::ClipboardPaste,
+            restore_clipboard: false,
             sounds_enabled: true,
-            sound_volume: 70,
+            sound_volume: 10,
             close_to_tray: true,
             overlay_position: "bottom-center".into(),
             session_pill_position: "bottom-center".into(),
-            meter_style: "bar".into(),
-            start_minimized: false,
+            meter_style: "wave".into(),
+            start_minimized: true,
             data_collection: false,
             collect_contributor: String::new(),
-            partial_preview: false, // expérimental (fenêtre batch) — off par défaut
+            partial_preview: true,
             accent: "blue".into(),
             theme: "system".into(),
             engine_backend: "auto".into(),
-            log_level: "info".into(),
+            log_level: "off".into(),
             insert_delay_ms: 120,
             silence_duration_ms: 1500,
             vad_threshold: 0.015,
             audio_device: String::new(),
-            language: "auto".into(),
-            model_name: "ggml-small.bin".into(),
-            max_recording_s: 300,
-            auto_unload_minutes: 0,
+            language: "fr".into(),
+            model_name: "ggml-large-v3-turbo-q5_0.bin".into(),
+            max_recording_s: 0,
+            auto_unload_minutes: 5,
         }
     }
 }
@@ -129,11 +132,16 @@ mod tests {
     #[test]
     fn defaults_are_sane() {
         let s = Settings::default();
-        assert_eq!(s.hotkey, "ctrl+shift+d");
-        assert_eq!(s.insertion_mode, InsertionMode::Direct);
-        assert_eq!(s.record_mode, RecordMode::Vad);
+        assert_eq!(s.hotkey, "ctrl+space");
+        assert_eq!(s.insertion_mode, InsertionMode::ClipboardPaste);
+        assert!(!s.restore_clipboard);
+        assert_eq!(s.record_mode, RecordMode::Manual);
         assert_eq!(s.silence_duration_ms, 1500);
-        assert_eq!(s.max_recording_s, 300);
+        assert_eq!(s.max_recording_s, 0);
+        // Ce qui demande un téléchargement ou un accord reste désactivé.
+        assert!(!s.session_diarize);
+        assert!(!s.data_collection);
+        assert!(s.collect_contributor.is_empty());
     }
 
     #[test]
@@ -143,13 +151,13 @@ mod tests {
         Settings::save(&p, &s).unwrap();
         let s2 = Settings::load(&p);
         assert_eq!(s2.hotkey, "ctrl+alt+f9");
-        assert_eq!(s2.insertion_mode, InsertionMode::Direct);
+        assert_eq!(s2.insertion_mode, InsertionMode::ClipboardPaste);
     }
 
     #[test]
     fn missing_file_yields_defaults() {
         let s = Settings::load(&tmp_path("missing"));
-        assert_eq!(s.hotkey, "ctrl+shift+d");
+        assert_eq!(s.hotkey, "ctrl+space");
     }
 
     #[test]
@@ -157,16 +165,16 @@ mod tests {
         let p = tmp_path("bad");
         std::fs::write(&p, "{ not json").unwrap();
         let s = Settings::load(&p);
-        assert_eq!(s.hotkey, "ctrl+shift+d");
+        assert_eq!(s.hotkey, "ctrl+space");
     }
 
     #[test]
     fn partial_json_keeps_defaults_for_missing_fields() {
         // serde(default) + rename_all(lowercase) : un JSON minimal doit se charger.
         let p = tmp_path("partial");
-        std::fs::write(&p, r#"{"record_mode":"manual"}"#).unwrap();
+        std::fs::write(&p, r#"{"record_mode":"vad"}"#).unwrap();
         let s = Settings::load(&p);
-        assert_eq!(s.record_mode, RecordMode::Manual);
-        assert_eq!(s.hotkey, "ctrl+shift+d");
+        assert_eq!(s.record_mode, RecordMode::Vad);
+        assert_eq!(s.hotkey, "ctrl+space");
     }
 }

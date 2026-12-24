@@ -66,12 +66,12 @@ mod tests {
         assert!(src.contains("get_settings"), "l'overlay charge get_settings");
     }
 
-    /// Décision produit du 06-11 : la prévisualisation est expérimentale,
-    /// désactivée par défaut ; le moteur ONNX n'est plus proposé au catalogue.
+    /// Décision du 2026-12-24 : l'aperçu est activé par défaut (configuration
+    /// livrée) ; le moteur ONNX n'est plus proposé au catalogue.
     #[test]
-    fn preview_off_by_default_and_onnx_hidden() {
+    fn preview_on_by_default_and_onnx_hidden() {
         let s = crate::settings::Settings::default();
-        assert!(!s.partial_preview, "preview désactivée par défaut");
+        assert!(s.partial_preview, "aperçu activé par défaut (configuration livrée)");
         let catalog = crate::models::catalog();
         assert!(
             !catalog.iter().any(|m| m.kind == "streaming"),

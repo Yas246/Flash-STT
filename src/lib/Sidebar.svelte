@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { getVersion } from "@tauri-apps/api/app";
   import { nav, PAGES } from "./pages.svelte.js";
   import {
     Home, Database, Keyboard, Mic, TextCursorInput, Volume2, History, Settings, Radio,
@@ -7,12 +8,13 @@
   const icons: Record<string, any> = {
     Home, Database, Keyboard, Mic, TextCursorInput, Volume2, History, Settings, Radio,
   };
+
+  // Version réelle de l'app (tauri.conf.json), jamais écrite en dur.
+  let version = $state("");
+  getVersion().then((v) => (version = v));
 </script>
 
 <nav class="sidebar">
-  <div class="brand">
-    <span class="name">Flash STT</span>
-  </div>
   {#each PAGES as p}
     <button
       class="item"
@@ -24,7 +26,7 @@
     </button>
   {/each}
   <div class="spacer"></div>
-  <span class="version num">v3.0.0-alpha.2</span>
+  {#if version}<span class="version num">Version {version}</span>{/if}
 </nav>
 
 <style>
@@ -39,20 +41,10 @@
     display: flex;
     flex-direction: column;
     gap: 1px;
-    padding: 14px 8px;
+    /* Pas d'en-tête : le nom et le logo sont dans la barre de titre. */
+    padding: 20px 8px 14px;
     box-sizing: border-box;
     flex-shrink: 0;
-  }
-  .brand {
-    display: flex;
-    align-items: center;
-    min-height: 28px; /* garde l'alignement de la navigation sous l'en-tête */
-    padding: 2px 10px 12px;
-  }
-  .name {
-    font-family: "Segoe UI Variable Display", "Segoe UI", sans-serif;
-    font-weight: 600;
-    font-size: 13px;
   }
   .item {
     display: flex;

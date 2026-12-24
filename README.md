@@ -1,20 +1,22 @@
 # Flash STT v3
 
 Transcription vocale **100 % locale** pour Windows : tu appuies une hotkey
-n'importe où, tu parles, et ton texte est tapé directement dans l'application
-au focus. Par défaut, le presse-papier n'est jamais touché.
+n'importe où, tu parles, et ton texte est écrit directement dans l'application
+au focus.
 
 Rust + Tauri v2 (WebView2) · moteur transcribe.cpp (ggml, CUDA) · UI Svelte 5.
 
 ## Fonctionnalités
 
-- **Hotkey globale** `Ctrl+Shift+D` (configurable) — modes VAD (arrêt auto
-  après 1,5 s de silence), manuel ou push-to-talk. `Échap` annule
+- **Hotkey globale** `Ctrl+Espace` (configurable) — modes manuel (défaut :
+  second appui pour arrêter), VAD (arrêt auto après 1,5 s de silence) ou
+  push-to-talk. `Échap` annule
   l'enregistrement. `Ctrl+Shift+P` met en pause : modèle déchargé, hotkey
   désactivée.
-- **3 modes d'insertion** : frappe directe (SendInput Unicode, accents et emoji
-  inclus — défaut), collage via presse-papier (restauré ensuite), ou
-  presse-papier seul.
+- **3 modes d'insertion** : collage via presse-papier (défaut ; le texte reste
+  dans le presse-papier, restauration de l'ancien contenu en option), frappe
+  directe (SendInput Unicode, accents et emoji inclus, presse-papier jamais
+  touché), ou presse-papier seul.
 - **Modèles** : catalogue recommandé + recherche live sur Hugging Face,
   téléchargement avec pause/reprise. Détection du cache HF partagé (modèles
   déjà téléchargés par d'autres apps).

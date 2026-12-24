@@ -166,7 +166,7 @@
 
 {#if !ready}
   <div class="notice" role="status">
-    <strong>Télécharge un modèle pour commencer à dicter.</strong>
+    <strong>Télécharge un modèle pour commencer à transcrire.</strong>
     <span>
       {downloaded.length === 0
         ? "Aucun modèle de transcription n'est encore sur ce PC."

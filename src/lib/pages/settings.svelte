@@ -212,7 +212,7 @@
       <Languages size={16} strokeWidth={1.5} class="ic" />
       <div class="grow">
         <div class="label">Prévisualisation fenêtre glissante (expérimental)</div>
-        <div class="desc">Pour les modèles batch (Whisper .bin) : texte indicatif recalculé sur les dernières secondes — approximatif, désactivé par défaut. Les modèles streaming (Nemotron GGUF) affichent TOUJOURS leur prévisualisation mot à mot native, sans ce réglage.</div>
+        <div class="desc">Pour les modèles batch (Whisper .bin) : texte indicatif recalculé sur les dernières secondes — approximatif. Les modèles streaming (Nemotron GGUF) affichent TOUJOURS leur prévisualisation mot à mot native, sans ce réglage.</div>
       </div>
       <button
         aria-label="Prévisualisation en direct"
@@ -347,7 +347,7 @@
       <Monitor size={16} strokeWidth={1.5} class="ic" />
       <div class="grow">
         <div class="label">Indicateur de niveau audio</div>
-        <div class="desc">Affiché dans l'overlay pendant la dictée.</div>
+        <div class="desc">Affiché dans l'overlay pendant la transcription.</div>
       </div>
       <div class="seg">
         {#each [["bar", "Barre"], ["wave", "Ondes"]] as [id, name]}
@@ -404,7 +404,7 @@
         <div class="grow">
           <div class="label">Contribuer à l'amélioration des modèles</div>
           <div class="desc">
-            Chaque dictée est conservée sur ce PC : l'audio (16 kHz) et son texte, pour entraîner des
+            Chaque transcription est conservée sur ce PC : l'audio (16 kHz) et son texte, pour entraîner des
             modèles qui comprennent mieux notre accent et notre vocabulaire. Les sessions ne sont pas
             collectées. Rien n'est envoyé automatiquement : tu exportes un zip et tu le transmets toi-même.
           </div>

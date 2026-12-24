@@ -132,7 +132,7 @@
   <div class="notice" role="status">
     <div class="grow">
       <strong>{installed.length === 0 ? "Aucun modèle téléchargé" : "Le modèle choisi n'est pas téléchargé"}</strong>
-      <span>Télécharge un modèle de transcription pour pouvoir dicter.</span>
+      <span>Télécharge un modèle de transcription pour pouvoir t'en servir.</span>
     </div>
     <button class="btn primary" onclick={() => (nav.current = "models")}>Choisir un modèle</button>
   </div>
@@ -169,7 +169,7 @@
       {state === "Recording" ? "Arrêter" : "Démarrer la transcription"}
     </button>
     <p class="hint">
-      N'importe où dans Windows : <span class="kbd">{hotkey}</span> — le texte est tapé
+      N'importe où dans Windows : <span class="kbd">{hotkey}</span> — le texte s'écrit
       dans l'app au focus.
     </p>
   {:else}

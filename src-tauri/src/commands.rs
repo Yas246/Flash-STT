@@ -355,10 +355,11 @@ pub fn reset_settings(state: State<'_, ManagedState>) -> Result<Settings, String
 #[tauri::command]
 pub fn system_info(state: State<'_, ManagedState>) -> serde_json::Value {
     serde_json::json!({
-        "version": env!("CARGO_PKG_VERSION"),
-        "whisper": "whisper.cpp (whisper-rs 0.16)",
-        "model": state.settings.read().unwrap_or_else(std::sync::PoisonError::into_inner).model_name,
-        "language": state.settings.read().unwrap_or_else(std::sync::PoisonError::into_inner).language,
+        // Libellés affichés tels quels dans Paramètres > À propos.
+        "Version": env!("CARGO_PKG_VERSION"),
+        "Moteur": "transcribe.cpp 0.6.0 (ggml, CUDA)",
+        "Modèle": state.settings.read().unwrap_or_else(std::sync::PoisonError::into_inner).model_name,
+        "Langue": state.settings.read().unwrap_or_else(std::sync::PoisonError::into_inner).language,
     })
 }
 
