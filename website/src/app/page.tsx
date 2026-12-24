@@ -1,6 +1,7 @@
 import { Check, ChevronDown, CodeXml, ServerOff, UserX, WifiOff } from "lucide-react";
 import { Gallery } from "@/components/Gallery";
 import { HeroDemo } from "@/components/HeroDemo";
+import { Reveal } from "@/components/Reveal";
 import { MODELS, SITE } from "@/site";
 
 function GitHubMark() {
@@ -71,7 +72,7 @@ export default function Home() {
           <img src="/logo.png" alt="" width={28} height={28} />
           <span>Flash STT</span>
         </a>
-        <nav aria-label="Sections">
+        <nav className="nav__center" aria-label="Sections">
           <ul className="nav__links">
             <li><a href="#comment">Comment ça marche</a></li>
             <li><a href="#sessions">Sessions</a></li>
@@ -88,7 +89,7 @@ export default function Home() {
       </header>
 
       <main id="contenu">
-        <section className="hero" aria-labelledby="titre">
+        <section className="hero bleed" aria-labelledby="titre">
           <HeroDemo>
             <h1 id="titre" className="hero__title">
               Parle,
@@ -110,10 +111,10 @@ export default function Home() {
         </section>
 
         <section id="comment" className="section" aria-labelledby="comment-titre">
-          <h2 id="comment-titre" className="section__title">
+          <h2 id="comment-titre" className="section__title" data-reveal>
             Trois gestes, partout dans Windows
           </h2>
-          <ol className="steps">
+          <ol className="steps" data-reveal>
             <li className="step">
               <div className="step__art" aria-hidden="true">
                 <span className="keys keys--static">
@@ -162,18 +163,22 @@ export default function Home() {
           </ol>
         </section>
 
-        <section id="app" className="section" aria-labelledby="app-titre">
-          <div className="section__head">
+        <section id="app" className="section band band--desktop bleed" aria-labelledby="app-titre">
+          <div className="band__inner">
+          <div className="section__head" data-reveal>
             <h2 id="app-titre" className="section__title">
               L&apos;application, telle qu&apos;elle est
             </h2>
             <p className="section__note">Captures réelles de Flash STT. Les textes affichés sont des exemples.</p>
           </div>
-          <Gallery version={SITE.version} />
+          <div data-reveal>
+            <Gallery version={SITE.version} />
+          </div>
+          </div>
         </section>
 
         <section id="sessions" className="section split" aria-labelledby="sessions-titre">
-          <div className="split__copy">
+          <div className="split__copy" data-reveal>
             <h2 id="sessions-titre" className="section__title">
               Le son du PC, transcrit aussi
             </h2>
@@ -187,7 +192,7 @@ export default function Home() {
               <li><Check size={16} strokeWidth={1.5} aria-hidden="true" /> Une pastille discrète pendant l&apos;enregistrement</li>
             </ul>
           </div>
-          <figure className="transcript" aria-label="Exemple de transcription d'une session">
+          <figure className="transcript" data-reveal aria-label="Exemple de transcription d'une session">
             <div className="transcript__head">
               <span>Transcription</span>
               <span className="pill" aria-hidden="true">
@@ -207,22 +212,24 @@ export default function Home() {
           </figure>
         </section>
 
-        <section id="local" className="section local" aria-labelledby="local-titre">
-          <h2 id="local-titre" className="local__title">
+        <section id="local" className="section band band--statement bleed" aria-labelledby="local-titre">
+          <div className="band__inner local">
+          <h2 id="local-titre" className="local__title" data-reveal>
             Ta voix ne quitte pas ton PC.
           </h2>
-          <ul className="rows">
+          <ul className="facts" data-reveal>
             {FACTS.map(({ icon: Icon, text }) => (
-              <li key={text} className="row">
-                <Icon size={18} strokeWidth={1.5} aria-hidden="true" />
+              <li key={text} className="fact">
+                <Icon size={22} strokeWidth={1.5} aria-hidden="true" />
                 <span>{text}</span>
               </li>
             ))}
           </ul>
+          </div>
         </section>
 
         <section id="modeles" className="section models" aria-labelledby="modeles-titre">
-          <div className="models__copy">
+          <div className="models__copy" data-reveal>
             <h2 id="modeles-titre" className="section__title">
               Le modèle qui va avec ton PC
             </h2>
@@ -232,7 +239,7 @@ export default function Home() {
             </p>
             <p className="models__hint">Chaque barre est à l&apos;échelle de la taille du modèle. Il se télécharge une fois, depuis l&apos;app.</p>
           </div>
-          <ul className="rows strips">
+          <ul className="rows strips" data-reveal>
             {MODELS.map((m) => (
               <li key={m.name} className={`row strip${m.pick ? " is-pick" : ""}`}>
                 <span className="strip__name">
@@ -248,7 +255,7 @@ export default function Home() {
         </section>
 
         <section id="voix" className="section split split--media" aria-labelledby="voix-titre">
-          <div className="split__copy">
+          <div className="split__copy" data-reveal>
             <h2 id="voix-titre" className="section__title">
               Des modèles qui comprennent notre accent
             </h2>
@@ -263,7 +270,7 @@ export default function Home() {
               <li><Check size={16} strokeWidth={1.5} aria-hidden="true" /> Ces données serviront à affiner Whisper et Nemotron</li>
             </ul>
           </div>
-          <figure className="window window--card">
+          <figure className="window window--card" data-reveal>
             <div className="window__bar">
               <span className="window__title">
                 <img src="/logo.png" width={16} height={16} alt="" />
@@ -288,8 +295,9 @@ export default function Home() {
           </figure>
         </section>
 
-        <section id="telecharger" className="section download" aria-labelledby="dl-titre">
-          <div className="download__card">
+        <section id="telecharger" className="section band band--desktop bleed download" aria-labelledby="dl-titre">
+          <div className="band__inner">
+          <div className="download__card" data-reveal>
             <div className="download__main">
               <img src="/logo.png" alt="" width={72} height={72} />
               <h2 id="dl-titre" className="download__title">
@@ -330,9 +338,11 @@ export default function Home() {
               </details>
             ))}
           </div>
+          </div>
         </section>
       </main>
 
+      <Reveal />
       <footer className="footer">
         <span className="footer__brand">
           <img src="/logo.png" alt="" width={24} height={24} />
