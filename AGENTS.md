@@ -42,7 +42,8 @@ et n'utilisent pas de tiret cadratin.
 - **Une demande, des étapes** (2026-12-26). `app/src/pilot/` : un raccourci à part
   (Ctrl + Maj + A), on dit ce qu'on veut, l'app regarde l'écran, fait un geste,
   regarde encore. Les mains (`Hands`) sont les mêmes pour tous et la tête se
-  choisit : un modèle sur le Mac (par défaut), Claude Code ou OpenCode.
+  choisit : un modèle sur le Mac (par défaut), Claude Code, Codex
+  ou OpenCode.
 - **Le garde-fou est dans les mains, pas dans la tête** : envoyer, payer,
   supprimer, ou Entrée hors d'un champ de recherche, attendent l'appui de la
   personne. Le même raccourci accepte ou arrête, Échap refuse. Ne le déplace

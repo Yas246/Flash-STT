@@ -259,6 +259,7 @@ impl Controller {
     pub fn pilot(self: &Arc<Self>, request: String) {
         let brain = match self.settings().pilot_brain.as_str() {
             "claude" => crate::pilot::Brain::Claude,
+            "codex" => crate::pilot::Brain::Codex,
             "opencode" => crate::pilot::Brain::OpenCode,
             _ => crate::pilot::Brain::Local,
         };

@@ -18,7 +18,7 @@ pub struct Settings {
     pub hotkey_session: String,
     /// Demander quelque chose à faire (Mac).
     pub hotkey_pilot: String,
-    /// Qui réfléchit : "local" | "claude" | "opencode".
+    /// Qui réfléchit : "local" | "claude" | "codex" | "opencode".
     pub pilot_brain: String,
     /// Laisser un agent déjà ouvert piloter par `flash-stt mcp`.
     pub pilot_door: bool,

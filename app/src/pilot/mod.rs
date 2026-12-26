@@ -1,6 +1,6 @@
 //! Piloter l'ordinateur : une demande, des étapes. Les mains sont ici, les
 //! mêmes pour tous ; la tête est un modèle sur ce Mac (`local`) ou un agent
-//! branché de l'extérieur (`bridge`), Claude Code ou OpenCode.
+//! branché de l'extérieur (`bridge`) : Claude Code, Codex ou OpenCode.
 //!
 //! Le garde-fou est dans les mains, pas dans la tête : ce qui envoie, paie ou
 //! supprime attend l'appui de la personne, quel que soit celui qui pilote.
@@ -128,11 +128,12 @@ impl Hands {
         self.answer(false);
     }
 
-    /// Attend l'accord de la personne, une minute au plus. Sans réponse, non.
+    /// Attend l'accord de la personne. Sans réponse, non. Moins d'une minute :
+    /// au-delà, bien des agents abandonnent l'appel.
     fn confirm(&self, what: String) -> Result<(), String> {
         *lock(&self.ask) = Some(Answer::Waiting);
         (self.tell)(PilotEvent::Confirm(what));
-        let end = Instant::now() + Duration::from_secs(60);
+        let end = Instant::now() + Duration::from_secs(45);
         let mut ask = lock(&self.ask);
         while *ask == Some(Answer::Waiting) && Instant::now() < end {
             ask = self.answered.wait_timeout(ask, Duration::from_millis(250)).unwrap_or_else(PoisonError::into_inner).0;
@@ -315,6 +316,7 @@ impl Hands {
 pub enum Brain {
     Local,
     Claude,
+    Codex,
     OpenCode,
 }
 
@@ -390,7 +392,7 @@ impl Pilot {
             let started = Instant::now();
             let done = match brain {
                 Brain::Local => me.think_here(&request),
-                Brain::Claude | Brain::OpenCode => bridge::hand_over(&me, brain, &request),
+                Brain::Claude | Brain::Codex | Brain::OpenCode => bridge::hand_over(&me, brain, &request),
             };
             let stopped = me.hands.stop.load(Ordering::Acquire);
             me.running.store(false, Ordering::Release);

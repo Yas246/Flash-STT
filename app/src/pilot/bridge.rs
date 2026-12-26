@@ -1,4 +1,4 @@
-//! Brancher un agent : `flash-stt mcp` est un serveur MCP que Claude Code,
+//! Brancher un agent : `flash-stt mcp` est un serveur MCP que Claude Code, Codex,
 //! OpenCode ou un autre lance lui-même. Il ne touche à rien : il transmet à
 //! l'app ouverte, qui seule a l'accord Accessibilité et garde le garde-fou.
 //!
@@ -163,9 +163,57 @@ fn exe() -> Result<String, String> {
     std::env::current_exe().map(|p| p.to_string_lossy().into_owned()).map_err(|e| e.to_string())
 }
 
-/// Ce qu'on copie pour brancher son propre Claude Code.
-pub fn command_for_claude() -> String {
-    format!("claude mcp add flash -- \"{}\" mcp", exe().unwrap_or_default())
+/// Ce qu'on copie pour brancher son propre agent : `claude` ou `codex`.
+pub fn command_for(agent: &str) -> String {
+    format!("{agent} mcp add flash -- \"{}\" mcp", exe().unwrap_or_default())
+}
+
+/// Ce que Codex sait faire d'autre que se servir de nos outils. Ce qu'il
+/// garde malgré tout (modifier un fichier) bute sur le bac à sable en lecture.
+const CODEX_OFF: [&str; 16] = [
+    "shell_tool", "unified_exec", "apps", "plugins", "browser_use", "browser_use_external", "in_app_browser", "computer_use", "image_generation", "multi_agent", "hooks", "view_image", "tool_suggest",
+    "goals", "skill_mcp_dependency_install", "memories",
+];
+
+/// La commande qui lance l'agent avec nos outils et aucun autre.
+fn launch(brain: Brain, exe: &str, dir: &Path, request: &str) -> Result<Command, String> {
+    let ask = format!("{GUIDE}\nUse only the flash tools. Do only what is asked. When finished, answer in one short sentence, in the language of the request. If it cannot be done, say so.\n\nRequest: {request}");
+    Ok(match brain {
+        Brain::OpenCode => {
+            let bin = super::local::program("opencode").or_else(|| super::local::program("opencode2")).ok_or("OpenCode n'est pas installé")?;
+            let config = json!({
+                "$schema": "https://opencode.ai/config.json",
+                "mcp": {"servers": {"flash": {"type": "local", "command": [exe, "mcp"]}}},
+                "permissions": [{"action": "*", "resource": "*", "effect": "deny"}, {"action": "flash_*", "resource": "*", "effect": "allow"}],
+            });
+            std::fs::write(dir.join("opencode.json"), config.to_string()).map_err(|e| e.to_string())?;
+            let mut c = Command::new(bin);
+            c.args(["run", "--standalone", &ask]);
+            c
+        }
+        Brain::Codex => {
+            let bin = super::local::program("codex").ok_or("Codex n'est pas installé")?;
+            let mut c = Command::new(bin);
+            c.args(["exec", "--ignore-user-config", "--ignore-rules", "--ephemeral", "--skip-git-repo-check", "--sandbox", "read-only", "--color", "never"]);
+            for off in CODEX_OFF {
+                c.args(["--disable", off]);
+            }
+            // `json!` cite un chemin comme TOML le veut.
+            let flash = format!(r#"mcp_servers.flash={{command={},args=["mcp"],required=true,tool_timeout_sec=120,default_tools_approval_mode="approve"}}"#, json!(exe));
+            for set in [r#"web_search="disabled""#, r#"model_reasoning_effort="low""#, "project_doc_max_bytes=0", &flash] {
+                c.args(["-c", set]);
+            }
+            c.arg(&ask);
+            c
+        }
+        _ => {
+            let bin = super::local::program("claude").ok_or("Claude Code n'est pas installé")?;
+            let config = json!({"mcpServers": {"flash": {"command": exe, "args": ["mcp"]}}}).to_string();
+            let mut c = Command::new(bin);
+            c.args(["-p", &ask, "--mcp-config", &config, "--strict-mcp-config", "--tools", "", "--allowedTools", "mcp__flash", "--no-session-persistence"]);
+            c
+        }
+    })
 }
 
 /// Confie la demande à l'agent installé, avec nos outils et aucun autre.
@@ -174,28 +222,7 @@ pub fn hand_over(pilot: &Arc<Pilot>, brain: Brain, request: &str) -> Result<Stri
     let me = exe()?;
     let dir = room(&pilot.root);
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-    let ask = format!("{GUIDE}\nUse only the flash tools. Do only what is asked. When finished, answer in one short sentence, in the language of the request. If it cannot be done, say so.\n\nRequest: {request}");
-    let mut cmd = match brain {
-        Brain::OpenCode => {
-            let bin = super::local::program("opencode").or_else(|| super::local::program("opencode2")).ok_or("OpenCode n'est pas installé")?;
-            let config = json!({
-                "$schema": "https://opencode.ai/config.json",
-                "mcp": {"servers": {"flash": {"type": "local", "command": [me, "mcp"]}}},
-                "permissions": [{"action": "*", "resource": "*", "effect": "deny"}, {"action": "flash_*", "resource": "*", "effect": "allow"}],
-            });
-            std::fs::write(dir.join("opencode.json"), config.to_string()).map_err(|e| e.to_string())?;
-            let mut c = Command::new(bin);
-            c.args(["run", "--standalone", &ask]);
-            c
-        }
-        _ => {
-            let bin = super::local::program("claude").ok_or("Claude Code n'est pas installé")?;
-            let config = json!({"mcpServers": {"flash": {"command": me, "args": ["mcp"]}}}).to_string();
-            let mut c = Command::new(bin);
-            c.args(["-p", &ask, "--mcp-config", &config, "--strict-mcp-config", "--tools", "", "--allowedTools", "mcp__flash", "--no-session-persistence"]);
-            c
-        }
-    };
+    let mut cmd = launch(brain, &me, &dir, request)?;
     let path = std::env::var("PATH").unwrap_or_default();
     let home = std::env::var("HOME").unwrap_or_default();
     let mut child = cmd
@@ -254,6 +281,27 @@ fn last_words(log: &Path) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// `FLASHSTT_AGENT=codex FLASHSTT_BIN=… FLASHSTT_ASK=…` lance le vrai agent
+    /// contre l'app, ou la fausse prise, du dossier HOME donné.
+    #[test]
+    fn a_real_agent_gets_our_tools() {
+        let (Ok(agent), Ok(bin), Ok(ask)) = (std::env::var("FLASHSTT_AGENT"), std::env::var("FLASHSTT_BIN"), std::env::var("FLASHSTT_ASK")) else {
+            return;
+        };
+        let brain = match agent.as_str() {
+            "codex" => Brain::Codex,
+            "opencode" => Brain::OpenCode,
+            _ => Brain::Claude,
+        };
+        let dir = std::env::temp_dir().join(format!("flash-essai-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let out = launch(brain, &bin, &dir, &ask).unwrap().current_dir(&dir).stdin(Stdio::null()).output().unwrap();
+        println!("fichiers : {:?}", std::fs::read_dir(&dir).unwrap().flatten().map(|f| f.file_name()).collect::<Vec<_>>());
+        println!("réponse : {}", String::from_utf8_lossy(&out.stdout).trim());
+        let _ = std::fs::remove_dir_all(&dir);
+        assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    }
 
     #[test]
     fn an_agent_error_is_readable() {

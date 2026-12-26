@@ -339,12 +339,13 @@ fn pilot(s: &Ui, l: &Look) -> Vec<El> {
         "brain",
         "Qui réfléchit",
         vec![
-            way(l, "local", !matches!(now, "claude" | "opencode"), "Un modèle sur ton Mac", "Ton écran ne quitte pas ton Mac.", pick("local")),
+            way(l, "local", !matches!(now, "claude" | "codex" | "opencode"), "Un modèle sur ton Mac", "Ton écran ne quitte pas ton Mac.", pick("local")),
             way(l, "claude", now == "claude", "Claude Code", "Le texte à l'écran part chez le fournisseur de ton agent.", pick("claude")),
+            way(l, "codex", now == "codex", "Codex", "Le texte à l'écran part chez OpenAI. Compte dans l'usage de ton abonnement ChatGPT.", pick("codex")),
             way(l, "opencode", now == "opencode", "OpenCode", "Le texte à l'écran part chez le fournisseur choisi dans OpenCode.", pick("opencode")),
         ],
     )];
-    if !matches!(now, "claude" | "opencode") {
+    if !matches!(now, "claude" | "codex" | "opencode") {
         let ready = s.ctl.as_ref().is_some_and(|c| local::model(&c.paths.models()).is_some());
         if let Some(d) = s.downloads.get(local::FILE) {
             head.push(super::models::progress(l, d, local::FILE).py(12.0));
@@ -367,17 +368,16 @@ fn pilot(s: &Ui, l: &Look) -> Vec<El> {
         switch(l, "door", door, s.s.pilot_door, |s| { s.save(|x| x.pilot_door = !x.pilot_door); }),
     )];
     if s.s.pilot_door {
-        outside.push(setting(
-            l,
-            "Brancher Claude Code",
-            "Colle cette commande dans ton terminal. Pour un autre agent, le serveur MCP est « flash-stt mcp ».",
-            button(&l.k, "copy", "Copier la commande", ButtonVariant::Neutral, |s, _| {
-                let r = crate::clipboard::copy(&bridge::command_for_claude());
+        let copy = |key: &'static str, agent: &'static str| {
+            button(&l.k, key, "Copier la commande", ButtonVariant::Neutral, move |s, _| {
+                let r = crate::clipboard::copy(&bridge::command_for(agent));
                 if s.try_or_say(r).is_some() {
                     s.say("Commande copiée");
                 }
-            }),
-        ));
+            })
+        };
+        outside.push(setting(l, "Brancher Claude Code", "Colle cette commande dans ton terminal.", copy("copy-claude", "claude")));
+        outside.push(setting(l, "Brancher Codex", "Pareil. Pour un autre agent, le serveur MCP est « flash-stt mcp ».", copy("copy-codex", "codex")));
     }
     vec![
         group(
