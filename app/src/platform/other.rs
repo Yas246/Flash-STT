@@ -21,3 +21,7 @@ pub fn list_apps() -> Vec<crate::command::App> {
 pub fn open_app(_: &str) -> Result<(), String> {
     Err("Ouverture d'app indisponible sur ce système".into())
 }
+
+pub fn in_front() -> bool {
+    true
+}

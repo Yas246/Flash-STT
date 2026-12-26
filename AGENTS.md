@@ -45,6 +45,9 @@ et n'utilisent pas de tiret cadratin.
   raccourci, autorisation, première phrase, premier ordre, démarrage. Une étape finit quand
   la chose est vraiment faite, pas quand on clique « suivant ». Réglages > Aide et
   données permet de la revoir.
+- **Le raccourci n'est jamais muet** (2026-12-26). L'introduction ne le retient que
+  si on la regarde ; fermée ou derrière une autre app, il dicte pour de vrai. S'il
+  ne peut pas encore servir, la bande dit pourquoi.
 - **L'accord Accessibilité se donne en glissant l'app** (2026-12-26), comme dans
   Hex. « Autoriser » ouvre la liste du Mac ; une bande avec Flash STT à glisser
   suit la fenêtre Réglages Système et part quand elle se ferme ou que l'accord

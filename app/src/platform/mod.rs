@@ -62,6 +62,11 @@ pub fn ask_to_type() {
     sys::ask_to_type();
 }
 
+/// Flash STT est l'app qu'on regarde.
+pub fn in_front() -> bool {
+    sys::in_front()
+}
+
 /// La fenêtre des réglages système, vue depuis la bande qui la suit.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Settings {

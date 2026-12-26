@@ -139,7 +139,7 @@ impl Desktop {
 
     // ---- Raccourcis ----
 
-    fn dictation_key(self: &Arc<Self>, phase: ShortcutPhase) {
+    fn dictation_key(self: &Arc<Self>, ui: &mut Ui, phase: ShortcutPhase) {
         let Some(c) = self.ctl() else { return };
         let mode = c.settings().record_mode;
         let state = c.engine.state();
@@ -154,8 +154,12 @@ impl Desktop {
                 if self.held.swap(true, Ordering::AcqRel) && mode == RecordMode::PushToTalk {
                     return; // répétition automatique de la touche
                 }
+                ui.teach();
                 if c.pressing() {
-                    self.app.update(|s, _| s.pressed());
+                    if !ui.pressed() {
+                        crate::sounds::play(SoundKind::Reject);
+                        self.flash("Pas encore", "Finis l'introduction ou passe-la".into(), false);
+                    }
                     return;
                 }
                 if c.engine.just_obeyed() {
@@ -199,7 +203,7 @@ impl Desktop {
             let done = combo.parse::<Shortcut>().map_err(|e| e.to_string()).and_then(|sc| {
                 let me = Arc::clone(self);
                 match which {
-                    Hotkey::Record => self.app.register_hold_shortcut(sc, move |_: &mut Ui, e: GlobalShortcutEvent, _: &mut Tx| me.dictation_key(e.phase)),
+                    Hotkey::Record => self.app.register_hold_shortcut(sc, move |s: &mut Ui, e: GlobalShortcutEvent, _: &mut Tx| me.dictation_key(s, e.phase)),
                     Hotkey::Pause => self.app.register_shortcut(sc, move |_, _| {
                         if let Some(c) = me.ctl() {
                             c.toggle_pause();

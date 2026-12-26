@@ -106,11 +106,22 @@ impl Ui {
     /// Dit au raccourci ce qu'il doit faire à cette étape.
     pub fn teach(&self) {
         let Some(c) = &self.ctl else { return };
-        c.set_lesson(match self.step() {
+        // Une dictée finit comme elle a commencé.
+        if matches!(c.engine.state(), SystemState::Recording | SystemState::Transcribing) {
+            return;
+        }
+        c.set_lesson(self.lesson(crate::platform::in_front()));
+    }
+
+    /// L'introduction n'a la main que si on la regarde. Fermée ou derrière une
+    /// autre app, le raccourci dicte pour de vrai.
+    pub fn lesson(&self, in_front: bool) -> Lesson {
+        match self.step() {
             None | Some(Step::Start | Step::End) => Lesson::None,
+            Some(_) if !in_front => Lesson::None,
             Some(Step::Say | Step::Order) if self.model_ready() => Lesson::Rehearse,
             Some(_) => Lesson::Press,
-        });
+        }
     }
 
     fn learn(&mut self, f: impl FnOnce(&mut Welcome)) {
@@ -139,16 +150,18 @@ impl Ui {
         self.go(Page::Home);
     }
 
-    /// Le raccourci a été pressé pendant la leçon.
-    pub fn pressed(&mut self) {
+    /// Le raccourci a été pressé pendant la leçon. Faux si ce n'est pas encore
+    /// le moment.
+    pub fn pressed(&mut self) -> bool {
         if self.step() != Some(Step::Key) {
-            return;
+            return false;
         }
         // Seul le mode manuel demande un second appui.
         let n = if self.s.record_mode == RecordMode::Manual { 1 } else { 2 };
         self.learn(|w| w.presses += n);
         let done = self.step() != Some(Step::Key);
         crate::sounds::play(if done { crate::sounds::SoundKind::Stop } else { crate::sounds::SoundKind::Start });
+        true
     }
 
     fn listen(&mut self) {

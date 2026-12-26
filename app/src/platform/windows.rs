@@ -33,6 +33,14 @@ pub fn can_type() -> bool {
     true
 }
 
+pub fn in_front() -> bool {
+    use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId};
+    let mut pid = 0;
+    // SAFETY: simple lecture ; une fenêtre absente laisse `pid` à zéro.
+    unsafe { GetWindowThreadProcessId(GetForegroundWindow(), Some(&raw mut pid)) };
+    pid == std::process::id()
+}
+
 pub fn open_typing_settings() {}
 /// Windows laisse toute app écrire : rien à demander.
 pub fn ask_to_type() {}

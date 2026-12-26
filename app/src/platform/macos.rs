@@ -156,6 +156,15 @@ pub fn paste_clipboard() -> Result<(), String> {
     post(KEY_V, false, COMMAND, &[])
 }
 
+pub fn in_front() -> bool {
+    use objc2::{class, msg_send, runtime::AnyObject};
+    // SAFETY: lecture seule ; un message à un objet nul rend faux.
+    unsafe {
+        let app: *mut AnyObject = msg_send![class!(NSRunningApplication), currentApplication];
+        msg_send![app, isActive]
+    }
+}
+
 // ---- L'app à glisser dans la liste Accessibilité ----
 
 #[repr(C)]

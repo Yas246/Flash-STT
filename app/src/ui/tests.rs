@@ -122,6 +122,14 @@ fn introduction_moves_on_only_when_each_thing_is_done() {
     s.welcome.as_mut().unwrap().kept = true;
     s.on_said("Ouvre la porte.");
     assert_eq!(s.step(), Some(Step::Order));
+    // Le bug du 2026-12-26 : introduction fermée, le raccourci restait muet.
+    use crate::controller::Lesson;
+    for w in [Welcome::default(), s.welcome.clone().unwrap()] {
+        let kept = s.welcome.replace(w);
+        assert_ne!(s.lesson(true), Lesson::None);
+        assert_eq!(s.lesson(false), Lesson::None, "hors de l'introduction, le raccourci dicte");
+        s.welcome = kept;
+    }
     s.on_opened("Calculatrice");
     assert_eq!(s.step(), Some(Step::Start), "le démarrage avec la machine se demande, il ne s'impose pas");
     s.autostart = true;
