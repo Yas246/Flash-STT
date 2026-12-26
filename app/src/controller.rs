@@ -322,17 +322,17 @@ impl Controller {
 
     /// Une phrase vient d'être dite.
     #[cfg(target_os = "macos")]
-    pub fn talk_heard(self: &Arc<Self>, text: &str) {
+    pub fn talk_heard(self: &Arc<Self>, text: &str) -> crate::pilot::talk::Said {
         use crate::pilot::talk::{Said, hear};
         if !self.talk.on() {
-            return;
+            return Said::End;
         }
         let began = self.engine.phrase_began();
         let said = hear(text, self.pilot.hands.asked_at().map(|t| began > t), self.pilot.running());
         if said != Said::Nothing {
             self.talk.touch();
         }
-        match said {
+        match said.clone() {
             Said::Yes => self.pilot.hands.answer(true),
             Said::No => self.pilot.hands.answer(false),
             Said::Stop => {
@@ -351,6 +351,7 @@ impl Controller {
             }
             Said::Nothing => {}
         }
+        said
     }
 
     /// Passe à la demande suivante, si rien ne se fait.

@@ -440,7 +440,7 @@ impl Pilot {
         std::thread::spawn(move || {
             me.hands.begin();
             me.learn_apps();
-            (me.tell)(PilotEvent::Step("Je regarde l'écran".into()));
+            (me.tell)(PilotEvent::Step(format!("J'ai compris : « {} »", request.trim())));
             let started = Instant::now();
             let before = before(&lock(&me.past));
             let mut request = request;

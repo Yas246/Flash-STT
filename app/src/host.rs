@@ -118,17 +118,39 @@ impl Desktop {
             #[cfg(target_os = "macos")]
             AppEvent::Engine(EngineEvent::Asked(request)) => {
                 if let Some(c) = self.ctl() {
-                    c.talk_heard(request);
-                    if !c.pilot.running() {
-                        self.hud.update(|h, _| h.preview.clear());
+                    use crate::pilot::talk::Said;
+                    let busy = c.pilot.running();
+                    match c.talk_heard(request) {
+                        // Ce qui attend son tour se dit, sinon on répète.
+                        Said::Ask(what) if busy => {
+                            self.show("", format!("Ensuite : « {what} »"), true, Duration::from_secs(90));
+                            self.hud.update(|h, _| h.calm = true);
+                        }
+                        // Tout de suite, avant que celui qui pilote ne démarre.
+                        Said::Ask(what) if c.pilot.running() => {
+                            self.show("", format!("J'ai compris : « {what} »"), true, Duration::from_secs(90));
+                            self.hud.update(|h, _| h.calm = true);
+                        }
+                        // Rien n'est jamais ignoré en silence.
+                        Said::Nothing if !busy && !c.pilot.hands.waiting() => {
+                            let why = if request.trim().is_empty() {
+                                "Je n'ai pas bien entendu, redis-le.".to_string()
+                            } else {
+                                format!("J'ai entendu « {} », je n'ai rien fait. Dis-moi quoi faire en une phrase.", request.trim())
+                            };
+                            self.show("", why, true, Duration::from_secs(4));
+                        }
+                        _ => {}
                     }
+                    self.hud.update(|h, _| h.preview.clear());
                 }
             }
             #[cfg(target_os = "macos")]
             AppEvent::Pilot(e) => return self.on_pilot(e),
             #[cfg(target_os = "macos")]
-            AppEvent::TalkClosed => return self.on_talk_closed(),
+            AppEvent::TalkClosed => self.on_talk_closed(),
             AppEvent::Engine(EngineEvent::Acted(what, how)) => self.flash(what, (*how).into(), false),
+            AppEvent::Engine(EngineEvent::Done(_)) if self.talking() => self.hud.update(|h, _| h.preview.clear()),
             // On dicte depuis une autre app : la fenêtre de Flash STT, qui dit
             // aussi l'erreur, est souvent fermée.
             AppEvent::Engine(EngineEvent::Error(why)) => self.flash("Problème", why.clone(), true),
@@ -181,9 +203,6 @@ impl Desktop {
             self.hud.update(move |h, _| {
                 h.talk = true;
                 h.state = SystemState::Recording;
-                if st == SystemState::Idle {
-                    h.preview.clear();
-                }
             });
             self.hud.fade_in(FADE);
             if let Some(t) = self.ticker.get() {
@@ -218,7 +237,7 @@ impl Desktop {
 
     /// Message bref dans l'overlay : 2,5 s, le double pour lire un problème.
     fn flash(self: &Arc<Self>, what: &str, how: String, bad: bool) {
-        self.show(what, how, bad, Duration::from_millis(if bad { 5000 } else { 2500 }));
+        self.show(what, how, bad, Duration::from_millis(if bad { 5000 } else { 3500 }));
     }
 
     fn show(self: &Arc<Self>, what: &str, how: String, bad: bool, long: Duration) {
@@ -228,6 +247,8 @@ impl Desktop {
             h.notice = Some((what, how));
             h.bad = bad;
             h.calm = false;
+            h.done = false;
+            h.preview.clear();
         });
         self.hud.fade_in(FADE);
         let me = Arc::clone(self);
@@ -249,6 +270,23 @@ impl Desktop {
     }
 
     // ---- Raccourcis ----
+
+    /// Sur Mac, le raccourci principal parle au Mac ; dicter a le sien. Pendant
+    /// l'introduction, il sert à la leçon.
+    fn main_key(self: &Arc<Self>, ui: &mut Ui, phase: ShortcutPhase) {
+        #[cfg(target_os = "macos")]
+        if phase == ShortcutPhase::Pressed {
+            ui.teach();
+            if self.ctl().is_some_and(|c| !c.pressing() && !c.engine.rehearsing()) {
+                // Une touche gardée enfoncée ne rouvre pas ce qu'elle a fermé.
+                if !self.held.swap(true, Ordering::AcqRel) {
+                    self.pilot_key();
+                }
+                return;
+            }
+        }
+        self.dictation_key(ui, phase);
+    }
 
     fn dictation_key(self: &Arc<Self>, ui: &mut Ui, phase: ShortcutPhase) {
         let Some(c) = self.ctl() else { return };
@@ -319,8 +357,6 @@ impl Desktop {
             c.pilot.stop();
         } else if c.talk.on() {
             c.talk_close();
-        } else if !crate::platform::can_type() {
-            self.flash("Piloter", "Autorise d'abord Flash STT dans Réglages Système > Confidentialité et sécurité > Accessibilité.".into(), true);
         } else if c.engine.state() == SystemState::Recording {
             c.stop();
         } else if c.engine.state() != SystemState::Idle {
@@ -348,6 +384,7 @@ impl Desktop {
         self.capture_escape(false);
         self.notice.fetch_add(1, Ordering::Relaxed);
         self.hud.fade_out(FADE);
+        self.hud.update(|h, _| h.preview.clear());
         self.pointer.fade_out(FADE);
         *lock(&self.pointed) = None;
         self.put_note_away(Duration::from_secs(8));
@@ -413,7 +450,7 @@ impl Desktop {
     fn on_pilot(self: &Arc<Self>, e: &crate::pilot::PilotEvent) {
         use crate::pilot::PilotEvent;
         let long = Duration::from_secs(90);
-        let keys = || self.ctl().map(|c| c.settings().hotkey_pilot.split('+').map(kit::key_name).collect::<Vec<_>>().join(" + ")).unwrap_or_default();
+        let keys = || self.ctl().map(|c| c.settings().hotkey.split('+').map(kit::key_name).collect::<Vec<_>>().join(" + ")).unwrap_or_default();
         match e {
             PilotEvent::Point(x, y) => return self.point((*x, *y)),
             PilotEvent::Step(what) => {
@@ -453,8 +490,9 @@ impl Desktop {
                 }
             });
         }
-        let calm = !matches!(e, PilotEvent::Failed(_));
-        self.hud.update(move |h, _| h.calm = calm);
+        // En cours, fini, ou à toi de répondre : chacun a son signe.
+        let (calm, done) = (matches!(e, PilotEvent::Step(_)), matches!(e, PilotEvent::Done(_)));
+        self.hud.update(move |h, _| (h.calm, h.done) = (calm, done));
         if let (PilotEvent::Done(_) | PilotEvent::Failed(_), Some(c)) = (e, self.ctl()) {
             self.pointer.fade_out(FADE);
             *lock(&self.pointed) = None;
@@ -477,24 +515,19 @@ impl Desktop {
         let mut first = Ok(());
         let mut all = vec![(Hotkey::Record, &s.hotkey), (Hotkey::Pause, &s.hotkey_pause), (Hotkey::Session, &s.hotkey_session)];
         if cfg!(target_os = "macos") {
-            all.push((Hotkey::Pilot, &s.hotkey_pilot));
+            all.push((Hotkey::Dictate, &s.hotkey_dictate));
         }
         for (which, combo) in all {
             let done = combo.parse::<Shortcut>().map_err(|e| e.to_string()).and_then(|sc| {
                 let me = Arc::clone(self);
                 match which {
-                    Hotkey::Record => self.app.register_hold_shortcut(sc, move |s: &mut Ui, e: GlobalShortcutEvent, _: &mut Tx| me.dictation_key(s, e.phase)),
+                    Hotkey::Record => self.app.register_hold_shortcut(sc, move |s: &mut Ui, e: GlobalShortcutEvent, _: &mut Tx| me.main_key(s, e.phase)),
                     Hotkey::Pause => self.app.register_shortcut(sc, move |_, _| {
                         if let Some(c) = me.ctl() {
                             c.toggle_pause();
                         }
                     }),
-                    Hotkey::Pilot => self.app.register_shortcut(sc, move |_, _| {
-                        #[cfg(target_os = "macos")]
-                        me.pilot_key();
-                        #[cfg(not(target_os = "macos"))]
-                        let _ = &me;
-                    }),
+                    Hotkey::Dictate => self.app.register_hold_shortcut(sc, move |s: &mut Ui, e: GlobalShortcutEvent, _: &mut Tx| me.dictation_key(s, e.phase)),
                     Hotkey::Session => self.app.register_shortcut(sc, move |_, _| {
                         if let Some(c) = me.ctl() {
                             c.session_toggle();
@@ -757,7 +790,7 @@ fn take(slot: &AtomicU32, last: f32) -> f32 {
 
 impl Host for Arc<Desktop> {
     fn apply(&self, old: &Settings, new: &Settings) -> Result<(), String> {
-        let keys = |s: &Settings| (s.hotkey.clone(), s.hotkey_pause.clone(), s.hotkey_session.clone(), s.hotkey_pilot.clone());
+        let keys = |s: &Settings| (s.hotkey.clone(), s.hotkey_pause.clone(), s.hotkey_session.clone(), s.hotkey_dictate.clone());
         if keys(old) != keys(new) {
             if let Err(e) = self.take_hotkeys(new) {
                 let _ = self.take_hotkeys(old);

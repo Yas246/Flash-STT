@@ -35,8 +35,8 @@ impl App {
 const VERBS: [&str; 12] =
     ["ouvre", "ouvres", "ouvrir", "ouvrez", "lance", "lances", "lancer", "lancez", "demarre", "demarrer", "open", "launch"];
 /// Politesses, avant ou après, qui ne changent pas l'ordre.
-const BEFORE: [&str; 10] = ["tu", "peux", "pourrais", "est", "ce", "que", "ok", "alors", "please", "vas"];
-const AFTER: [&str; 9] = ["s", "il", "te", "vous", "plait", "stp", "please", "merci", "maintenant"];
+const BEFORE: [&str; 17] = ["can", "could", "you", "just", "bon", "va", "et", "tu", "peux", "pourrais", "est", "ce", "que", "ok", "alors", "please", "vas"];
+const AFTER: [&str; 13] = ["thanks", "now", "for", "me", "s", "il", "te", "vous", "plait", "stp", "please", "merci", "maintenant"];
 const ARTICLES: [&str; 8] = ["l", "le", "la", "les", "mon", "ma", "mes", "the"];
 
 /// Minuscules, sans accents ni ponctuation, mots séparés d'une espace.
@@ -390,6 +390,9 @@ mod tests {
     fn orders_open_the_right_app() {
         for (said, app) in [
             ("Ouvre Spotify.", "Spotify"),
+            ("Can you please open telegram?", "Telegram"),
+            ("Could you open Telegram for me, please?", "Telegram"),
+            ("Et ouvre Telegram", "Telegram"),
             ("ouvre-moi Spotify, s'il te plaît", "Spotify"),
             ("Est-ce que tu peux lancer Chrome ?", "Google Chrome"),
             ("Ouvre la calculatrice.", "Calculator"),

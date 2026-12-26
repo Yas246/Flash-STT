@@ -12,12 +12,14 @@ pub enum RecordMode { Vad, Manual, PushToTalk }
 #[derive(Clone, Serialize, Deserialize, Debug)]
 #[serde(default)]
 pub struct Settings {
+    /// Le raccourci principal : parler à son Mac, ou dicter sous Windows.
     pub hotkey: String,
     pub hotkey_pause: String,
     /// Raccourci du mode Session (démarrer / arrêter).
     pub hotkey_session: String,
-    /// Demander quelque chose à faire (Mac).
-    pub hotkey_pilot: String,
+    /// Dicter un texte (Mac).
+    #[serde(alias = "hotkey_pilot")]
+    pub hotkey_dictate: String,
     /// Qui réfléchit : "local" | "claude" | "codex" | "opencode".
     pub pilot_brain: String,
     /// Laisser un agent déjà ouvert piloter par `flash-stt mcp`.
@@ -81,7 +83,7 @@ impl Default for Settings {
             hotkey: HOTKEY.into(),
             hotkey_pause: "ctrl+shift+p".into(),
             hotkey_session: HOTKEY_SESSION.into(),
-            hotkey_pilot: "ctrl+shift+a".into(),
+            hotkey_dictate: "ctrl+shift+a".into(),
             pilot_brain: "local".into(),
             pilot_door: false,
             session_source: "pc".into(),

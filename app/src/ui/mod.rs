@@ -60,12 +60,15 @@ pub enum Tab {
     Help,
 }
 
+/// Le raccourci qui dicte un texte.
+pub const DICTATES: Hotkey = if cfg!(target_os = "macos") { Hotkey::Dictate } else { Hotkey::Record };
+
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Hotkey {
     Record,
     Pause,
     Session,
-    Pilot,
+    Dictate,
 }
 
 /// Question posée avant une action irréversible.
@@ -137,6 +140,8 @@ pub struct Ui {
     pub tab: Tab,
     pub state: SystemState,
     pub preview: String,
+    /// Une conversation est ouverte (Mac).
+    pub talking: bool,
     pub last: String,
     pub wave: Wave,
     pub probe: Wave,
@@ -188,6 +193,7 @@ impl Ui {
             tab: Tab::Dictate,
             state: SystemState::Idle,
             preview: String::new(),
+            talking: false,
             last: String::new(),
             wave: Wave::default(),
             probe: Wave::default(),
@@ -413,7 +419,7 @@ impl Ui {
             self.say_bad(format!("Ajoute {with} ou une touche F1 à F24, sinon cette touche ne s'écrirait plus nulle part."));
             return;
         }
-        let taken = [(Hotkey::Record, &self.s.hotkey), (Hotkey::Pause, &self.s.hotkey_pause), (Hotkey::Session, &self.s.hotkey_session), (Hotkey::Pilot, &self.s.hotkey_pilot)]
+        let taken = [(Hotkey::Record, &self.s.hotkey), (Hotkey::Pause, &self.s.hotkey_pause), (Hotkey::Session, &self.s.hotkey_session), (Hotkey::Dictate, &self.s.hotkey_dictate)]
             .iter()
             .any(|(k, v)| *k != which && **v == combo);
         if taken {
@@ -426,7 +432,7 @@ impl Ui {
             Hotkey::Record => s.hotkey = combo,
             Hotkey::Pause => s.hotkey_pause = combo,
             Hotkey::Session => s.hotkey_session = combo,
-            Hotkey::Pilot => s.hotkey_pilot = combo,
+            Hotkey::Dictate => s.hotkey_dictate = combo,
         });
         if saved {
             self.say("Raccourci enregistré");
@@ -491,7 +497,13 @@ impl Ui {
             AppEvent::Session(e) => self.on_session(e),
             AppEvent::Probe(_) => {}
             #[cfg(target_os = "macos")]
-            AppEvent::Pilot(_) | AppEvent::TalkClosed => {}
+            AppEvent::Pilot(_) => {}
+            #[cfg(target_os = "macos")]
+            AppEvent::TalkClosed => {
+                self.talking = false;
+                self.state = SystemState::Idle;
+                self.preview.clear();
+            }
             AppEvent::Progress { id, done, total } => {
                 let d = self.downloads.entry(id).or_default();
                 (d.done, d.total) = (done, total);
@@ -552,7 +564,13 @@ impl Ui {
                 if st == SystemState::Recording {
                     self.preview.clear();
                 }
-                self.state = st;
+                #[cfg(target_os = "macos")]
+                {
+                    self.talking = self.ctl.as_ref().is_some_and(|c| c.talk.on());
+                }
+                // Entre deux phrases, le micro se rouvre : la page ne clignote pas.
+                let between = self.talking && matches!(st, SystemState::Idle | SystemState::Transcribing);
+                self.state = if between { SystemState::Recording } else { st };
             }
             EngineEvent::Level(_) => {}
             EngineEvent::Done(text) => {

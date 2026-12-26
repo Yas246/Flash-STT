@@ -135,13 +135,16 @@ fn bar(s: &Ui, l: &Look) -> El {
     let tight = l.width < 700.0;
     let (write, discard) = if tight { ("écrire", "jeter") } else { ("pour écrire,", "pour jeter") };
     let (hold, press) = if tight { ("Partout, maintiens", "Partout, appuie sur") } else { ("Dans n'importe quelle app, maintiens", "Dans n'importe quelle app, appuie sur") };
+    let mac = cfg!(target_os = "macos");
     let (name, hint) = match s.state {
+        SystemState::Recording if s.talking => ("Je t'écoute, dis ce que tu veux", vec![caps("escape"), say("pour finir")]),
+        SystemState::Idle if mac => ("Prêt", vec![say(press), caps(&s.s.hotkey), say("et dis ce que tu veux")]),
         SystemState::Recording => (
             "Micro ouvert",
             match s.s.record_mode {
                 RecordMode::PushToTalk => vec![say("Relâche pour écrire,"), caps("escape"), say(discard)],
                 RecordMode::Vad => vec![say("S'arrête quand tu te tais,"), caps("escape"), say(discard)],
-                RecordMode::Manual => vec![caps(&s.s.hotkey), say(write), caps("escape"), say(discard)],
+                RecordMode::Manual => vec![caps(if mac { &s.s.hotkey_dictate } else { &s.s.hotkey }), say(write), caps("escape"), say(discard)],
             },
         ),
         SystemState::Transcribing => ("Un instant", vec![say("Le texte arrive dans ton app.")]),
@@ -156,7 +159,9 @@ fn bar(s: &Ui, l: &Look) -> El {
         ),
     };
     let go = match s.state {
+        SystemState::Recording if s.talking => Some("Finir"),
         SystemState::Recording => Some("Écrire"),
+        SystemState::Idle if mac => Some("Parler"),
         SystemState::Idle => Some("Dicter"),
         SystemState::Paused => Some("Réactiver"),
         SystemState::Session => Some("Voir la session"),
@@ -177,7 +182,7 @@ fn bar(s: &Ui, l: &Look) -> El {
                 .child(text(name).key("state").live_region(LiveRegion::Polite).font(theme::heading()).color(t.ink).wrap())
                 .child(row().key("hint").w_full().gap(8.0).center_y().flex_wrap().children(hint.into_iter().enumerate().map(|(i, e)| e.key(i.to_string())))),
         )
-        .children((s.state == SystemState::Recording).then(|| {
+        .children((s.state == SystemState::Recording && !s.talking).then(|| {
             Button::new("Jeter")
                 .variant(ButtonVariant::GhostMuted)
                 .control_size(ControlSize::ExtraLarge)
@@ -192,6 +197,16 @@ fn bar(s: &Ui, l: &Look) -> El {
         .children(go.map(|name| {
             ink_button(l, "go", name, |s, _| {
                 let Some(c) = s.ctl.clone() else { return };
+                #[cfg(target_os = "macos")]
+                if s.talking {
+                    c.talk_close();
+                    return;
+                }
+                #[cfg(target_os = "macos")]
+                if s.state == SystemState::Idle {
+                    c.talk_open();
+                    return;
+                }
                 match s.state {
                     SystemState::Paused => c.toggle_pause(),
                     SystemState::Session => s.go(Page::Sessions),

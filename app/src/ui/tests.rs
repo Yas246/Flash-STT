@@ -174,7 +174,7 @@ fn looks_are_tried_without_losing_ones_place() {
 #[test]
 fn settings_parts_and_shortcut_capture_work_from_the_keyboard() {
     use rune::{Key, KeyEvent, Mods};
-    use super::{Hotkey, Tab};
+    use super::{DICTATES, Tab};
     let mut rt = scene("hotkeys", "net", "light", (1040.0, 720.0));
     // Le premier élément de ce nom : ici, le raccourci pour dicter.
     let click = |rt: &mut Runtime<Ui>, name: &str| {
@@ -190,25 +190,25 @@ fn settings_parts_and_shortcut_capture_work_from_the_keyboard() {
     };
     click(&mut rt, "change");
     settle(&mut rt);
-    assert_eq!(rt.state.capture, Some(Hotkey::Record));
+    assert_eq!(rt.state.capture, Some(DICTATES));
     // La capture a le focus : la combinaison lui arrive sans autre clic.
     rt.key(KeyEvent { key: Key::Function(9), mods: Mods { alt: true, ..Mods::default() } });
     settle(&mut rt);
-    assert_eq!((rt.state.capture, rt.state.s.hotkey.as_str()), (None, "alt+f9"));
+    assert_eq!((rt.state.capture, dictates(&rt.state.s)), (None, "alt+f9"));
     click(&mut rt, "change");
     settle(&mut rt);
     rt.key(KeyEvent { key: Key::Escape, mods: Mods::default() });
     settle(&mut rt);
-    assert_eq!((rt.state.capture, rt.state.s.hotkey.as_str()), (None, "alt+f9"));
+    assert_eq!((rt.state.capture, dictates(&rt.state.s)), (None, "alt+f9"));
     // Maj seule écrirait une majuscule ; avec Cmd, c'est un vrai raccourci.
     click(&mut rt, "change");
     settle(&mut rt);
     rt.key(KeyEvent { key: Key::Text("A".into()), mods: Mods { shift: true, ..Mods::default() } });
     settle(&mut rt);
-    assert_eq!(rt.state.capture, Some(Hotkey::Record));
-    rt.key(KeyEvent { key: Key::Command(' '), mods: Mods { shift: true, logo: true, ..Mods::default() } });
+    assert_eq!(rt.state.capture, Some(DICTATES));
+    rt.key(KeyEvent { key: Key::Command('j'), mods: Mods { shift: true, logo: true, ..Mods::default() } });
     settle(&mut rt);
-    assert_eq!((rt.state.capture, rt.state.s.hotkey.as_str()), (None, "shift+super+space"));
+    assert_eq!((rt.state.capture, dictates(&rt.state.s)), (None, "shift+super+j"));
     click(&mut rt, "Dicter");
     settle(&mut rt);
     rt.key(KeyEvent { key: Key::Down, mods: Mods::default() });
@@ -254,4 +254,8 @@ fn end_of_introduction_stays_still() {
             assert!(places.iter().all(|p| *p == places[0]), "{look} {size:?} : {places:?}");
         }
     }
+}
+
+fn dictates(s: &crate::settings::Settings) -> &str {
+    if cfg!(target_os = "macos") { &s.hotkey_dictate } else { &s.hotkey }
 }

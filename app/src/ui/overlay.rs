@@ -28,6 +28,8 @@ pub struct Hud {
     /// Ce message se lit en entier, sur deux lignes : un problème, sauf `calm`.
     pub bad: bool,
     pub calm: bool,
+    /// C'est fini : une coche, pas les points de ce qui se fait encore.
+    pub done: bool,
     /// En conversation : Échap la finit au lieu de jeter une dictée.
     pub talk: bool,
     pub accent: String,
@@ -48,6 +50,7 @@ impl Hud {
             notice: None,
             bad: false,
             calm: false,
+            done: false,
             talk: false,
             accent: "blue".into(),
             theme: "system".into(),
@@ -134,6 +137,7 @@ fn band(s: &Hud, dark: bool) -> El {
     let listening = s.state == SystemState::Recording && s.notice.is_none();
 
     let mark = match (&s.notice, s.state) {
+        (Some(_), _) if s.done => kit::glyph(&icons::CHECK, 22.0, t.accent).key("over"),
         (Some(_), _) if s.bad && s.calm => dots(&t).key("doing"),
         (Some(_), _) if s.bad => kit::glyph(&icons::ALERT, 22.0, t.margin).key("bad"),
         (Some(_), SystemState::Paused) => kit::glyph(&icons::PAUSE, 22.0, t.ink).key("paused"),
@@ -324,9 +328,9 @@ pub mod board {
         vec![
             ("écoute", hud(0, "", None)),
             ("entend", hud(8, "Réponds à Paul que", None)),
-            ("fait", hud(0, "", Some("Je clique sur « Paul Mensah »"))),
-            ("demande", hud(0, "", Some("Cliquer sur « Envoyer » ? Dis « c'est d'accord », ou non."))),
-            ("dit", hud(0, "", Some("Le message est envoyé à Paul."))),
+            ("fait", hud(0, "", Some("J'ai compris : « Can you please open Telegram and write to Paul that I am coming? »"))),
+            ("demande", Hud { calm: false, ..hud(0, "", Some("Cliquer sur « Envoyer » ? Dis « c'est d'accord », ou non.")) }),
+            ("dit", Hud { done: true, ..hud(0, "", Some("Le message est envoyé à Paul.")) }),
         ]
     }
 

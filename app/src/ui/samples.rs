@@ -346,7 +346,7 @@ fn mic(s: &mut Ui) {
 fn vad(s: &mut Ui) {
     tab(s, Tab::Dictate);
     s.s.record_mode = crate::settings::RecordMode::Vad;
-    s.capture = Some(super::Hotkey::Record);
+    s.capture = Some(super::DICTATES);
 }
 #[cfg(target_os = "macos")]
 fn pilot(s: &mut Ui) {

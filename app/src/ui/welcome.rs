@@ -73,6 +73,8 @@ pub struct Welcome {
     pub started: bool,
 }
 
+const DOES: &str = if cfg!(target_os = "macos") { "Tu dis ce que tu veux, Flash STT le fait dans tes apps." } else { "Flash STT écoute ta voix et l'écrit dans l'app où tu travailles." };
+
 impl Ui {
     pub fn step(&self) -> Option<Step> {
         let w = self.welcome.as_ref()?;
@@ -87,7 +89,8 @@ impl Ui {
             Step::Key
         } else if !self.can_type && !w.later {
             Step::Type
-        } else if !w.kept {
+        } else if !w.kept && !(cfg!(target_os = "macos") && self.model_ready()) {
+            // Sur Mac, on n'y apprend pas à dicter : on y attend le modèle.
             Step::Say
         } else if w.opened.is_none() && !w.no_order && self.s.voice_commands {
             Step::Order
@@ -299,7 +302,7 @@ fn written(s: &Ui, w: &Welcome, now: Step) -> Vec<Written> {
     if past(Step::Model) {
         match s.arriving() {
             Some((id, d)) => add("model", format!("{} {}.", s.model_name(id), if d.paused { "est en pause" } else { "arrive" }), Mark::Percent(share(d))),
-            None => add("model", format!("{} écrit pour toi.", s.model_name(&s.s.model_name)), Mark::Tick),
+            None => add("model", format!("{} te comprend.", s.model_name(&s.s.model_name)), Mark::Tick),
         }
     }
     if past(Step::Mic) {
@@ -309,7 +312,7 @@ fn written(s: &Ui, w: &Welcome, now: Step) -> Vec<Written> {
         add("key", format!("{} pour parler.", keys(&s.s.hotkey, " et ")), if w.no_key { Mark::Skipped } else { Mark::Tick });
     }
     if past(Step::Type) && cfg!(target_os = "macos") {
-        let (words, mark) = if s.can_type { ("J'écris dans tes apps.", Mark::Tick) } else { ("Tu colles le texte toi-même.", Mark::Skipped) };
+        let (words, mark) = if s.can_type { ("Je clique et j'écris pour toi.", Mark::Tick) } else { ("J'ouvre des apps, sans cliquer dedans.", Mark::Skipped) };
         add("type", words.into(), mark);
     }
     if past(Step::Say) {
@@ -351,7 +354,11 @@ fn steps(s: &Ui) -> Vec<(Step, &'static str, &'static str)> {
     if cfg!(target_os = "macos") {
         all.push((Step::Type, "type", "Autorisation"));
     }
-    all.push((Step::Say, "say", "Première phrase"));
+    if !cfg!(target_os = "macos") {
+        all.push((Step::Say, "say", "Première phrase"));
+    } else if !s.model_ready() {
+        all.push((Step::Say, "say", "Téléchargement"));
+    }
     if s.s.voice_commands {
         all.push((Step::Order, "order", "Premier ordre"));
     }
@@ -629,13 +636,13 @@ fn current(s: &Ui, w: &Welcome, now: Step, l: &Look, u: f32, lines: usize) -> El
 fn words(s: &Ui, w: &Welcome, now: Step) -> String {
     match now {
         Step::Look => "Choisis ton apparence.".into(),
-        Step::Model => "Parle, et ça s'écrit.".into(),
+        Step::Model => if cfg!(target_os = "macos") { "Parle, ton Mac le fait." } else { "Parle, et ça s'écrit." }.into(),
         Step::Mic if w.voiced => "Je t'entends.".into(),
         Step::Mic if w.listening.is_some() => "Dis bonjour.".into(),
         Step::Mic => "D'abord, il faut que je t'entende.".into(),
         Step::Key if w.presses > 0 => "Là, je t'écoute.".into(),
         Step::Key => format!("Appuie sur {}.", keys(&s.s.hotkey, " + ")),
-        Step::Type => "Laisse-moi écrire à ta place.".into(),
+        Step::Type => "Laisse-moi agir à ta place.".into(),
         Step::Say if !s.model_ready() => "Encore un instant.".into(),
         Step::Say => "Dis ta première phrase.".into(),
         Step::Order => format!("Dis « {ORDER} »."),
@@ -697,7 +704,7 @@ fn below(s: &Ui, w: &Welcome, now: Step, l: &Look, layer: &mut Vec<El>) -> (Stri
     let caps = || caps(l, &s.s.hotkey, w.presses == 1 && now == Step::Key || s.state == SystemState::Recording);
     // Le même geste à la souris, avec les mots de la page Dictée.
     let mouse = || {
-        let name = if s.state == SystemState::Recording { "Écrire" } else { "Dicter" };
+        let name = if s.state == SystemState::Recording { if cfg!(target_os = "macos") { "J'ai fini" } else { "Écrire" } } else if cfg!(target_os = "macos") { "Parler" } else { "Dicter" };
         button(&l.k, "mouse", name, ButtonVariant::Neutral, |s, _| {
             if let Some(c) = &s.ctl {
                 // Un clic ici est un essai, même si la fenêtre vient d'arriver
@@ -737,9 +744,9 @@ fn below(s: &Ui, w: &Welcome, now: Step, l: &Look, layer: &mut Vec<El>) -> (Stri
             let here = s.model_ready() || s.at_hand().is_some();
             let size = s.catalog.iter().find(|m| m.info.id == SUGGESTED[0]).map_or(0, |m| m.info.size_mb);
             let about = if here {
-                format!("Flash STT écoute ta voix et l'écrit dans l'app où tu travailles. Tout se passe sur {MACHINE}, rien ne part sur internet.")
+                format!("{DOES} Tout se passe sur {MACHINE}, rien ne part sur internet.")
             } else {
-                format!("Flash STT écoute ta voix et l'écrit dans l'app où tu travailles. Il lui faut un modèle de {}, à télécharger une seule fois. Ensuite tout se passe sur {MACHINE}, rien ne part sur internet.", megabytes(size))
+                format!("{DOES} Il lui faut un modèle de {}, à télécharger une seule fois. Ensuite tout se passe sur {MACHINE}, rien ne part sur internet.", megabytes(size))
             };
             let name = if here { "Commencer" } else { "Télécharger et commencer" };
             let mut out = vec![acts(vec![
@@ -755,7 +762,7 @@ fn below(s: &Ui, w: &Welcome, now: Step, l: &Look, layer: &mut Vec<El>) -> (Stri
         Step::Mic if w.listening.is_none() => {
             let who = if cfg!(target_os = "macos") { "Ton Mac va te demander l'accès au micro. " } else { "" };
             (
-                format!("{who}Flash STT n'écoute que pendant que tu dictes."),
+                format!("{who}Flash STT n'écoute que quand tu le lui demandes."),
                 vec![acts(vec![primary(l, "Ouvrir le micro", |s, _| s.listen())])],
             )
         }
@@ -808,7 +815,7 @@ fn below(s: &Ui, w: &Welcome, now: Step, l: &Look, layer: &mut Vec<El>) -> (Stri
             } else if w.asked {
                 "Active Flash STT dans la liste Accessibilité. La suite arrive toute seule dès que c'est fait.".into()
             } else {
-                "Ton Mac veut ton accord avant qu'une app écrive dans les autres. Sans lui, le texte est copié et tu le colles.".into()
+                "Ton Mac veut ton accord avant qu'une app clique et écrive dans les autres. Sans lui, je peux seulement ouvrir des apps.".into()
             },
             vec![acts(match (&s.to_drag, w.asked) {
                 (Some(app), true) => vec![super::guide::tile(&l.t, app).pr(16.0), quiet("again", "Rouvrir les réglages", |s, _| s.allow_typing()), later()],
@@ -843,7 +850,7 @@ fn below(s: &Ui, w: &Welcome, now: Step, l: &Look, layer: &mut Vec<El>) -> (Stri
         Step::Order => (
             match &w.misheard {
                 Some(t) => format!("J'ai compris « {} ». Redis juste « {ORDER} ».", t.trim_end_matches('.')),
-                None => format!("Un ordre court ouvre l'app et n'écrit rien. Appuie{}.", if s.s.record_mode == RecordMode::Manual { " et parle, elle s'ouvre dès que tu te tais" } else { " et parle" }),
+                None => format!("Je le fais, je n'écris rien. Appuie{}.", if s.s.record_mode == RecordMode::Manual { " et parle, elle s'ouvre dès que tu te tais" } else { " et parle" }),
             },
             vec![acts(vec![caps(), mouse(), quiet("no-order", "Continuer sans essayer", |s, _| s.learn(|w| w.no_order = true))])],
         ),
@@ -862,6 +869,12 @@ fn below(s: &Ui, w: &Welcome, now: Step, l: &Look, layer: &mut Vec<El>) -> (Stri
         }
         Step::End => {
             let tray = if cfg!(target_os = "macos") { "dans la barre des menus" } else { "près de l'horloge" };
+            if cfg!(target_os = "macos") {
+                return (
+                    format!("Dans n'importe quelle app, appuie sur {} et dis ce que tu veux. Échap pour finir.", keys(&s.s.hotkey, " + ")),
+                    vec![acts(vec![primary(l, "Commencer", |s, _| s.close_welcome())])],
+                );
+            }
             (
                 format!("Dans n'importe quelle app, appuie sur {}{again}. Tu me retrouves {tray}.", keys(&s.s.hotkey, " + ")),
                 vec![acts(vec![primary(l, "Commencer à dicter", |s, _| s.close_welcome())])],

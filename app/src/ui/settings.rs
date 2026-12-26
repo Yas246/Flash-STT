@@ -174,7 +174,7 @@ fn dictate(s: &Ui, l: &Look, layer: &mut Vec<El>) -> Vec<El> {
     let mode = |m: RecordMode| move |s: &mut Ui, _: &mut Tx| { s.save(|x| x.record_mode = m); };
     let now = s.s.record_mode;
     let mut start = vec![
-        shortcut(s, l, Hotkey::Record, "Raccourci", "", &s.s.hotkey),
+        if cfg!(target_os = "macos") { shortcut(s, l, Hotkey::Dictate, "Raccourci", "", &s.s.hotkey_dictate) } else { shortcut(s, l, Hotkey::Record, "Raccourci", "", &s.s.hotkey) },
         ways(
             "mode",
             "Façon de dicter",
@@ -384,7 +384,7 @@ fn pilot(s: &Ui, l: &Look) -> Vec<El> {
             l,
             "ask",
             "Demander quelque chose",
-            vec![shortcut(s, l, Hotkey::Pilot, "Raccourci", "Appuie une fois, puis parle : il écoute et enchaîne. « C'est d'accord » accepte, « stop » arrête, « c'est tout » termine.", &s.s.hotkey_pilot)],
+            vec![shortcut(s, l, Hotkey::Record, "Raccourci", "Appuie une fois, puis parle : il écoute et enchaîne. « C'est d'accord » accepte, « stop » arrête, « c'est tout » termine.", &s.s.hotkey)],
         ),
         group(l, "head", "Qui réfléchit", head),
         orders(s, l, "« Ouvre Notes et écris bonjour », « Clique sur Répondre », « Baisse le son » : reconnus aussi en pleine dictée, sans modèle."),

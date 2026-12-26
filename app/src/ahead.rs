@@ -27,6 +27,8 @@ pub struct Ahead {
     ready: Option<(usize, String)>,
     /// Transcription en cours, et l'échantillon où elle s'arrête.
     running: Option<(usize, JoinHandle<()>)>,
+    /// Le dernier aperçu montré.
+    shown: String,
     /// La dictée est finie : plus rien ne doit partir.
     closed: bool,
 }
@@ -34,6 +36,16 @@ pub struct Ahead {
 /// Aucune trame de `audio` n'atteint `limit`.
 pub fn quiet(audio: &[f32], limit: f32) -> bool {
     audio.chunks(FRAME).all(|f| f.iter().map(|s| s * s).sum::<f32>() / (f.len() as f32) < limit * limit)
+}
+
+/// La voix sans le silence autour, une demi-seconde de marge comprise. Après
+/// quelques secondes de silence, Whisper répond « ... » au lieu des mots.
+pub fn voiced(audio: &[f32], limit: f32) -> &[f32] {
+    let loud = |f: &[f32]| !quiet(f, limit);
+    let Some(first) = audio.chunks(FRAME).position(loud) else { return audio };
+    let last = audio.chunks(FRAME).rposition(loud).unwrap_or(first);
+    let start = (first * FRAME).saturating_sub(RATE / 2);
+    &audio[start..((last + 1) * FRAME + RATE / 2).min(audio.len())]
 }
 
 /// Le niveau sous lequel on parle de silence. Plus bas que le seuil réglé, et
@@ -58,6 +70,15 @@ impl Ahead {
 
     pub fn done(&self) -> &str {
         &self.done
+    }
+
+    /// Relu, un passage revient parfois raccourci d'un coup : des mots déjà lus
+    /// disparaîtraient puis reviendraient. On garde alors l'aperçu d'avant.
+    pub fn steady(&mut self, text: String) -> String {
+        if text.chars().count() * 10 >= self.shown.chars().count() * 7 {
+            self.shown = text;
+        }
+        self.shown.clone()
     }
 
     pub fn closed(&self) -> bool {
@@ -171,5 +192,21 @@ mod tests {
         a.close();
         assert!(!a.due(&audio, LIMIT));
         assert_eq!(hush(0.4), 0.0075);
+    }
+
+    #[test]
+    fn silence_around_the_voice_is_cut() {
+        let audio = [hushed(5.0), voice(1.0), hushed(3.0)].concat();
+        let kept = voiced(&audio, 0.015).len() as f32 / RATE as f32;
+        assert!((1.9..2.1).contains(&kept), "{kept}");
+        assert_eq!(voiced(&hushed(2.0), 0.015).len(), 2 * RATE);
+    }
+
+    #[test]
+    fn words_already_shown_do_not_vanish() {
+        let mut a = Ahead::default();
+        assert_eq!(a.steady("Ouvre Telegram et écris".into()), "Ouvre Telegram et écris");
+        assert_eq!(a.steady("Ouvre".into()), "Ouvre Telegram et écris");
+        assert_eq!(a.steady("Ouvre Telegram, écris à Paul".into()), "Ouvre Telegram, écris à Paul");
     }
 }

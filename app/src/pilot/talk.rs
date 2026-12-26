@@ -39,10 +39,11 @@ const YES: [&str; 11] = [
 ];
 /// Un accord trop court pour être sûr : on ne fait rien, la question reste.
 const SHORT: [&str; 13] = ["oui", "ouais", "ok", "okay", "d accord", "vas y", "oui vas y", "envoie", "oui envoie", "c est bon", "valide", "yes", "oui oui"];
-const NO: [&str; 9] = ["non", "non non", "non merci", "refuse", "je refuse", "surtout pas", "n envoie pas", "non n envoie pas", "no"];
-const STOP: [&str; 11] = ["stop", "stop stop", "arrete", "arrete toi", "arrete tout", "attends", "annule", "annule tout", "non arrete", "non stop", "laisse tomber"];
+const NO: [&str; 13] = ["no no", "don t", "don t send it", "i refuse", "non", "non non", "non merci", "refuse", "je refuse", "surtout pas", "n envoie pas", "non n envoie pas", "no"];
+const STOP: [&str; 14] = ["stop it", "wait", "cancel", "stop", "stop stop", "arrete", "arrete toi", "arrete tout", "attends", "annule", "annule tout", "non arrete", "non stop", "laisse tomber"];
 /// Pas « merci » tout seul : Whisper l'écrit parfois sur du silence.
-const END: [&str; 10] = [
+const END: [&str; 15] = [
+    "that s all", "that s it", "that s all thank you", "stop listening", "i m done",
     "c est tout", "c est tout merci", "merci c est tout", "ce sera tout", "arrete d ecouter", "arrete de m ecouter", "termine", "j ai fini", "on a fini", "au revoir",
 ];
 

@@ -43,12 +43,22 @@ et n'utilisent pas de tiret cadratin.
   photographié ni envoyé. Un bouton qui envoie, paie ou supprime n'est cliqué que
   si son nom a été dit en entier. Mac seulement ; Windows ne sait qu'ouvrir.
 - **Une demande, des étapes** (2026-12-26). `app/src/pilot/` : un raccourci à part
-  (Ctrl + Maj + A), on dit ce qu'on veut, l'app regarde l'écran, fait un geste,
+  (voir plus bas), on dit ce qu'on veut, l'app regarde l'écran, fait un geste,
   regarde encore. Les mains (`Hands`) sont les mêmes pour tous et la tête se
   choisit : un modèle sur le Mac (par défaut), Claude Code, Codex
   ou OpenCode.
+- **Sur Mac, le raccourci principal pilote** (2026-12-26) : `Maj+Cmd+Espace`
+  parle au Mac, `Ctrl+Maj+A` dicte. L'introduction apprenait à dicter : « Can you
+  please open telegram? » s'écrivait au lieu d'ouvrir Telegram.
+- **On sait toujours où il en est** : « J'ai compris : … », des points pendant
+  qu'il fait, une coche quand c'est fini, et une phrase quand il n'a pas compris.
+  Rien n'est ignoré en silence.
+- **Le silence est coupé avant de transcrire** (`ahead::voiced`) : le micro
+  étant déjà ouvert, quatre secondes de silence faisaient répondre « ... » à Whisper.
+- **La langue reste fixée au français** : l'anglais y est bien compris, et la
+  détection automatique comprend moins bien les phrases courtes.
 - **On ouvre une conversation, pas une demande** (2026-12-26), comme Skydive.
-  `Ctrl+Maj+A` une fois, puis on parle : chaque pause finit une demande, et ce
+  Un appui, puis on parle : chaque pause finit une demande, et ce
   qui est dit pendant qu'il travaille attend son tour. « Stop » arrête le geste,
   « c'est tout » ou Échap ferme, et une minute sans rien ferme aussi.
   Il se souvient des six dernières demandes, le temps de la conversation.
@@ -119,6 +129,11 @@ et n'utilisent pas de tiret cadratin.
 - **Sessions sur Mac** : micro seulement, le son de l'ordinateur n'est pas capté.
 
 ## Vérifier
+
+Une seule app installée sur le Mac : `/Applications/Flash STT.app`. Une copie
+d'essai prend les mêmes raccourcis et a le même accord Accessibilité : elle clique
+pour de vrai. N'y dis que des demandes sans effet (« ouvre la calculatrice »), et
+ferme-la aussitôt.
 
 `FLASHSTT_PILOT_MODEL=….gguf cargo test --lib a_local_model -- --nocapture` donne
 dix demandes au modèle dans un faux Mac ; il en faut huit. À relancer après toute

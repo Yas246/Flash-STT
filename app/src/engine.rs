@@ -515,6 +515,7 @@ impl DictationEngine {
         if t.is_streaming() || ahead.lock().unwrap_or_else(std::sync::PoisonError::into_inner).closed() {
             return None;
         }
+        let audio = ahead::voiced(audio, settings.vad_threshold);
         cancellable(&self.inflight_cancel, t.as_mut(), |t| t.transcribe(audio)).ok()
     }
 
@@ -587,6 +588,7 @@ impl DictationEngine {
         }
         let settings = self.settings.read().unwrap_or_else(std::sync::PoisonError::into_inner).clone();
         drop(self.ensure_loaded(&settings)?);
+        let samples = ahead::voiced(samples, settings.vad_threshold);
         // Pas de limite sur l'inférence : une longue dictée demande un long
         // calcul. La limite utilisateur porte sur l'ENREGISTREMENT
         // (max_recording_s, appliquée par le watcher).
@@ -643,6 +645,7 @@ impl DictationEngine {
         }
         let settings = self.settings.read().unwrap_or_else(std::sync::PoisonError::into_inner).clone();
         drop(self.ensure_loaded(&settings)?);
+        let samples = ahead::voiced(samples, settings.vad_threshold);
         // Pas de limite sur l'inférence : une longue dictée demande un long
         // calcul. La limite utilisateur porte sur l'ENREGISTREMENT
         // (max_recording_s, appliquée par le watcher).
@@ -701,8 +704,14 @@ impl DictationEngine {
     /// l'historique et, si la collecte est activée, conserve la paire
     /// audio/texte (`audio` : la dictée complète à 16 kHz).
     fn finish_dictation(&self, text: String, audio: &[f32]) -> Result<String, String> {
+        // « ... » n'est pas un texte.
+        let text = if text.chars().any(char::is_alphanumeric) { text } else { String::new() };
         if text.is_empty() {
             self.fsm.force_state(SystemState::Idle, "silence");
+            if self.asking() {
+                (self.emitter)(EngineEvent::Asked(String::new()));
+                return Ok(String::new());
+            }
             (self.emitter)(EngineEvent::Done(String::new()));
             return Ok(String::new());
         }
@@ -1045,7 +1054,7 @@ impl DictationEngine {
                 if pause {
                     a.store(upto, text);
                 }
-                (so_far, !a.closed())
+                (a.steady(so_far), !a.closed())
             };
             if preview && live && !so_far.is_empty() {
                 (me.emitter)(EngineEvent::Preview(so_far));
