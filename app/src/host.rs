@@ -20,6 +20,7 @@ use crate::settings::{RecordMode, Settings};
 use crate::sounds::SoundKind;
 use crate::state::SystemState;
 use crate::ui::guide::{self, Guide};
+use crate::ui::pointer::{self, Mark};
 use crate::ui::overlay::{self, Hud, Pill};
 use crate::ui::stage::{STEP_MS, Wave};
 use crate::ui::{Host, Hotkey, Ui, kit, samples, shell, theme};
@@ -27,6 +28,9 @@ use crate::ui::{Host, Hotkey, Ui, kit, samples, shell, theme};
 /// Ajouté à la commande de démarrage automatique : distingue un lancement
 /// par le système d'un lancement à la main.
 const AUTOSTART: &str = "--autostart";
+/// Au-delà, une réponse ne tient pas sur les deux lignes de la bande.
+#[cfg(target_os = "macos")]
+const IN_BAND: usize = 110;
 const FADE: Duration = Duration::from_millis(140);
 /// Le micro n'a rien envoyé depuis la dernière mesure.
 const SILENT: u32 = u32::MAX;
@@ -53,6 +57,12 @@ struct Desktop {
     wave: Wave,
     probe: Wave,
     guide: OverlayHandle<Guide>,
+    /// Le curseur de celui qui pilote, et où il est.
+    pointer: OverlayHandle<Mark>,
+    pointed: Mutex<Option<(f64, f64)>>,
+    /// Une réponse trop longue pour la bande.
+    note: OverlayHandle<Mark>,
+    noted: AtomicU64,
     /// La bande « glisse Flash STT » suit la fenêtre des réglages.
     guiding: AtomicBool,
     ticker: OnceLock<Thread>,
@@ -73,22 +83,60 @@ impl Desktop {
             AppEvent::Engine(EngineEvent::Preview(text)) => {
                 let text = text.clone();
                 self.wave.read();
-                self.hud.update(move |h, _| h.preview = text);
+                if self.talking() {
+                    if let Some(c) = self.ctl() {
+                        #[cfg(target_os = "macos")]
+                        if !text.trim().is_empty() {
+                            c.talk.touch();
+                        }
+                        // Ce qui se fait reste lisible pendant qu'on parle.
+                        if self.busy(c) {
+                            return;
+                        }
+                    }
+                    self.notice.fetch_add(1, Ordering::Relaxed);
+                }
+                self.hud.update(move |h, _| {
+                    if h.talk && !text.is_empty() {
+                        h.notice = None;
+                    }
+                    h.preview = text;
+                });
+            }
+            #[cfg(target_os = "macos")]
+            AppEvent::Engine(EngineEvent::Opened(_) | EngineEvent::Acted(..)) if self.talking() => {
+                if let Some(c) = self.ctl() {
+                    c.talk.touch();
+                }
+                match &e {
+                    AppEvent::Engine(EngineEvent::Opened(app)) => self.flash(app, "s'ouvre".into(), false),
+                    AppEvent::Engine(EngineEvent::Acted(what, how)) => self.flash(what, (*how).into(), false),
+                    _ => {}
+                }
             }
             AppEvent::Engine(EngineEvent::Opened(app)) => self.flash(app, "s'ouvre".into(), false),
             #[cfg(target_os = "macos")]
             AppEvent::Engine(EngineEvent::Asked(request)) => {
                 if let Some(c) = self.ctl() {
-                    c.pilot(request.clone());
+                    c.talk_heard(request);
+                    if !c.pilot.running() {
+                        self.hud.update(|h, _| h.preview.clear());
+                    }
                 }
             }
             #[cfg(target_os = "macos")]
             AppEvent::Pilot(e) => return self.on_pilot(e),
+            #[cfg(target_os = "macos")]
+            AppEvent::TalkClosed => return self.on_talk_closed(),
             AppEvent::Engine(EngineEvent::Acted(what, how)) => self.flash(what, (*how).into(), false),
             // On dicte depuis une autre app : la fenêtre de Flash STT, qui dit
             // aussi l'erreur, est souvent fermée.
             AppEvent::Engine(EngineEvent::Error(why)) => self.flash("Problème", why.clone(), true),
             AppEvent::Engine(EngineEvent::ModelMissing) => {
+                #[cfg(target_os = "macos")]
+                if let Some(c) = self.ctl() {
+                    c.talk_close();
+                }
                 self.app.open();
                 self.app.focus();
             }
@@ -107,7 +155,42 @@ impl Desktop {
         });
     }
 
+    fn talking(&self) -> bool {
+        #[cfg(target_os = "macos")]
+        return self.ctl().is_some_and(|c| c.talk.on());
+        #[cfg(not(target_os = "macos"))]
+        false
+    }
+
+    #[cfg_attr(not(target_os = "macos"), allow(clippy::unused_self))]
+    fn busy(&self, _c: &Controller) -> bool {
+        #[cfg(target_os = "macos")]
+        return _c.pilot.running();
+        #[cfg(not(target_os = "macos"))]
+        false
+    }
+
     fn show_state(&self, st: SystemState) {
+        // En conversation, le micro se ferme et se rouvre entre deux phrases :
+        // la bande, elle, ne bouge pas.
+        if self.talking() && matches!(st, SystemState::Recording | SystemState::Transcribing | SystemState::Idle) {
+            #[cfg(target_os = "macos")]
+            if let (SystemState::Idle, Some(c)) = (st, self.ctl()) {
+                c.talk_listen();
+            }
+            self.hud.update(move |h, _| {
+                h.talk = true;
+                h.state = SystemState::Recording;
+                if st == SystemState::Idle {
+                    h.preview.clear();
+                }
+            });
+            self.hud.fade_in(FADE);
+            if let Some(t) = self.ticker.get() {
+                t.unpark();
+            }
+            return;
+        }
         self.notice.fetch_add(1, Ordering::Relaxed);
         self.hud.update(move |h, _| {
             if st == SystemState::Recording {
@@ -115,6 +198,7 @@ impl Desktop {
             }
             h.state = st;
             h.notice = None;
+            h.talk = false;
         });
         match st {
             // Pendant l'introduction, la page montre déjà la voix et les mots.
@@ -150,9 +234,18 @@ impl Desktop {
         std::thread::spawn(move || {
             std::thread::sleep(long);
             if me.notice.load(Ordering::Relaxed) == id {
-                me.hud.fade_out(FADE);
+                me.put_away();
             }
         });
+    }
+
+    /// Le message est lu : la bande s'en va, ou se remet à écouter.
+    fn put_away(&self) {
+        if self.talking() {
+            self.hud.update(|h, _| h.notice = None);
+        } else {
+            self.hud.fade_out(FADE);
+        }
     }
 
     // ---- Raccourcis ----
@@ -164,6 +257,9 @@ impl Desktop {
         match phase {
             ShortcutPhase::Released => {
                 self.held.store(false, Ordering::Release);
+                if self.talking() {
+                    return;
+                }
                 if mode == RecordMode::PushToTalk && state == SystemState::Recording {
                     c.stop();
                 }
@@ -171,6 +267,12 @@ impl Desktop {
             ShortcutPhase::Pressed => {
                 if self.held.swap(true, Ordering::AcqRel) && mode == RecordMode::PushToTalk {
                     return; // répétition automatique de la touche
+                }
+                // On ne dicte pas pendant une conversation : on la finit d'abord.
+                #[cfg(target_os = "macos")]
+                if c.talk.on() {
+                    c.talk_close();
+                    return;
                 }
                 ui.teach();
                 if c.pressing() {
@@ -196,6 +298,7 @@ impl Desktop {
                 let (me, c) = (Arc::clone(self), Arc::clone(c));
                 std::thread::spawn(move || {
                     // Relâchée pendant l'ouverture du micro : on arrête aussitôt.
+                    c.engine.ask(false);
                     if c.engine.request_start().is_ok() && !me.held.load(Ordering::Acquire) {
                         let _ = c.engine.request_stop();
                     }
@@ -204,21 +307,104 @@ impl Desktop {
         }
     }
 
-    /// Un appui demande ; pendant le pilotage, il accepte ce qui est proposé,
-    /// ou arrête tout.
+    /// Un appui ouvre la conversation. Ensuite, il accepte ce qui est proposé,
+    /// arrête ce qui se fait, ou finit la conversation.
     #[cfg(target_os = "macos")]
     fn pilot_key(self: &Arc<Self>) {
         let Some(c) = self.ctl() else { return };
         if c.pilot.hands.waiting() {
             c.pilot.hands.answer(true);
         } else if c.pilot.running() {
+            c.talk.clear();
             c.pilot.stop();
+        } else if c.talk.on() {
+            c.talk_close();
         } else if !crate::platform::can_type() {
             self.flash("Piloter", "Autorise d'abord Flash STT dans Réglages Système > Confidentialité et sécurité > Accessibilité.".into(), true);
         } else if c.engine.state() == SystemState::Recording {
             c.stop();
+        } else if c.engine.state() != SystemState::Idle {
+            self.flash("Pas maintenant", "Flash STT est en pause ou occupé".into(), false);
         } else if !c.engine.just_obeyed() {
-            c.listen_for_request();
+            c.talk_open();
+        }
+    }
+
+    /// Échap, en conversation : non, stop, puis fini.
+    #[cfg(target_os = "macos")]
+    fn talk_escape(c: &Arc<Controller>) {
+        if c.pilot.hands.waiting() {
+            c.pilot.hands.answer(false);
+        } else if c.pilot.running() {
+            c.talk.clear();
+            c.pilot.stop();
+        } else {
+            c.talk_close();
+        }
+    }
+
+    #[cfg(target_os = "macos")]
+    fn on_talk_closed(self: &Arc<Self>) {
+        self.capture_escape(false);
+        self.notice.fetch_add(1, Ordering::Relaxed);
+        self.hud.fade_out(FADE);
+        self.pointer.fade_out(FADE);
+        *lock(&self.pointed) = None;
+        self.put_note_away(Duration::from_secs(8));
+    }
+
+    /// Amène le curseur de l'app jusqu'à ce point.
+    #[cfg(target_os = "macos")]
+    fn point(self: &Arc<Self>, to: (f64, f64)) {
+        let from = lock(&self.pointed).replace(to);
+        let me = Arc::clone(self);
+        let place = move |x: f64, y: f64| {
+            let (width, height) = pointer::SIZE;
+            me.pointer.set_placement(Some(OverlayPlacement::Rect { x: x as f32 - pointer::TIP.0, y: y as f32 - pointer::TIP.1, width, height }));
+        };
+        let Some(from) = from else {
+            place(to.0, to.1);
+            self.pointer.fade_in(FADE);
+            return;
+        };
+        std::thread::spawn(move || {
+            const STEPS: u32 = 12;
+            for i in 1..=STEPS {
+                let left = 1.0 - f64::from(i) / f64::from(STEPS);
+                let t = 1.0 - left * left * left;
+                place(from.0 + (to.0 - from.0) * t, from.1 + (to.1 - from.1) * t);
+                std::thread::sleep(crate::pilot::REACH / (STEPS + 1));
+            }
+        });
+    }
+
+    #[cfg(target_os = "macos")]
+    fn put_note_away(self: &Arc<Self>, after: Duration) {
+        let (me, id) = (Arc::clone(self), self.noted.load(Ordering::Relaxed));
+        std::thread::spawn(move || {
+            std::thread::sleep(after);
+            if me.noted.load(Ordering::Relaxed) == id {
+                me.note.fade_out(FADE);
+            }
+        });
+    }
+
+    /// Une réponse courte tient dans la bande ; une longue se pose à l'écran et
+    /// y reste jusqu'à la demande suivante.
+    #[cfg(target_os = "macos")]
+    fn tell(self: &Arc<Self>, said: &str) {
+        crate::sounds::play(SoundKind::Done);
+        if said.chars().count() <= IN_BAND {
+            self.show("", said.to_string(), true, Duration::from_secs(6));
+            return;
+        }
+        self.noted.fetch_add(1, Ordering::Relaxed);
+        let text = said.to_string();
+        self.note.update(move |n, _| n.said = text);
+        self.note.fade_in(FADE);
+        self.show("", "C'est fait, la réponse est en haut à droite.".into(), true, Duration::from_secs(4));
+        if !self.talking() {
+            self.put_note_away(Duration::from_secs(20));
         }
     }
 
@@ -229,18 +415,22 @@ impl Desktop {
         let long = Duration::from_secs(90);
         let keys = || self.ctl().map(|c| c.settings().hotkey_pilot.split('+').map(kit::key_name).collect::<Vec<_>>().join(" + ")).unwrap_or_default();
         match e {
+            PilotEvent::Point(x, y) => return self.point((*x, *y)),
             PilotEvent::Step(what) => {
+                self.put_note_away(Duration::ZERO);
                 self.capture_escape(true);
                 self.show("", what.clone(), true, long);
             }
             PilotEvent::Confirm(what) => {
                 crate::sounds::play(SoundKind::Resume);
-                self.show("", format!("{what} {} pour accepter, Échap pour refuser.", keys()), true, long);
+                if let Some(c) = self.ctl() {
+                    c.talk_ask();
+                }
+                self.show("", if self.talking() { format!("{what} Dis « c'est d'accord », ou non.") } else { format!("{what} {} pour accepter, Échap pour refuser.", keys()) }, true, long);
             }
             PilotEvent::Done(said) => {
                 self.capture_escape(false);
-                crate::sounds::play(SoundKind::Done);
-                self.show("", said.clone(), true, Duration::from_secs(6));
+                self.tell(said);
             }
             PilotEvent::Failed(why) => {
                 self.capture_escape(false);
@@ -257,12 +447,19 @@ impl Desktop {
                 }
                 if me.notice.load(Ordering::Relaxed) == id {
                     me.capture_escape(false);
-                    me.hud.fade_out(FADE);
+                    me.pointer.fade_out(FADE);
+                    *lock(&me.pointed) = None;
+                    me.put_away();
                 }
             });
         }
         let calm = !matches!(e, PilotEvent::Failed(_));
         self.hud.update(move |h, _| h.calm = calm);
+        if let (PilotEvent::Done(_) | PilotEvent::Failed(_), Some(c)) = (e, self.ctl()) {
+            self.pointer.fade_out(FADE);
+            *lock(&self.pointed) = None;
+            c.talk_next();
+        }
     }
 
     fn drop_hotkeys(&self) {
@@ -322,6 +519,8 @@ impl Desktop {
 
     /// Échap n'est pris que pendant un enregistrement.
     fn capture_escape(self: &Arc<Self>, on: bool) {
+        // En conversation, il reste pris du début à la fin.
+        let on = on || self.talking();
         let me = Arc::clone(self);
         self.app.update_if(move |_, _| {
             if let Some(id) = lock(&me.escape).take() {
@@ -334,6 +533,11 @@ impl Desktop {
                 let taken = "escape".parse::<Shortcut>().map_err(|e| e.to_string()).and_then(|sc| {
                     me.app
                         .register_shortcut(sc, move |_, _| {
+                            #[cfg(target_os = "macos")]
+                            if let Some(c) = hit.ctl().filter(|c| c.talk.on()) {
+                                Self::talk_escape(c);
+                                return;
+                            }
                             #[cfg(target_os = "macos")]
                             if let Some(c) = hit.ctl().filter(|c| c.pilot.running()) {
                                 // Échap refuse ce qui est proposé, sinon arrête.
@@ -375,6 +579,14 @@ impl Desktop {
                 p.look = look;
             }
         });
+        for mark in [&self.pointer, &self.note] {
+            let (accent, theme) = (accent.clone(), theme.clone());
+            mark.update(move |m, _| {
+                m.accent = accent;
+                m.theme = theme;
+                m.look = look;
+            });
+        }
         self.guide.update({
             let (accent, theme) = (accent.clone(), theme.clone());
             move |g, _| {
@@ -706,6 +918,11 @@ pub fn run() {
         let mut spec = OverlaySpec::new("flash-guide", guide::SIZE, guide::view);
         spec.interactive = true;
         let guide = app.overlay(spec, Guide::new(crate::platform::app_to_drag()));
+        let mark = app.overlay(OverlaySpec::new("flash-pointer", pointer::SIZE, pointer::pointer), Mark::new());
+        let mut spec = OverlaySpec::new("flash-note", pointer::NOTE, pointer::note).margin(30.0);
+        spec.edge = rune::ScreenEdge::Top;
+        spec.align = rune::Align::End;
+        let note = app.overlay(spec, Mark::new());
         Arc::new(Desktop {
             app: app.handle(),
             hud,
@@ -721,6 +938,10 @@ pub fn run() {
             wave,
             probe,
             guide,
+            pointer: mark,
+            pointed: Mutex::default(),
+            note,
+            noted: AtomicU64::new(0),
             guiding: AtomicBool::new(false),
             ticker: OnceLock::new(),
         })
@@ -744,6 +965,11 @@ pub fn run() {
     desktop.place(&settings);
     {
         let d = Arc::clone(&desktop);
+        #[cfg(target_os = "macos")]
+        {
+            let pilot = Arc::clone(&ctl.pilot);
+            ctl.engine.set_piloted(Arc::new(move || pilot.running() || pilot.hands.waiting()));
+        }
         ctl.engine.set_escape_hook(Arc::new(move |on| d.capture_escape(on)));
     }
     {

@@ -47,9 +47,27 @@ et n'utilisent pas de tiret cadratin.
   regarde encore. Les mains (`Hands`) sont les mêmes pour tous et la tête se
   choisit : un modèle sur le Mac (par défaut), Claude Code, Codex
   ou OpenCode.
+- **On ouvre une conversation, pas une demande** (2026-12-26), comme Skydive.
+  `Ctrl+Maj+A` une fois, puis on parle : chaque pause finit une demande, et ce
+  qui est dit pendant qu'il travaille attend son tour. « Stop » arrête le geste,
+  « c'est tout » ou Échap ferme, et une minute sans rien ferme aussi.
+  Il se souvient des six dernières demandes, le temps de la conversation.
+- **Un petit modèle comprend d'abord, agit ensuite.** « Et à Maman aussi » est
+  réécrit en demande entière (`local::whole`) avant le pilotage : donner tout
+  l'historique au pilote ne réussissait qu'une suite sur trois.
+- **À voix haute, l'accord est « c'est d'accord », pas « oui »** (`pilot/talk.rs`,
+  2026-12-26). Mesuré : Whisper entend « Oui. » pour « hum » et « Louis »,
+  et comprend mal « je confirme ». La
+  phrase doit être exactement un accord, et le micro s'être ouvert après la question.
+  Aucun modèle n'en décide. Pendant le pilotage, aucun ordre direct ne
+  s'exécute : « entrée » passerait à côté du garde-fou.
+- **Le site et le README parlent encore de la 0.3.1** : elle n'a pas la
+  conversation. Change-les en publiant la version qui l'a, pas avant.
+- **On voit sa main** : un curseur à lui va sur ce qu'il touche avant de le
+  toucher. Une réponse longue se pose à droite de l'écran jusqu'à la suite.
 - **Le garde-fou est dans les mains, pas dans la tête** : envoyer, payer,
-  supprimer, ou Entrée hors d'un champ de recherche, attendent l'appui de la
-  personne. Le même raccourci accepte ou arrête, Échap refuse. Ne le déplace
+  supprimer, ou Entrée hors d'un champ de recherche, attendent l'accord de la
+  personne. « C'est d'accord » ou le raccourci accepte, Échap ou « non » refuse. Ne le déplace
   jamais dans la consigne d'un modèle : le texte à l'écran peut le tromper.
 - **Le modèle de pilotage est Qwen 3.5 4B** : 9B n'a pas fait mieux et met presque
   deux fois plus de temps. Il tourne dans `llama-server`, à part, car l'app a déjà

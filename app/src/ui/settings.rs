@@ -384,7 +384,7 @@ fn pilot(s: &Ui, l: &Look) -> Vec<El> {
             l,
             "ask",
             "Demander quelque chose",
-            vec![shortcut(s, l, Hotkey::Pilot, "Raccourci", "Appuie, dis ce que tu veux, tais-toi. Le même raccourci accepte une étape ou arrête tout.", &s.s.hotkey_pilot)],
+            vec![shortcut(s, l, Hotkey::Pilot, "Raccourci", "Appuie une fois, puis parle : il écoute et enchaîne. « C'est d'accord » accepte, « stop » arrête, « c'est tout » termine.", &s.s.hotkey_pilot)],
         ),
         group(l, "head", "Qui réfléchit", head),
         orders(s, l, "« Ouvre Notes et écris bonjour », « Clique sur Répondre », « Baisse le son » : reconnus aussi en pleine dictée, sans modèle."),

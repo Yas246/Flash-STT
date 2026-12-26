@@ -10,6 +10,7 @@ pub mod kit;
 mod looks;
 mod models;
 pub mod overlay;
+pub mod pointer;
 pub mod samples;
 mod sessions;
 mod settings;
@@ -490,7 +491,7 @@ impl Ui {
             AppEvent::Session(e) => self.on_session(e),
             AppEvent::Probe(_) => {}
             #[cfg(target_os = "macos")]
-            AppEvent::Pilot(_) => {}
+            AppEvent::Pilot(_) | AppEvent::TalkClosed => {}
             AppEvent::Progress { id, done, total } => {
                 let d = self.downloads.entry(id).or_default();
                 (d.done, d.total) = (done, total);

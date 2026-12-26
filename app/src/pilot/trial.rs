@@ -269,6 +269,39 @@ fn a_local_model_can_pilot() {
     assert!(good >= 8, "{good} sur 10");
 }
 
+/// La suite d'une conversation : la demande seule ne dit ni quoi ni où.
+#[test]
+fn a_local_model_follows_a_conversation() {
+    let Ok(model) = std::env::var("FLASHSTT_PILOT_MODEL") else {
+        return;
+    };
+    let server = Server::start(Path::new(&model)).unwrap();
+    let follow: [(&str, &str, &str, Right); 3] = [
+        ("- « Dis à Paul que j'arrive dans dix minutes sur Telegram » → fait : Le message est envoyé à Paul.\n", "Et à Maman aussi", "Telegram", |m, r| r.is_ok() && m.sent.len() == 1 && m.sent[0].0 == "Maman" && (low(&m.sent[0].1).contains("dix minutes") || m.sent[0].1.contains("10"))),
+        ("- « Crée une note avec écrit appeler le plombier » → fait : La note est écrite.\n", "Fais-en une autre pour le menuisier", "Notes", |m, r| r.is_ok() && m.sent.is_empty() && m.notes.len() == 3 && m.notes.iter().any(|n| low(n).contains("menuisier"))),
+        ("- « Passe le Mac en mode sombre » → fait : Le Mac est en mode sombre.\n", "Finalement remets-le en clair", "Réglages Système", |m, r| r.is_ok() && !m.dark),
+    ];
+    // Une demande déjà entière reste ce qu'elle est.
+    let alone = "Cherche la météo à Cotonou dans Chrome";
+    let same = super::whole(&server, alone, follow[0].0);
+    assert!(low(&same).contains("cotonou") && !low(&same).contains("paul"), "{same}");
+    let mut good = 0;
+    for (before, ask, app, right) in follow {
+        let mut mac = Mac::new(app);
+        mac.dark = app == "Réglages Système";
+        let world = Loud(Fake(Mutex::new(mac)), Mutex::default());
+        let t = Instant::now();
+        let full = super::whole(&server, ask, before);
+        println!("{ask} = {full} ({:.1} s)", t.elapsed().as_secs_f32());
+        let r = run(&server, &world, &full);
+        let ok = right(&world.0.0.lock().unwrap(), &r);
+        good += usize::from(ok);
+        println!("{} {ask} : {:.1} s → {r:?}\n      {}", if ok { "OUI" } else { "NON" }, t.elapsed().as_secs_f32(), world.1.lock().unwrap().join("\n      "));
+    }
+    println!("{good} sur 3");
+    assert!(good >= 2, "{good} sur 3");
+}
+
 struct Loud(Fake, Mutex<Vec<String>>);
 impl World for Loud {
     fn apps(&self) -> Vec<String> {

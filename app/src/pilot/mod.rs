@@ -7,6 +7,7 @@
 
 pub mod bridge;
 pub mod local;
+pub mod talk;
 
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -16,12 +17,14 @@ use std::time::{Duration, Instant};
 use crate::command::{self, App, Key, Shortcut};
 use crate::platform::{self, screen};
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum PilotEvent {
     /// Ce qui est en train de se faire.
     Step(String),
     /// Attend l'accord de la personne pour ceci.
     Confirm(String),
+    /// La main va ici, en points depuis le coin de l'écran principal.
+    Point(f64, f64),
     Done(String),
     Failed(String),
 }
@@ -78,6 +81,7 @@ pub struct Hands {
     /// Dernier texte écrit : ce qu'Entrée enverrait.
     written: Mutex<String>,
     ask: Mutex<Option<Answer>>,
+    asked_at: Mutex<Option<Instant>>,
     answered: Condvar,
     stop: AtomicBool,
     /// Après un arrêt, les gestes d'un agent extérieur sont refusés un moment.
@@ -89,6 +93,11 @@ pub struct Hands {
 const IDLE: Duration = Duration::from_secs(300);
 /// Un « stop » vaut aussi pour les gestes déjà en route d'un agent extérieur.
 const CALM: Duration = Duration::from_secs(20);
+/// Le trajet du curseur jusqu'à ce qu'il touche.
+pub const REACH: Duration = Duration::from_millis(220);
+const NO_ACCESS: &str = "Autorise d'abord Flash STT dans Réglages Système > Confidentialité et sécurité > Accessibilité.";
+/// Tours de conversation que la tête garde en mémoire.
+const REMEMBERED: usize = 6;
 
 impl Hands {
     pub fn new(tell: Tell) -> Self {
@@ -97,6 +106,7 @@ impl Hands {
             seen: Mutex::default(),
             written: Mutex::default(),
             ask: Mutex::default(),
+            asked_at: Mutex::default(),
             answered: Condvar::new(),
             stop: AtomicBool::new(false),
             stopped_at: Mutex::default(),
@@ -115,6 +125,11 @@ impl Hands {
         lock(&self.ask).is_some()
     }
 
+    /// Depuis quand une réponse est attendue.
+    pub fn asked_at(&self) -> Option<Instant> {
+        if self.waiting() { *lock(&self.asked_at) } else { None }
+    }
+
     pub fn answer(&self, yes: bool) {
         if let Some(a) = lock(&self.ask).as_mut() {
             *a = if yes { Answer::Yes } else { Answer::No };
@@ -131,6 +146,7 @@ impl Hands {
     /// Attend l'accord de la personne. Sans réponse, non. Moins d'une minute :
     /// au-delà, bien des agents abandonnent l'appel.
     fn confirm(&self, what: String) -> Result<(), String> {
+        *lock(&self.asked_at) = Some(Instant::now());
         *lock(&self.ask) = Some(Answer::Waiting);
         (self.tell)(PilotEvent::Confirm(what));
         let end = Instant::now() + Duration::from_secs(45);
@@ -142,13 +158,21 @@ impl Hands {
         yes.then_some(()).ok_or_else(|| "La personne n'a pas donné son accord. N'essaie pas autrement.".into())
     }
 
+    /// Montre où l'on va agir, et laisse à l'œil le temps d'y arriver.
+    fn reach(&self, id: usize) {
+        if let Ok(Some((x, y))) = self.item(id, |i| Ok(i.middle())) {
+            (self.tell)(PilotEvent::Point(x, y));
+            std::thread::sleep(REACH);
+        }
+    }
+
     fn step(&self, what: String) {
         (self.tell)(PilotEvent::Step(what));
     }
 
     fn front() -> Result<(i32, String), String> {
         if !platform::can_type() {
-            return Err("Flash STT n'a pas l'accord Accessibilité : Réglages Système > Confidentialité et sécurité > Accessibilité.".into());
+            return Err(NO_ACCESS.into());
         }
         let (pid, path) = screen::front().ok_or("Aucune app devant : ouvre d'abord une app")?;
         if pid == std::process::id() as i32 {
@@ -218,6 +242,7 @@ impl World for Hands {
             Act::Click(id) => {
                 let (pid, _) = Self::front()?;
                 let (label, kind) = self.item(*id, |i| Ok((i.label.clone(), i.kind)))?;
+                self.reach(*id);
                 if command::risky(&label) && kind != "ligne" {
                     self.confirm(format!("Cliquer sur « {label} » ?"))?;
                     // Répondre ne prend pas le focus, mais la personne a pu bouger.
@@ -236,6 +261,7 @@ impl World for Hands {
                     if kind != "champ" {
                         return Err(format!("[{id}] n'est pas un champ où écrire"));
                     }
+                    self.reach(*id);
                     self.item(*id, screen::Item::click)?;
                     std::thread::sleep(Duration::from_millis(120));
                 }
@@ -311,6 +337,11 @@ impl Hands {
     }
 }
 
+/// La conversation, telle qu'on la donne à lire à la tête.
+fn before(past: &[(String, String)]) -> String {
+    past.iter().map(|(asked, end)| format!("- « {asked} » → {end}\n")).collect()
+}
+
 /// Qui réfléchit.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Brain {
@@ -330,6 +361,8 @@ pub struct Pilot {
     agent: Mutex<Option<std::process::Child>>,
     /// Le réglage « Laisser un agent piloter ».
     open_door: Arc<AtomicBool>,
+    /// Ce qui a été demandé dans cette conversation, et ce qui en est sorti.
+    past: Mutex<Vec<(String, String)>>,
     /// Dernier geste venu d'un agent extérieur.
     last_touch: Mutex<Option<Instant>>,
     tell: Tell,
@@ -345,6 +378,7 @@ impl Pilot {
             turns: AtomicU64::new(0),
             agent: Mutex::default(),
             open_door: Arc::default(),
+            past: Mutex::default(),
             last_touch: Mutex::default(),
             tell,
         })
@@ -379,9 +413,27 @@ impl Pilot {
         self.open_door.load(Ordering::Acquire) || self.running.load(Ordering::Acquire)
     }
 
+    /// Une nouvelle conversation ne sait rien de la précédente.
+    pub fn forget(&self) {
+        lock(&self.past).clear();
+    }
+
+    fn remember(&self, request: String, end: String) {
+        let mut past = lock(&self.past);
+        past.push((request, end));
+        let extra = past.len().saturating_sub(REMEMBERED);
+        past.drain(..extra);
+    }
+
     /// Fait ce qui est demandé, dans un fil à part. Une demande à la fois.
     pub fn start(self: &Arc<Self>, request: String, brain: Brain) {
         if self.running.swap(true, Ordering::AcqRel) {
+            return;
+        }
+        // Sans l'accord, aucun geste ne marchera : on le dit, on n'essaie pas.
+        if !platform::can_type() {
+            self.running.store(false, Ordering::Release);
+            (self.tell)(PilotEvent::Failed(NO_ACCESS.into()));
             return;
         }
         let me = Arc::clone(self);
@@ -390,11 +442,18 @@ impl Pilot {
             me.learn_apps();
             (me.tell)(PilotEvent::Step("Je regarde l'écran".into()));
             let started = Instant::now();
+            let before = before(&lock(&me.past));
+            let mut request = request;
             let done = match brain {
-                Brain::Local => me.think_here(&request),
-                Brain::Claude | Brain::Codex | Brain::OpenCode => bridge::hand_over(&me, brain, &request),
+                Brain::Local => me.think_here(&mut request, &before),
+                Brain::Claude | Brain::Codex | Brain::OpenCode => bridge::hand_over(&me, brain, &request, &before),
             };
             let stopped = me.hands.stop.load(Ordering::Acquire);
+            me.remember(request, match &done {
+                _ if stopped => "arrêté par la personne".into(),
+                Ok(said) => format!("fait : {said}"),
+                Err(why) => format!("pas fait : {why}"),
+            });
             me.running.store(false, Ordering::Release);
             me.rest_later();
             log::info!("pilotage {brain:?} fini en {} ms, réussi : {}", started.elapsed().as_millis(), done.is_ok());
@@ -422,12 +481,14 @@ impl Pilot {
         *lock(&self.hands.apps) = platform::list_apps();
     }
 
-    fn think_here(&self, request: &str) -> Result<String, String> {
+    /// `request` ressort complétée : c'est elle qu'on garde en mémoire.
+    fn think_here(&self, request: &mut String, before: &str) -> Result<String, String> {
         let mut server = lock(&self.server);
         if !server.as_mut().is_some_and(local::Server::alive) {
             *server = Some(local::Server::start(&local::model(&self.root.join("models")).ok_or("Télécharge d'abord le modèle de pilotage dans Réglages > Piloter")?)?);
         }
         let server = server.as_ref().ok_or("Le modèle ne démarre pas")?;
+        *request = local::whole(server, request, before);
         local::run(server, &*self.hands, request)
     }
 

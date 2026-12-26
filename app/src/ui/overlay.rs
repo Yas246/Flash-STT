@@ -28,6 +28,8 @@ pub struct Hud {
     /// Ce message se lit en entier, sur deux lignes : un problème, sauf `calm`.
     pub bad: bool,
     pub calm: bool,
+    /// En conversation : Échap la finit au lieu de jeter une dictée.
+    pub talk: bool,
     pub accent: String,
     /// Réglage « Thème ».
     pub theme: String,
@@ -46,6 +48,7 @@ impl Hud {
             notice: None,
             bad: false,
             calm: false,
+            talk: false,
             accent: "blue".into(),
             theme: "system".into(),
             look: Style::default(),
@@ -185,7 +188,7 @@ fn band(s: &Hud, dark: bool) -> El {
             .center_y()
             .gap(7.0)
             .child(kit::keycaps("escape", t.muted, t.line, t.surface))
-            .child(text("pour jeter").key("throw").font(theme::small()).color(t.muted))
+            .child(text(if s.talk { "pour finir" } else { "pour jeter" }).key("throw").font(theme::small()).color(t.muted))
     });
     let strip = match (&s.notice, wide) {
         (Some(_), _) if s.bad => strip("overlay", c.h, &t).w(FULL).live_region(LiveRegion::Polite),
@@ -306,8 +309,48 @@ pub mod board {
         ]
     }
 
+    /// Une conversation : ce qu'on entend, ce qui se fait, ce qui est demandé.
+    pub fn talk(look: Style) -> Vec<(&'static str, Hud)> {
+        let hud = |wave, preview: &str, why: Option<&str>| Hud {
+            state: SystemState::Recording,
+            preview: preview.into(),
+            notice: why.map(|w| (String::new(), w.into())),
+            bad: why.is_some(),
+            calm: true,
+            talk: true,
+            look,
+            ..Hud::new(Wave::sample(wave))
+        };
+        vec![
+            ("écoute", hud(0, "", None)),
+            ("entend", hud(8, "Réponds à Paul que", None)),
+            ("fait", hud(0, "", Some("Je clique sur « Paul Mensah »"))),
+            ("demande", hud(0, "", Some("Cliquer sur « Envoyer » ? Dis « c'est d'accord », ou non."))),
+            ("dit", hud(0, "", Some("Le message est envoyé à Paul."))),
+        ]
+    }
+
+    fn talking(s: &Board) -> El {
+        let said = "Léa propose une randonnée sur la côte en juin et demande si tu viens. Kate dit que le client aime la direction, mais veut plus de couleurs et une animation plus variée. Elle attend une nouvelle version au plus vite.";
+        let side = |key: &'static str, back: u32| {
+            let t = Theme::new(s.dark, "blue");
+            col()
+                .key(key)
+                .w(SIZE.0)
+                .h_full()
+                .fill(Color::srgb(back))
+                .children(talk(s.look).iter().map(|(name, h)| row().key(*name).w_full().h(72.0).center().child(band(h, s.dark))))
+                .child(row().key("hand").w_full().h(60.0).center().child(el().size(52.0, 52.0).child(crate::ui::pointer::hand(&t))))
+                .child(row().key("said").w_full().h(260.0).center().child(el().size(396.0, 260.0).child(crate::ui::pointer::page(&t, said))))
+        };
+        row().w_full().h_full().child(side("clair", 0xF4F5F7)).child(side("sombre", 0x0B0C0F))
+    }
+
     pub fn view(s: &Board, _: &mut Cx<Board>) -> El {
         theme::wear(s.look);
+        if std::env::var_os("FLASH_TALK").is_some() {
+            return talking(s);
+        }
         let side = |key: &'static str, back: u32| {
             let pills = [754, 3725].map(|seconds| Pill { seconds, accent: "blue".into(), theme: String::new(), look: s.look });
             col()
@@ -340,7 +383,7 @@ mod tests {
     #[test]
     fn nothing_leaves_the_band_in_any_state() {
         for look in Style::ALL {
-            for (name, h) in board::states(look) {
+            for (name, h) in board::states(look).into_iter().chain(board::talk(look)) {
                 // Des mots dictés, ou un problème à comprendre.
                 let has_words = h.bad || (h.notice.is_none() && !h.preview.is_empty());
                 let rt = drawn(h);

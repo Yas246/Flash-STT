@@ -23,6 +23,8 @@ pub enum AppEvent {
     Session(SessionEvent),
     #[cfg(target_os = "macos")]
     Pilot(crate::pilot::PilotEvent),
+    #[cfg(target_os = "macos")]
+    TalkClosed,
     /// Niveau du test de micro (page Micro).
     Probe(f32),
     Progress { id: String, done: u64, total: u64 },
@@ -121,6 +123,8 @@ pub struct Controller {
     probe: Mutex<Option<crate::audio::AudioCapture>>,
     #[cfg(target_os = "macos")]
     pub pilot: Arc<crate::pilot::Pilot>,
+    #[cfg(target_os = "macos")]
+    pub talk: crate::pilot::talk::Talk,
     emit: AppEmitter,
 }
 
@@ -161,6 +165,8 @@ impl Controller {
         Ok(Arc::new(Self {
             #[cfg(target_os = "macos")]
             pilot,
+            #[cfg(target_os = "macos")]
+            talk: crate::pilot::talk::Talk::default(),
             pressing: AtomicBool::new(false),
             engine,
             paths,
@@ -247,12 +253,115 @@ impl Controller {
         std::thread::spawn(move || engine.request_start());
     }
 
-    /// Écoute une demande à exécuter ; elle finit quand la personne se tait.
+    // ---- Conversation ----
+
+    /// Ouvre la conversation : on écoute jusqu'à ce qu'elle soit finie.
     #[cfg(target_os = "macos")]
-    pub fn listen_for_request(self: &Arc<Self>) {
-        self.engine.ask(true);
-        let engine = Arc::clone(&self.engine);
-        std::thread::spawn(move || engine.request_start());
+    pub fn talk_open(self: &Arc<Self>) {
+        self.pilot.forget();
+        let turn = self.talk.open();
+        crate::sounds::play(SoundKind::Start);
+        self.talk_listen();
+        // Un micro oublié se ferme tout seul.
+        let me = Arc::clone(self);
+        std::thread::spawn(move || {
+            while me.talk.is(turn) {
+                std::thread::sleep(std::time::Duration::from_secs(1));
+                if me.pilot.running() {
+                    me.talk.touch();
+                } else if me.talk.is(turn) && me.talk.quiet() {
+                    log::info!("conversation finie : plus rien entendu");
+                    me.talk_close();
+                }
+            }
+        });
+    }
+
+    /// Rouvre le micro pour la phrase suivante, si la conversation dure encore.
+    #[cfg(target_os = "macos")]
+    pub fn talk_listen(self: &Arc<Self>) {
+        let me = Arc::clone(self);
+        std::thread::spawn(move || {
+            if !me.talk.on() || me.engine.state() != SystemState::Idle {
+                return;
+            }
+            me.engine.ask(true);
+            if me.engine.request_start().is_err() {
+                me.talk_close();
+            } else if !me.talk.on() {
+                // Fermée pendant que le micro s'ouvrait.
+                let _ = me.engine.request_cancel();
+            }
+        });
+    }
+
+    /// Ferme la conversation. Ce qui est en train de se faire s'arrête aussi.
+    #[cfg(target_os = "macos")]
+    pub fn talk_close(self: &Arc<Self>) {
+        if !self.talk.close() {
+            return;
+        }
+        if self.pilot.running() {
+            self.pilot.stop();
+        }
+        crate::sounds::play(SoundKind::Stop);
+        if self.engine.state() == SystemState::Recording {
+            self.cancel_recording();
+        }
+        (self.emit)(AppEvent::TalkClosed);
+    }
+
+    /// Une question vient d'être posée : on oublie ce qui se disait, et on
+    /// rouvre le micro pour la réponse.
+    #[cfg(target_os = "macos")]
+    pub fn talk_ask(self: &Arc<Self>) {
+        if self.talk.on() && self.engine.state() == SystemState::Recording {
+            self.cancel_recording();
+        }
+    }
+
+    /// Une phrase vient d'être dite.
+    #[cfg(target_os = "macos")]
+    pub fn talk_heard(self: &Arc<Self>, text: &str) {
+        use crate::pilot::talk::{Said, hear};
+        if !self.talk.on() {
+            return;
+        }
+        let began = self.engine.phrase_began();
+        let said = hear(text, self.pilot.hands.asked_at().map(|t| began > t), self.pilot.running());
+        if said != Said::Nothing {
+            self.talk.touch();
+        }
+        match said {
+            Said::Yes => self.pilot.hands.answer(true),
+            Said::No => self.pilot.hands.answer(false),
+            Said::Stop => {
+                self.talk.clear();
+                self.pilot.stop();
+            }
+            Said::End => self.talk_close(),
+            Said::Instead(request) => {
+                self.talk.clear();
+                self.talk.later(request);
+                self.pilot.hands.answer(false);
+            }
+            Said::Ask(request) => {
+                self.talk.later(request);
+                self.talk_next();
+            }
+            Said::Nothing => {}
+        }
+    }
+
+    /// Passe à la demande suivante, si rien ne se fait.
+    #[cfg(target_os = "macos")]
+    pub fn talk_next(self: &Arc<Self>) {
+        if self.pilot.running() {
+            return;
+        }
+        if let Some(request) = self.talk.next() {
+            self.pilot(request);
+        }
     }
 
     #[cfg(target_os = "macos")]

@@ -176,8 +176,9 @@ const CODEX_OFF: [&str; 16] = [
 ];
 
 /// La commande qui lance l'agent avec nos outils et aucun autre.
-fn launch(brain: Brain, exe: &str, dir: &Path, request: &str) -> Result<Command, String> {
-    let ask = format!("{GUIDE}\nUse only the flash tools. Do only what is asked. When finished, answer in one short sentence, in the language of the request. If it cannot be done, say so.\n\nRequest: {request}");
+fn launch(brain: Brain, exe: &str, dir: &Path, request: &str, before: &str) -> Result<Command, String> {
+    let past = if before.is_empty() { String::new() } else { format!("Earlier in this conversation (already handled, use it only to understand the request):\n{before}\n") };
+    let ask = format!("{GUIDE}\nUse only the flash tools. Do only what is asked. When finished, answer in one short sentence, in the language of the request. If it cannot be done, say so.\n\n{past}Request: {request}");
     Ok(match brain {
         Brain::OpenCode => {
             let bin = super::local::program("opencode").or_else(|| super::local::program("opencode2")).ok_or("OpenCode n'est pas installé")?;
@@ -217,12 +218,12 @@ fn launch(brain: Brain, exe: &str, dir: &Path, request: &str) -> Result<Command,
 }
 
 /// Confie la demande à l'agent installé, avec nos outils et aucun autre.
-pub fn hand_over(pilot: &Arc<Pilot>, brain: Brain, request: &str) -> Result<String, String> {
+pub fn hand_over(pilot: &Arc<Pilot>, brain: Brain, request: &str, before: &str) -> Result<String, String> {
     listen(pilot);
     let me = exe()?;
     let dir = room(&pilot.root);
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-    let mut cmd = launch(brain, &me, &dir, request)?;
+    let mut cmd = launch(brain, &me, &dir, request, before)?;
     let path = std::env::var("PATH").unwrap_or_default();
     let home = std::env::var("HOME").unwrap_or_default();
     let mut child = cmd
@@ -296,7 +297,7 @@ mod tests {
         };
         let dir = std::env::temp_dir().join(format!("flash-essai-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
-        let out = launch(brain, &bin, &dir, &ask).unwrap().current_dir(&dir).stdin(Stdio::null()).output().unwrap();
+        let out = launch(brain, &bin, &dir, &ask, "").unwrap().current_dir(&dir).stdin(Stdio::null()).output().unwrap();
         println!("fichiers : {:?}", std::fs::read_dir(&dir).unwrap().flatten().map(|f| f.file_name()).collect::<Vec<_>>());
         println!("réponse : {}", String::from_utf8_lossy(&out.stdout).trim());
         let _ = std::fs::remove_dir_all(&dir);

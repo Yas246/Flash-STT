@@ -36,6 +36,8 @@ pub enum EngineEvent {
 /// Durée la plus longue d'un essai pendant l'introduction.
 /// Silence qui clôt un ordre : 0,6 s.
 const REST: usize = 3 * ahead::PAUSE;
+/// Silence qui clôt une phrase dans une conversation, en millisecondes.
+const TURN: u32 = 1100;
 const REHEARSAL: Duration = Duration::from_secs(20);
 pub type EscapeHook = Arc<dyn Fn(bool) + Send + Sync>;
 pub type Emitter = Arc<dyn Fn(EngineEvent) + Send + Sync>;
@@ -146,6 +148,8 @@ pub struct DictationEngine {
     rehearsing: AtomicBool,
     /// Ce qui est dit est une demande à exécuter.
     asking: AtomicBool,
+    /// Quelqu'un pilote en ce moment : rien ne s'exécute à côté de lui.
+    piloted: RwLock<Option<Arc<dyn Fn() -> bool + Send + Sync>>>,
     /// Un ordre a arrêté l'enregistrement tout seul, à ce moment.
     obeyed_at: Mutex<Option<std::time::Instant>>,
     /// Moment du dernier arrêt d'enregistrement.
@@ -190,6 +194,7 @@ impl DictationEngine {
             apps: RwLock::default(),
             rehearsing: AtomicBool::new(false),
             asking: AtomicBool::new(false),
+            piloted: RwLock::default(),
             obeyed_at: Mutex::default(),
             stopped_at: Mutex::new(std::time::Instant::now()),
             last_used: Mutex::new(std::time::Instant::now()),
@@ -374,9 +379,11 @@ impl DictationEngine {
             Some(device),
         ) {
             Ok(capture) => {
-                crate::sounds::play(crate::sounds::SoundKind::Start);
+                self.chime(crate::sounds::SoundKind::Start);
                 let s = self.settings.read().unwrap_or_else(std::sync::PoisonError::into_inner).clone();
-                let vad = EnergyVad::new(s.vad_threshold, (s.silence_duration_ms / TICK.as_millis() as u32).max(1));
+                // On répond plus vite dans une conversation.
+                let silence = if self.asking() { s.silence_duration_ms.min(TURN) } else { s.silence_duration_ms };
+                let vad = EnergyVad::new(s.vad_threshold, (silence / TICK.as_millis() as u32).max(1));
                 *self.session.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(ActiveSession {
                     capture,
                     vad,
@@ -419,7 +426,7 @@ impl DictationEngine {
         if let Some(stream) = session.stream.take() {
             let _ = session.capture.stop();
             let audio = std::mem::take(&mut *session.heard.lock().unwrap_or_else(std::sync::PoisonError::into_inner));
-            crate::sounds::play(crate::sounds::SoundKind::Stop);
+            self.chime(crate::sounds::SoundKind::Stop);
             if !self.fsm.try_transition(SystemState::Transcribing) {
                 stream.stop.store(true, Ordering::Relaxed);
                 return Err("État invalide pour stop".into());
@@ -433,7 +440,7 @@ impl DictationEngine {
             });
             return Ok(());
         }
-        crate::sounds::play(crate::sounds::SoundKind::Stop);
+        self.chime(crate::sounds::SoundKind::Stop);
         if !self.fsm.try_transition(SystemState::Transcribing) {
             return Err("État invalide pour stop".into());
         }
@@ -528,7 +535,7 @@ impl DictationEngine {
         }
         let _ = session.capture.stop();
         self.fsm.force_state(SystemState::Idle, "cancelled");
-        crate::sounds::play(crate::sounds::SoundKind::Stop);
+        self.chime(crate::sounds::SoundKind::Stop);
         (self.emitter)(EngineEvent::Done(String::new()));
         log::info!("Enregistrement annulé (Échap)");
         Ok(())
@@ -541,6 +548,17 @@ impl DictationEngine {
 
     pub fn set_collect_dir(&self, dir: PathBuf) {
         *self.collect_dir.write().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(dir);
+    }
+
+    pub fn set_piloted(&self, check: Arc<dyn Fn() -> bool + Send + Sync>) {
+        *self.piloted.write().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(check);
+    }
+
+    /// Quand le micro s'est ouvert pour la phrase qui vient de finir.
+    pub fn phrase_began(&self) -> std::time::Instant {
+        let ended = *self.stopped_at.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let lasted = *self.last_duration.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        ended.checked_sub(Duration::from_millis(lasted)).unwrap_or(ended)
     }
 
     pub fn set_escape_hook(&self, hook: EscapeHook) {
@@ -757,6 +775,11 @@ impl DictationEngine {
         if !self.settings.read().unwrap_or_else(std::sync::PoisonError::into_inner).voice_commands {
             return None;
         }
+        // Un ordre direct (« entrée », « clique sur Envoyer ») passerait à côté
+        // de l'accord que le garde-fou est en train de demander.
+        if self.asking() && self.piloted.read().unwrap_or_else(std::sync::PoisonError::into_inner).as_ref().is_some_and(|p| p()) {
+            return None;
+        }
         let all = command::orders(text, &self.apps.read().unwrap_or_else(std::sync::PoisonError::into_inner).0)?;
         // L'essai de l'introduction n'apprend qu'à ouvrir une app.
         (!self.rehearsing() || matches!(all[..], [Order::Open(_)])).then_some(all)
@@ -787,6 +810,14 @@ impl DictationEngine {
     /// La prochaine dictée est une demande, ou redevient du texte.
     pub fn ask(&self, on: bool) {
         self.asking.store(on, Ordering::Release);
+    }
+
+    /// En conversation, le micro se rouvre après chaque phrase : seuls le début
+    /// et la fin de la conversation s'entendent.
+    fn chime(&self, kind: crate::sounds::SoundKind) {
+        if !self.asking() {
+            crate::sounds::play(kind);
+        }
     }
 
     fn asking(&self) -> bool {
@@ -1287,6 +1318,16 @@ mod tests {
         assert_eq!(log.lock().unwrap().as_slice(), [text]);
         assert!(waited < Duration::from_millis(100), "{waited:?} après l'arrêt");
         engine.shut_down();
+    }
+
+    #[test]
+    fn no_order_slips_past_the_pilot() {
+        let (engine, _, _) = make_engine();
+        engine.settings.write().unwrap().voice_commands = true;
+        engine.ask(true);
+        assert!(engine.order("Appuie sur Entrée").is_some());
+        engine.set_piloted(Arc::new(|| true));
+        assert!(engine.order("Appuie sur Entrée").is_none());
     }
 
     #[test]

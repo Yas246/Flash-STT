@@ -478,6 +478,11 @@ fn walk(window: &Owned, seen: &mut Seen) {
 }
 
 impl Item {
+    /// Son milieu, en points depuis le coin de l'écran principal.
+    pub fn middle(&self) -> Option<(f64, f64)> {
+        frame(&self.element).filter(|r| r.w > 0.0 && r.h > 0.0).map(|r| (r.x + r.w / 2.0, r.y + r.h / 2.0))
+    }
+
     pub fn click(&self) -> Result<(), String> {
         activate(&self.element, self.kind == "champ")
     }
