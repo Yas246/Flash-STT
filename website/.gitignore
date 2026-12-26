@@ -1,6 +1,4 @@
 node_modules/
-.next/
+.astro/
 out/
-next-env.d.ts
-*.tsbuildinfo
 .wrangler/

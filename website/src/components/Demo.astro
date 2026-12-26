@@ -1,0 +1,84 @@
+---
+// Un Mac piloté à la voix, et la bande de l'app posée dessus. Tout l'écran est
+// écrit ici ; demo.ts montre ou cache ce qui change à chaque geste.
+import { REPLY, SCENES } from "../scenes";
+import Loops from "./Loops.astro";
+---
+
+<div class="demo" data-demo>
+  <div class="mac" tabindex="-1" role="group" aria-label="Démonstration : un Mac piloté à la voix">
+    <div class="mac__menu" aria-hidden="true">
+      <b data-app>Notes</b>
+      <span>Fichier</span>
+      <span>Édition</span>
+      <span>Fenêtre</span>
+      <time>14:07</time>
+    </div>
+
+    <div class="fen fen--telegram" data-window="telegram" aria-hidden="true">
+      <div class="fen__liste">
+        <p class="fen__titre">Telegram</p>
+        <p data-spot="paul"><b>Paul</b><span>Tu es où ?</span></p>
+        <p><b>Maman</b><span>Bonne nuit</span></p>
+        <p><b>Chantier Akpakpa</b><span>Photo</span></p>
+      </div>
+      <div class="fen__page">
+        <p class="vide" data-view="none">Choisis une discussion</p>
+        <p class="fen__titre" data-view="chat" hidden>Paul</p>
+        <p class="bulle" data-view="chat" hidden>On est tous là. Tu es où ?</p>
+        <p class="bulle bulle--moi" data-sent hidden>{REPLY}</p>
+        <div class="saisie" data-view="chat" hidden>
+          <span class="saisie__champ" data-spot="champ"><em data-empty>Message</em><span class="tape" data-draft hidden></span></span>
+          <span class="saisie__va" data-spot="envoyer">Envoyer</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="fen fen--notes devant" data-window="notes" aria-hidden="true">
+      <div class="fen__liste">
+        <p class="fen__outil" data-spot="nouvelle">Nouvelle note</p>
+        <p class="ici" data-new hidden><b>Nouvelle note</b></p>
+        <p class="ici" data-meeting><b>Réunion de jeudi</b></p>
+        <p data-spot="brouillon"><b>Brouillon</b></p>
+      </div>
+      <div class="fen__page">
+        <p class="feuille" data-spot="feuille" data-note="neuve" hidden><span class="tape" data-text></span><i class="curseur"></i></p>
+        <p class="fen__outil fen__outil--droite" data-spot="supprimer" data-note="brouillon" hidden>Supprimer</p>
+        <p class="fen__titre" data-note="brouillon" hidden>Brouillon</p>
+        <p data-note="brouillon" hidden>Idées en vrac, à trier.</p>
+        <p class="fen__titre" data-note="reunion">Réunion de jeudi</p>
+        <p data-note="reunion">Valider la maquette.</p>
+        <p data-note="reunion">Demander le devis à Paul.</p>
+      </div>
+    </div>
+
+    <div class="bandeau">
+      <div data-live aria-live="off">
+        {SCENES.map((s, i) => <p class="dit" data-voice hidden={i !== 0} aria-hidden="true"><Loops levels={s.voice} /></p>)}
+        <p class="dit" data-heard hidden></p>
+        <p class="fait" data-said hidden></p>
+      </div>
+      <div class="bandeau__choix" data-choice hidden>
+        <button type="button" class="oui" data-yes>Accepter</button>
+        <button type="button" data-no>Refuser</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="demandes">
+    <p>Demande-lui :</p>
+    {SCENES.map((s, i) => <button type="button" data-play aria-pressed={i === 0 ? "true" : "false"}>{s.ask}</button>)}
+  </div>
+  <p class="fine">
+    Démonstration, plus rapide qu'en vrai. Le rond rouge montre où l'app agit ; dans l'app, tu acceptes avec Ctrl + Maj + A.
+  </p>
+</div>
+
+<script>
+  import { startDemo } from "../demo";
+
+  const root = document.querySelector<HTMLElement>("[data-demo]");
+  if (root) {
+    startDemo(root);
+  }
+</script>

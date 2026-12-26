@@ -1,0 +1,7 @@
+---
+interface Props {
+  keys: ReadonlyArray<string>;
+}
+---
+
+<span class="keys">{Astro.props.keys.map((k) => <kbd>{k}</kbd>)}</span>

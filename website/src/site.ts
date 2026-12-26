@@ -1,25 +1,19 @@
 // Données du site, en un seul endroit.
+const REPO = "https://github.com/Yas246/Flash-STT";
+
 export const SITE = {
   name: "Flash STT",
-  // Version et taille du fichier réellement servi par downloadUrl.
-  version: "0.3.1",
-  installerSize: "553 Mo",
-  // Téléchargement direct depuis Cloudflare R2, servi par le Worker
-  // (worker/index.js) sur l'adresse du site, avec reprise possible.
-  downloadUrl: "/telecharger/Flash-STT-Setup-x64.exe",
-  githubUrl: "https://github.com/Yas246/Flash-STT",
-  // Adresse publique du site (aperçus de partage). À ajuster au domaine final.
-  url: process.env.NEXT_PUBLIC_SITE_URL ?? "https://flash-stt.bigwabi01.workers.dev",
+  githubUrl: REPO,
+  // Version et taille des fichiers réellement servis.
+  mac: {
+    version: "0.3.1",
+    size: "33 Mo",
+    url: `${REPO}/releases/download/v0.3.1/Flash-STT-0.3.1-Mac.dmg`,
+  },
+  // L'installeur Windows en ligne est encore l'ancien : dictée seulement.
+  // Servi depuis Cloudflare R2 par worker/index.js.
+  windows: { size: "553 Mo", url: "/telecharger/Flash-STT-Setup-x64.exe" },
 };
 
-/** Catalogue de l'app (app/src/models.rs), tailles en Mo. */
-export const MODELS: { name: string; size: number; note: string; pick?: boolean }[] = [
-  { name: "Whisper Turbo allégé", size: 574, note: "Le meilleur choix pour dicter", pick: true },
-  { name: "Nemotron 3.5", size: 717, note: "Le plus rapide, il écrit pendant que tu parles" },
-  { name: "Whisper Small", size: 466, note: "Très bon en français, même sans carte graphique" },
-  { name: "Whisper Tiny", size: 78, note: "Pour essayer en une minute" },
-  { name: "Whisper Base", size: 145, note: "Pour un ordinateur modeste" },
-  { name: "Whisper Turbo", size: 809, note: "Qualité presque maximale, carte graphique conseillée" },
-  { name: "Whisper Medium", size: 1533, note: "Plus précis que Small, plus lent" },
-  { name: "Whisper Large", size: 3100, note: "La meilleure qualité, carte graphique fortement conseillée" },
-];
+/** Ce qu'on colle pour brancher son agent (voir `bridge::command_for`). */
+export const PLUG = 'claude mcp add flash -- "/Applications/Flash STT.app/Contents/MacOS/flash-stt" mcp';

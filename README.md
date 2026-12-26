@@ -1,8 +1,11 @@
 # Flash STT 0.3.1
 
-Dictée vocale **100 % locale** pour Windows et macOS : tu appuies sur un
-raccourci n'importe où, tu parles, et ton texte est écrit directement dans
-l'application au focus.
+Pilote ton ordinateur à la voix : tu dis ce que tu veux, Flash STT ouvre l'app,
+clique et écrit à ta place. Il attend ton accord avant d'envoyer, payer ou
+supprimer. Gratuit et open source. Le pilotage marche sur Mac (puce Apple) ;
+sous Windows, l'app dicte et ouvre des apps.
+
+Site : https://flashstt.zecreator.com
 
 Tout est en Rust : interface native avec [Rune](https://github.com/anomalyco/rune)
 (ni navigateur embarqué, ni JavaScript), moteur transcribe.cpp (ggml, CUDA sous
@@ -10,6 +13,14 @@ Windows, Metal sur Mac).
 
 ## Fonctionnalités
 
+- **Demander quelque chose** (`Ctrl+Maj+A`, Mac) : « Réponds à Paul que
+  j'arrive ». L'app lit le nom des boutons et des champs à l'écran, sans image,
+  et avance geste par geste. Le même raccourci accepte ou arrête.
+- **Choisir qui réfléchit** : un modèle sur ton Mac (Qwen 3.5 4B, avec
+  `brew install llama.cpp`), Claude Code, Codex ou OpenCode.
+- **Ordres courts** : « Clique sur Nouveau message », « Ferme l'onglet »,
+  « Baisse le son ». Aucun modèle ne les interprète.
+- **Dicter un texte** dans l'app ouverte, transcrit sur ton ordinateur.
 - **Hotkey globale** `Ctrl+Espace` sous Windows, `Maj+Cmd+Espace` sur Mac (configurable), modes manuel (défaut :
   second appui pour arrêter), VAD (arrêt auto après 1,5 s de silence) ou
   push-to-talk. `Échap` annule

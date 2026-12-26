@@ -61,7 +61,7 @@ for (const [name, size] of [["32x32", 32], ["128x128", 128], ["128x128@2x", 256]
 }
 const sizes = await Promise.all([16, 24, 32, 48, 64, 128, 256].map(async (size) => ({ size, data: await art(size) })));
 writeFileSync(`${APP}icon.ico`, ico(sizes));
-writeFileSync(new URL("./src/app/favicon.ico", import.meta.url), ico(sizes.slice(0, 4)));
+writeFileSync(new URL("./public/favicon.ico", import.meta.url), ico(sizes.slice(0, 4)));
 
 const tray = { normal: small, rec: page("#c2142f", { small: true }), pause: page("#8a8fa3", { small: true, margin: "#c9ccd8", line: "#d9dbe4" }) };
 for (const [name, svg] of Object.entries(tray)) {

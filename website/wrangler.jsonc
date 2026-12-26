@@ -1,6 +1,6 @@
 // Déploiement Cloudflare (Workers + fichiers statiques), construit à chaque
 // push par Workers Builds depuis le dossier website/ :
-//   build : npm run build  (export statique Next.js dans out/)
+//   build : npm run build  (site statique Astro dans out/)
 //   deploy : npx wrangler deploy
 {
   "$schema": "node_modules/wrangler/config-schema.json",

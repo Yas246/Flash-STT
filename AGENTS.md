@@ -1,7 +1,7 @@
 # Flash STT, pour qui modifie le code
 
 `app/` est l'application (Rust, Rune), `website/` la page de présentation
-(Next.js, export statique). L'interface et le site parlent français, tutoient,
+(Astro, site statique, sans React). L'interface et le site parlent français, tutoient,
 et n'utilisent pas de tiret cadratin.
 
 ## Décisions
@@ -10,6 +10,9 @@ et n'utilisent pas de tiret cadratin.
   Skydive d'OpenAI (openai.com/index/meet-skydive) : on dit ce qu'on veut, l'app
   le fait dans les apps ouvertes. La dictée est une partie de ce but, pas le but.
   Devant un choix, ce qui fait avancer le pilotage passe avant.
+- **Le site montre le pilotage, pas la dictée** (2026-12-26). « Ce n'est pas une app
+  de dictée » : l'ouverture, la démonstration et l'image de partage montrent un Mac
+  qui obéit. La dictée n'a qu'une réponse dans les questions. Le site est en Astro.
 - **Rune, pas Tauri** (2026-12-26). L'interface est native, sans webview ni
   JavaScript. La révision de Rune est fixée dans `app/Cargo.toml`.
 - **Aucun modèle dans le binaire ni dans l'installeur** (2026-12-26). La
@@ -22,7 +25,7 @@ et n'utilisent pas de tiret cadratin.
   cartes empilées. TerpPilot est la référence à dépasser, pas à copier.
 - **Dans Cahier, la cursive est réservée** à ce qui est dicté, à la date et aux titres.
   Andika sert à tout le reste. Le texte cursif repose toujours sur une ligne
-  (`theme::baseline`, et 2,916 interlignes dans `globals.css`).
+  (`theme::baseline`, et 2,916 interlignes dans `global.css`).
 - **La bande par-dessus les apps** laisse passer les clics et ne prend jamais
   le clavier. Elle ne se déplace donc pas à la souris : six places au choix.
 - **Le texte est prêt à l'arrêt** (2026-12-26). `app/src/ahead.rs` transcrit à
@@ -109,4 +112,10 @@ en sombre et en 680 x 520.
 
 `website/src/site.ts` porte la version et la taille du fichier réellement servi :
 à changer au moment où l'installeur change, pas avant. Les captures du site sont
-des `--snap` de l'app, les icônes se refont avec `node icons.mjs`.
+des `--snap` de l'app, les icônes se refont avec `node icons.mjs`. Avant de pousser le
+site : `npm run lint`, `npm run typecheck`, `npm run build` dans `website/`.
+
+## Déployer le site
+
+Pousser sur `main` reconstruit flash-stt.bigwabi01.workers.dev. Pour
+flashstt.zecreator.com : `npm run deploy:zecreator` dans `website/`.

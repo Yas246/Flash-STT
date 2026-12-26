@@ -1,0 +1,36 @@
+---
+// Une commande à coller, et le bouton qui la copie.
+interface Props {
+  text: string;
+}
+
+const { text } = Astro.props;
+---
+
+<div class="commande" data-copier>
+  <code>{text}</code>
+  <button type="button" aria-live="polite">Copier</button>
+</div>
+
+<script>
+  async function copy(text: string): Promise<string> {
+    try {
+      await navigator.clipboard.writeText(text);
+      return "Copié";
+    } catch {
+      return "Sélectionne le texte";
+    }
+  }
+
+  for (const box of document.querySelectorAll("[data-copier]")) {
+    const button = box.querySelector("button");
+    const text = box.querySelector("code")?.textContent ?? "";
+    button?.addEventListener("click", () => {
+      // `copy` rend toujours un mot à afficher, elle n'échoue jamais.
+      void copy(text).then((said) => {
+        button.textContent = said;
+        return said;
+      });
+    });
+  }
+</script>

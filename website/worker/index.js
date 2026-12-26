@@ -6,7 +6,9 @@
 export default {
   async fetch(request, env) {
     const match = new URL(request.url).pathname.match(/^\/telecharger\/([A-Za-z0-9._-]+)$/);
-    if (match) return download(request, env, match[1]);
+    if (match) {
+      return download(request, env, match[1]);
+    }
     return env.ASSETS.fetch(request);
   },
 };

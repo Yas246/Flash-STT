@@ -6,13 +6,13 @@ const LOOP = 0.86;
 /** Hauteur de la boîte, en interlignes. Un grand « l » dépasse un peu. */
 export const LOOP_BOX = 2.6;
 
-export function loopWidth(word: readonly number[]): number {
+export function loopWidth(word: ReadonlyArray<number>): number {
   return LOOP * (word.length + 0.7);
 }
 
-export function loopPath(word: readonly number[], base = LOOP_BOX): string {
+export function loopPath(word: ReadonlyArray<number>, base = LOOP_BOX): string {
   const steps = 18;
-  const points: string[] = [];
+  const points: Array<string> = [];
   word.forEach((level, i) => {
     const h = 0.95 + 1.95 * Math.min(1, Math.max(0, level));
     const wide = LOOP * 0.24 + h * 0.07;
@@ -29,9 +29,9 @@ export function loopPath(word: readonly number[], base = LOOP_BOX): string {
 }
 
 /** Découpe une suite de hauteurs en « mots » : un zéro lève le stylo. */
-export function loopWords(levels: readonly number[]): number[][] {
-  const words: number[][] = [];
-  let word: number[] = [];
+export function loopWords(levels: ReadonlyArray<number>): Array<Array<number>> {
+  const words: Array<Array<number>> = [];
+  let word: Array<number> = [];
   for (const level of levels) {
     if (level === 0 || word.length === 6) {
       if (word.length > 0) {

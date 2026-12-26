@@ -1,0 +1,45 @@
+---
+// Les deux polices de l'app : l'écriture cursive des écoles françaises pour ce
+// qu'on dit, Andika (dessinée pour apprendre à lire) pour le reste.
+import "@fontsource/andika/400.css";
+import "@fontsource/andika/700.css";
+import "@fontsource/playwrite-fr-moderne/400.css";
+import "../styles/global.css";
+
+interface Props {
+  title: string;
+}
+
+const { title } = Astro.props;
+const description =
+  "Pilote ton Mac à la voix : tu dis ce que tu veux, Flash STT ouvre l'app, clique et écrit, et attend ton accord avant d'envoyer, payer ou supprimer. Gratuit et open source.";
+const card = new URL("/partage.png", Astro.site).href;
+---
+
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <meta name="theme-color" content="#fdfdfe" />
+    <meta name="color-scheme" content="light" />
+    <link rel="canonical" href={new URL(Astro.url.pathname, Astro.site).href} />
+    <link rel="icon" href="/favicon.ico" sizes="32x32" />
+    <link rel="icon" href="/mark.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/logo.png" />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="fr_FR" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:image" content={card} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Dis-le, ton Mac le fait : une fenêtre pilotée à la voix" />
+    <meta name="twitter:card" content="summary_large_image" />
+  </head>
+  <body>
+    <slot />
+  </body>
+</html>
