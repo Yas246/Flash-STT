@@ -516,7 +516,7 @@ impl Ui {
                 if self.welcome.is_some() {
                     return;
                 }
-                self.say(format!("{} est prêt", if id == crate::diarize::FILE { "Le modèle d'intervenants".into() } else if id.starts_with("Qwen3.5-4B") { "Le modèle de pilotage".into() } else { self.model_name(&id) }));
+                self.say(format!("{} est prêt", if id == crate::diarize::FILE { "Le modèle d'intervenants".into() } else if id == crate::models::PILOT_FILE { "Le modèle de pilotage".into() } else { self.model_name(&id) }));
             }
             AppEvent::DownloadStopped { id, why } => match why {
                 Stopped::Paused => {

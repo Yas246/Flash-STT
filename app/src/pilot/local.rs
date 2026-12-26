@@ -9,7 +9,7 @@ use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
 
 pub const REPO: &str = "unsloth/Qwen3.5-4B-GGUF";
-pub const FILE: &str = "Qwen3.5-4B-Q4_K_M.gguf";
+pub const FILE: &str = crate::models::PILOT_FILE;
 const MOST_STEPS: usize = 15;
 
 pub fn model(models: &Path) -> Option<PathBuf> {

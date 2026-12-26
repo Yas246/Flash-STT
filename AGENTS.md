@@ -118,6 +118,9 @@ et n'utilisent pas de tiret cadratin.
   flottante reste cachée.
 - **La version est 0.3.1** (2026-12-26), dans l'app comme sur le site. Elle
   remplace 4.0.0 ; l'ancienne app Tauri portait 3.1.0.
+  La copie installée pour essayer porte 0.3.2 : sous le même numéro que la version
+  publiée, on ne savait pas laquelle on avait devant soi. Change le numéro à chaque
+  version donnée à essayer.
 - **Sur Mac, jamais Ctrl + Espace** (2026-12-26) : inutilisable là-bas. Le
   raccourci livré y est Maj + Cmd + Espace, et Ctrl + Maj + S pour les sessions.
   Windows garde Ctrl + Espace.
@@ -132,6 +135,9 @@ et n'utilisent pas de tiret cadratin.
 - **Le démarrage avec la machine se demande** (2026-12-26), à la fin de
   l'introduction, il ne s'impose pas. Lancée par le système, l'app attend dans la
   barre des menus sans fenêtre ; ouverte à la main, elle montre sa fenêtre.
+- **Un modèle de voix n'apparaît qu'une fois** (2026-12-26). La page Modèles ne
+  répète pas l'actif au-dessus du tableau, et le modèle de pilotage ou celui des
+  intervenants ne sont jamais proposés pour dicter (`models::writes_voice`).
 - **Rien ne part sur internet sans qu'on le demande** : la page Modèles
   n'interroge Hugging Face qu'au clic sur « Chercher ».
 - **Les données de la v3 sont reprises** : même dossier, mêmes formats.

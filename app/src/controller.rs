@@ -445,6 +445,9 @@ impl Controller {
     }
 
     pub fn set_model(self: &Arc<Self>, id: &str) -> Result<(), String> {
+        if !crate::models::writes_voice(id) {
+            return Err("Ce modèle ne met pas la voix en texte.".into());
+        }
         if !crate::models::is_installed(&self.paths.models(), id) {
             return Err(format!("Modèle non téléchargé : {id}"));
         }
@@ -517,11 +520,7 @@ impl Controller {
     /// Premier modèle téléchargé alors que le modèle choisi est absent : il
     /// devient le modèle actif, sinon les dictées resteraient refusées.
     fn activate_if_first(self: &Arc<Self>, id: &str) {
-        #[cfg(target_os = "macos")]
-        if id == crate::pilot::local::FILE {
-            return;
-        }
-        if id == crate::diarize::FILE || self.model_ready() {
+        if !crate::models::writes_voice(id) || self.model_ready() {
             return;
         }
         log::info!("{id} devient le modèle actif");

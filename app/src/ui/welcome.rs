@@ -103,7 +103,7 @@ impl Ui {
 
     /// Le modèle en route.
     fn arriving(&self) -> Option<(&String, &Download)> {
-        self.downloads.iter().find(|(id, _)| *id != crate::diarize::FILE)
+        self.downloads.iter().find(|(id, _)| crate::models::writes_voice(id))
     }
 
     /// Dit au raccourci ce qu'il doit faire à cette étape.

@@ -72,7 +72,7 @@ pub fn found(dir: &Path, known: &[CatalogEntry]) -> Vec<CatalogEntry> {
         .filter_map(|f| {
             let id = f.file_name().into_string().ok()?;
             let model = [".bin", ".ggml", ".gguf"].iter().any(|e| id.to_lowercase().ends_with(e));
-            if !model || id == crate::diarize::FILE || known.iter().any(|k| k.info.id == id) {
+            if !model || !crate::models::writes_voice(&id) || known.iter().any(|k| k.info.id == id) {
                 return None;
             }
             let size_mb = f.metadata().ok()?.len() / 1_000_000;
@@ -94,43 +94,42 @@ pub fn view(s: &Ui, l: &Look) -> El {
         "models",
         "Modèles",
         &format!("Le modèle met ta voix en texte, sur {MACHINE} et sans internet."),
-        vec![now(s, l), compare(s, l), hugging_face(s, l)],
+        now(s, l).into_iter().chain([compare(s, l), hugging_face(s, l)]).collect(),
     )
 }
 
 // ---- Celui qui écrit ----
 
-/// En haut, une seule réponse : le modèle actif, ou celui qu'il faut prendre.
-fn now(s: &Ui, l: &Look) -> El {
-    let entry = |id: &str| s.catalog.iter().find(|m| m.info.id == id);
+/// En haut, le modèle qu'il faut prendre tant qu'aucun n'est prêt. Une fois
+/// actif, il n'est plus que dans le tableau : l'afficher deux fois faisait
+/// croire à un doublon.
+fn now(s: &Ui, l: &Look) -> Option<El> {
     if s.model_ready() {
-        let id = &s.s.model_name;
-        let about = entry(id).map_or("Il vient de Hugging Face : à toi de juger s'il écrit bien.", |m| in_use(&m.info));
-        let size = entry(id).map(|m| m.info.size_mb);
-        return section(l, "now", "Modèle actif", "", None, lead(l, &s.model_name(id), size, about, None, None));
+        return None;
     }
+    let entry = |id: &str| s.catalog.iter().find(|m| m.info.id == id);
     if let Some((id, d)) = arriving(s) {
         let about = "Il deviendra ton modèle dès la fin du téléchargement.";
-        return section(l, "now", "Ton modèle arrive", "", None, lead(l, &s.model_name(id), None, about, None, Some(progress(l, d, id))));
+        return Some(section(l, "now", "Ton modèle arrive", "", None, lead(l, &s.model_name(id), None, about, None, Some(progress(l, d, id)))));
     }
     let suggested = SUGGESTED.iter().filter_map(|id| entry(id));
     if let Some(m) = suggested.clone().chain(&s.catalog).find(|m| m.installed) {
         let missing = format!("« {} » n'est plus sur {MACHINE} : tu ne peux pas dicter. Celui-ci est déjà là.", s.model_name(&s.s.model_name));
         let id = m.info.id.clone();
         let go = ink_button(l, "go", "Utiliser", move |s, _| choose(s, &id));
-        return section(l, "now", "Aucun modèle actif", &missing, None, lead(l, &m.info.name, Some(m.info.size_mb), &m.info.description, Some(go), None));
+        return Some(section(l, "now", "Aucun modèle actif", &missing, None, lead(l, &m.info.name, Some(m.info.size_mb), &m.info.description, Some(go), None)));
     }
-    let Some(m) = suggested.clone().next() else { return el().key("now") };
+    let m = suggested.clone().next()?;
     let (repo, id) = (m.info.repo.clone(), m.info.id.clone());
     let go = ink_button(l, "go", "Télécharger", move |s, _| s.download(repo.clone(), id.clone()));
     let why = "Il faut un modèle pour dicter. Il se télécharge une seule fois.";
-    section(l, "now", "Commence par celui-ci", why, None, lead(l, &m.info.name, Some(m.info.size_mb), &m.info.description, Some(go), None))
+    Some(section(l, "now", "Commence par celui-ci", why, None, lead(l, &m.info.name, Some(m.info.size_mb), &m.info.description, Some(go), None)))
 }
 
 /// Sans modèle prêt, le premier téléchargé devient l'actif : c'est lui qu'on
 /// montre en haut.
 fn arriving(s: &Ui) -> Option<(&str, &Download)> {
-    let all = s.downloads.iter().filter(|(id, _)| *id != crate::diarize::FILE);
+    let all = s.downloads.iter().filter(|(id, _)| crate::models::writes_voice(id));
     all.min_by_key(|(_, d)| d.paused).filter(|_| !s.model_ready()).map(|(id, d)| (id.as_str(), d))
 }
 
@@ -239,7 +238,7 @@ fn line(s: &Ui, l: &Look, c: &Columns, m: &CatalogEntry) -> El {
                 .min_w(0.0)
                 .gap(1.0)
                 .child(name(l, m, false).flex_wrap())
-                .child(text(f.fit).key("fit").font(theme::small()).color(t.muted).wrap()),
+                .child(text(if active(s, m) { in_use(i) } else { f.fit }).key("fit").font(theme::small()).color(t.muted).wrap()),
         )
         .child(level(l, "speed", f.speed).role("cell").w(c.speed))
         .child(level(l, "precision", f.precision).role("cell").w(c.precision))
@@ -285,7 +284,7 @@ fn stacked(s: &Ui, l: &Look, m: &CatalogEntry, compared: bool) -> El {
     let t = &l.t;
     let f = facts(&m.info.id);
     let k = scale(l);
-    let about = if compared || m.info.description.is_empty() { f.fit } else { &m.info.description };
+    let about = if compared && active(s, m) { in_use(&m.info) } else if compared || m.info.description.is_empty() { f.fit } else { &m.info.description };
     let pair = |key: &'static str, label: &'static str, v: Level| {
         row().key(key).gap(10.0).items_start().child(text(label).key("label").font(theme::small()).color(t.muted)).child(level(l, "level", v).grow(1.0).min_w(0.0))
     };
@@ -324,13 +323,17 @@ fn stacked(s: &Ui, l: &Look, m: &CatalogEntry, compared: bool) -> El {
         .children(running(s, l, m))
 }
 
+fn active(s: &Ui, m: &CatalogEntry) -> bool {
+    m.installed && s.s.model_name == m.info.id
+}
+
 /// Actif, utiliser ou télécharger. Rien pendant un téléchargement : la barre
 /// dessous porte ses propres boutons.
 fn control(s: &Ui, l: &Look, m: &CatalogEntry) -> Option<El> {
     let t = &l.t;
     let i = &m.info;
     let (id, repo) = (i.id.clone(), i.repo.clone());
-    if m.installed && s.s.model_name == i.id {
+    if active(s, m) {
         return Some(
             row()
                 .key("active")
@@ -475,7 +478,7 @@ fn hugging_face(s: &Ui, l: &Look) -> El {
         .child(button(&l.k, "search", "Chercher", ButtonVariant::Neutral, move |s, _| search(s)));
     let inside = open.then(|| col().key("inside").w_full().child(field).children(results(s, l).map(|r| col().key("results").w_full().child(rule()).child(r))));
     // Repliée, la recherche ne doit pas cacher un téléchargement parti d'ici.
-    let known = |id: &str| id == crate::diarize::FILE || s.catalog.iter().any(|m| m.info.id == id);
+    let known = |id: &str| !crate::models::writes_voice(id) || s.catalog.iter().any(|m| m.info.id == id);
     let hidden = s.downloads.iter().filter(|(id, _)| !open && s.model_ready() && !known(id)).map(|(id, d)| {
         let name = text(id.clone()).key("name").font(theme::small()).color(t.ink).w_full().truncate();
         col().key(id.clone()).w_full().px(t.inset).pb(12.0).gap(6.0).child(name).child(progress(l, d, id))
@@ -601,7 +604,7 @@ fn every_catalog_model_can_be_compared() {
 fn models_from_hugging_face_are_found_next_to_the_catalog() {
     let dir = std::env::temp_dir().join(format!("flash-modeles-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
-    for f in ["ggml-small.bin", "ggml-mon-francais.bin", "a-moitie.gguf.part", crate::diarize::FILE] {
+    for f in ["ggml-small.bin", "ggml-mon-francais.bin", "a-moitie.gguf.part", crate::diarize::FILE, crate::models::PILOT_FILE] {
         std::fs::write(dir.join(f), b"x").unwrap();
     }
     let known: Vec<_> = crate::models::catalog().into_iter().map(|info| CatalogEntry { info, installed: true }).collect();

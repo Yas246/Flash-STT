@@ -66,6 +66,17 @@ pub fn catalog() -> Vec<ModelInfo> {
     v
 }
 
+/// Le modèle qui réfléchit au pilotage. Il est ici, et pas dans
+/// `pilot::local`, parce que le reste de l'app doit le reconnaître partout.
+pub const PILOT_FILE: &str = "Qwen3.5-4B-Q4_K_M.gguf";
+
+/// Ce fichier met-il la voix en texte ? Le dossier contient aussi le modèle de
+/// pilotage et celui des intervenants, qui ne doivent jamais être proposés
+/// pour dicter.
+pub fn writes_voice(id: &str) -> bool {
+    id != PILOT_FILE && id != crate::diarize::FILE
+}
+
 #[derive(Debug)]
 pub struct DownloadError(pub String);
 
