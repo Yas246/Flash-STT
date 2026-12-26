@@ -1,10 +1,12 @@
-# Flash STT v3
+# Flash STT v4
 
-Transcription vocale **100 % locale** pour Windows : tu appuies une hotkey
-n'importe où, tu parles, et ton texte est écrit directement dans l'application
-au focus.
+Dictée vocale **100 % locale** pour Windows et macOS : tu appuies sur un
+raccourci n'importe où, tu parles, et ton texte est écrit directement dans
+l'application au focus.
 
-Rust + Tauri v2 (WebView2) · moteur transcribe.cpp (ggml, CUDA) · UI Svelte 5.
+Tout est en Rust : interface native avec [Rune](https://github.com/anomalyco/rune)
+(ni navigateur embarqué, ni JavaScript), moteur transcribe.cpp (ggml, CUDA sous
+Windows, Metal sur Mac).
 
 ## Fonctionnalités
 
@@ -13,11 +15,14 @@ Rust + Tauri v2 (WebView2) · moteur transcribe.cpp (ggml, CUDA) · UI Svelte 5.
   push-to-talk. `Échap` annule
   l'enregistrement. `Ctrl+Shift+P` met en pause : modèle déchargé, hotkey
   désactivée.
+- **Ouvrir une app à la voix** : dis seulement « Ouvre Spotify », l'app s'ouvre
+  dès que tu te tais et rien n'est écrit. Désactivable dans Réglages > Texte.
 - **3 modes d'insertion** : collage via presse-papier (défaut ; le texte reste
   dans le presse-papier, restauration de l'ancien contenu en option), frappe
   directe (SendInput Unicode, accents et emoji inclus, presse-papier jamais
   touché), ou presse-papier seul.
-- **Modèles** : catalogue recommandé + recherche live sur Hugging Face,
+- **Modèles** : aucun n'est livré avec l'app, tu choisis le tien au premier
+  lancement. Catalogue recommandé + recherche live sur Hugging Face,
   téléchargement avec pause/reprise. Détection du cache HF partagé (modèles
   déjà téléchargés par d'autres apps).
   - Whisper `.bin` (Large v3 Turbo Q5_0 recommandé, Small, Large v3, Medium…)
@@ -28,70 +33,66 @@ Rust + Tauri v2 (WebView2) · moteur transcribe.cpp (ggml, CUDA) · UI Svelte 5.
   d'inactivité.
 - **Transcription de fichiers audio** (glisser-déposer sur l'accueil).
 - **Historique** des transcriptions (SQLite), overlay d'enregistrement
-  non-focusable, sons, thème clair/sombre/système, icône dans la zone de
+  non-focusable, sons, trois apparences au choix (Cahier, Net, Contraste), thème clair/sombre/système, icône dans la zone de
   notification.
 
-## Prérequis de build
+## Compiler
 
-- Node.js + Rust (toolchain MSVC)
-- **CUDA Toolkit 12.x** dans `C:\Program Files\NVIDIA GPU Computing Toolkit\CUDA\`
-  (le build prend automatiquement la version la plus récente installée)
-- **LLVM** dans `C:\Program Files\LLVM` (libclang pour bindgen, voir
-  `src-tauri/.cargo/config.toml`)
+L'app est dans `app/`, le site dans `website/`. Il faut Rust et CMake.
 
-### DLL CUDA
-
-`cublas64_12.dll` et `cublasLt64_12.dll` (~770 Mo) doivent être livrées à côté
-de l'exe. Elles **ne sont pas versionnées** : `src-tauri/build.rs` les copie
-depuis `CUDA\<version>\bin` vers `src-tauri/dlls/` à chaque build, puis Tauri
-les embarque comme ressources. Sans CUDA Toolkit, le bundle échoue (ressources
-manquantes).
-
-## Dev
+**Mac** (Apple silicon) :
 
 ```bash
-npm install
-npm run tauri dev
+cd app
+cargo run --release
 ```
 
-## Build de distribution
+Pour écrire dans les autres apps, macOS demande d'autoriser Flash STT dans
+Réglages Système > Confidentialité et sécurité > Accessibilité.
 
-Les args CMake de distribution (pas de `-march=native`, CUDA multi-architecture)
-ne sont passés qu'au build release :
+**Windows** (toolchain MSVC) :
+
+- **CUDA Toolkit 12.x** dans `C:\Program Files\NVIDIA GPU Computing Toolkit\CUDA\`
+- **LLVM** dans `C:\Program Files\LLVM` (libclang pour bindgen)
+- **Ninja** dans le PATH : les fichiers CUDA se compilent en parallèle
+
+```powershell
+cd app
+cargo run --config windows.toml
+```
+
+Pour distribuer, les options CMake (pas de `-march=native`, plusieurs
+générations de cartes) ne sont passées qu'au build release :
 
 ```bash
 TRANSCRIBE_CMAKE_ARGS="-DGGML_NATIVE=OFF -DCMAKE_CUDA_ARCHITECTURES=75-real;86-real;89-real;120-real;75-virtual" \
-  npm run tauri build
+  cargo build --release --config windows.toml
 ```
 
-Le release utilise `lto = "thin"` : le LTO complet sature la RAM sur une
-machine à 16 Go.
-
-Le build CMake de ggml passe par **Ninja** (`src-tauri/.cargo/config.toml`) :
-les fichiers CUDA sont compilés en parallèle (6 à la fois, plafond RAM) au
-lieu d'un par un avec le générateur Visual Studio. Ninja doit être dans le
-PATH. Après un changement de générateur :
-`cargo clean -p transcribe-cpp-sys` (et `--release`).
+`cublas64_12.dll` et `cublasLt64_12.dll` (environ 770 Mo) se livrent à côté de
+l'exe. `app/build.rs` les copie depuis `CUDA\<version>\bin` vers `app/dlls/`,
+elles ne sont pas versionnées. Les modèles, eux, ne sont jamais dans le paquet.
 
 ## Données
 
-Tout est dans `%APPDATA%\com.flashstt.app\` : `models\`, réglages, historique,
-logs. Les modèles se téléchargent depuis la page **Modèles** de l'app.
+`%APPDATA%\com.flashstt.app\` sous Windows, `~/Library/Application
+Support/com.flashstt.app/` sur Mac : `models`, réglages, historique, logs. Le
+format n'a pas changé depuis la v3 : les réglages et l'historique sont repris.
 
 ## Tests
 
 ```bash
-cd src-tauri
-FLASHSTT_TEST_BUILD=1 cargo test --lib -- --test-threads=1
+cd app
+cargo test --lib
 ```
 
-- `FLASHSTT_TEST_BUILD=1` embarque le manifest Common-Controls v6 dans le
-  binaire de test (sinon `STATUS_ENTRYPOINT_NOT_FOUND` au chargement).
-- `--test-threads=1` : les tests GPU échouent en parallèle (contention VRAM).
-- Tests sur vrais modèles (sautés si absents) :
+- Sous Windows : `FLASHSTT_TEST_BUILD=1` (manifeste Common-Controls v6) et
+  `--config windows.toml -- --test-threads=1` (mémoire de la carte graphique).
+- Tests sur vrais modèles, sautés si absents :
   `FLASHSTT_TEST_MODEL=<chemin .bin/.gguf>`, `FLASHSTT_TEST_NEMOTRON=<dossier>`.
-- Diagnostic : `FLASHSTT_DUMP_FALLBACK=1` écrit l'audio en WAV quand le
-  streaming natif renvoie un texte vide.
+- Voir un écran sans lancer l'app :
+  `cargo run -- --snap ecran.png --scene preview --size 1040x720`. Les scènes
+  sont dans `app/src/ui/samples.rs`.
 
 ## Licence
 

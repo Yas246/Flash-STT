@@ -1,0 +1,64 @@
+[package]
+name = "flash-stt"
+version = "4.0.0"
+description = "Dictée vocale 100 % locale : tu parles, ton texte s'écrit dans l'app au focus."
+license = "MIT"
+edition = "2024"
+default-run = "flash-stt"
+
+[lib]
+name = "flash_stt"
+
+[dependencies]
+# Rune (Anomaly) : interface native dessinée au GPU. Pas de version publiée,
+# on épingle une révision de `dev`, comme le demande le projet.
+rune = { git = "https://github.com/anomalyco/rune", rev = "fe9b5cfd5409a32d66958d3ecad4645197ae2c75", features = ["native-file-dialog"] }
+rune-kit = { git = "https://github.com/anomalyco/rune", rev = "fe9b5cfd5409a32d66958d3ecad4645197ae2c75" }
+symphonia = { version = "0.5", features = ["all"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+log = { version = "0.4", features = ["std"] }
+zip = { version = "2", default-features = false, features = ["deflate"] }
+thiserror = "2"
+png = "0.17"
+cpal = "0.15"
+arboard = "3"
+rusqlite = { version = "0.32", features = ["bundled"] }
+unicode-normalization = "0.1"
+parakeet-rs = "0.4"
+ureq = { version = "2", features = ["tls", "json"] }
+
+# Un SEUL ggml statique dans l'exe (conflit de symboles si deux crates ggml :
+# la première lib liée sert tous les symboles, registre CUDA jamais vu).
+# Les .bin ET les .gguf passent par transcribe.cpp : CUDA sous Windows, Metal
+# sur Mac.
+[target.'cfg(windows)'.dependencies]
+transcribe-cpp = { version = "0.6.0", default-features = false, features = ["cuda"] }
+windows = { version = "0.58", features = ["Win32_Foundation", "Win32_Media_Audio", "Win32_UI_Input_KeyboardAndMouse", "Win32_System_SystemInformation", "Win32_System_Time", "Win32_System_Threading", "Win32_Security"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+transcribe-cpp = { version = "0.6.0", default-features = false, features = ["metal"] }
+
+[target.'cfg(not(any(windows, target_os = "macos")))'.dependencies]
+transcribe-cpp = { version = "0.6.0", default-features = false }
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[dev-dependencies]
+hound = "3"
+
+[package.metadata.rune.bundle]
+name = "Flash STT"
+id = "com.flashstt.app"
+icon = "icons/icon.png"
+category = "public.app-category.productivity"
+
+[package.metadata.rune.bundle.usage]
+NSMicrophoneUsageDescription = "Flash STT écoute ta voix pour l'écrire. L'audio reste sur ton Mac."
+
+[profile.release]
+codegen-units = 1
+lto = "thin" # full-LTO tué par OOM 3× sur une machine à 16 Go ; thin : fiable, ~2 % de différence
+opt-level = 3
+strip = true

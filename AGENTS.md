@@ -1,0 +1,61 @@
+# Flash STT, pour qui modifie le code
+
+`app/` est l'application (Rust, Rune), `website/` la page de présentation
+(Next.js, export statique). L'interface et le site parlent français, tutoient,
+et n'utilisent pas de tiret cadratin.
+
+## Décisions
+
+- **Rune, pas Tauri** (2026-12-26). L'interface est native, sans webview ni
+  JavaScript. La révision de Rune est fixée dans `app/Cargo.toml`.
+- **Aucun modèle dans le binaire ni dans l'installeur** (2026-12-26). La
+  personne télécharge le sien, pour qu'on puisse en proposer plusieurs. Le
+  premier lancement montre `models::SUGGESTED`, le conseillé en tête.
+- **Le cahier d'écolier** (2026-12-26), aujourd'hui une des trois apparences. Le premier essai, sombre avec une barre
+  latérale et un accent vif, a été refusé : trop vu. Le jour, une page Seyès,
+  la marge rouge et l'encre ; la nuit, l'ardoise et la craie. La voix s'écrit en
+  boucles, puis les mots les remplacent. Pas de lueur, pas de dégradé, pas de
+  cartes empilées. TerpPilot est la référence à dépasser, pas à copier.
+- **Dans Cahier, la cursive est réservée** à ce qui est dicté, à la date et aux titres.
+  Andika sert à tout le reste. Le texte cursif repose toujours sur une ligne
+  (`theme::baseline`, et 2,916 interlignes dans `globals.css`).
+- **La bande par-dessus les apps** laisse passer les clics et ne prend jamais
+  le clavier. Elle ne se déplace donc pas à la souris : six places au choix.
+- **Le texte est prêt à l'arrêt** (2026-12-26). `app/src/ahead.rs` transcrit à
+  chaque pause pendant qu'on parle ; l'arrêt ne lit que ce qui manque. Un mot dit
+  après la dernière pause fait toujours tout relire : la vitesse ne coûte jamais
+  un mot. N'ajoute pas d'attente fixe entre l'arrêt et l'insertion.
+- **« Ouvre Spotify » ouvre l'app** (2026-12-26). `app/src/command.rs` : un verbe
+  puis le nom d'une app installée, et rien d'autre dans la dictée ; sinon c'est du
+  texte. Aucun modèle n'interprète l'ordre, il part dès la pause, sans attendre le
+  raccourci. Réglage « Ouvrir tes apps à la voix », activé par défaut.
+- **L'apparence se choisit** (2026-12-26). Le cahier ne plaira pas à tout le
+  monde : la première question de l'introduction est « quelle apparence ? ». La
+  structure des pages est la même partout, professionnelle ; une apparence ne
+  change que les écritures, les couleurs, les surfaces et le dessin de la voix. `theme::Style` : Cahier (par défaut,
+  en premier), Net, Contraste.
+- **Pas de gros boutons** (2026-12-26). Le bouton principal fait 32 points de
+  haut, comme les autres commandes : c'est sa couleur qui le distingue.
+- **Net ressemble à Hex** (2026-12-26, github.com/anomalyco/hex) : fond profond,
+  page en panneau posé dessus, cartes grises, titres de partie effacés, bouton
+  principal noir ou blanc, la couleur pour les petits signaux seulement. La bande
+  y est toujours sombre et la voix y est un champ de points. En bas de la
+  navigation, sa signature : filet, version, « Quitter », « Fait avec Rune ».
+- **L'introduction avance par des actes** (2026-12-26) : apparence, modèle, micro,
+  raccourci, autorisation, première phrase, premier ordre. Une étape finit quand
+  la chose est vraiment faite, pas quand on clique « suivant ». Réglages > Aide et
+  données permet de la revoir.
+- **Rien ne part sur internet sans qu'on le demande** : la page Modèles
+  n'interroge Hugging Face qu'au clic sur « Chercher ».
+- **Les données de la v3 sont reprises** : même dossier, mêmes formats.
+- **Sessions sur Mac** : micro seulement, le son de l'ordinateur n'est pas capté.
+
+## Vérifier
+
+`cargo test --lib` rend chaque scène en trois apparences, trois tailles et deux thèmes. Après une
+retouche visuelle, regarde vraiment l'écran (`--snap`, voir le README) en clair,
+en sombre et en 680 x 520.
+
+`website/src/site.ts` porte la version et la taille du fichier réellement servi :
+à changer au moment où l'installeur change, pas avant. Les captures du site sont
+des `--snap` de l'app, les icônes se refont avec `node icons.mjs`.

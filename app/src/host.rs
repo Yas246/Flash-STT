@@ -1,0 +1,613 @@
+//! Assemblage : fenêtre, overlay, pastille de session, icône près de
+//! l'horloge, raccourcis globaux. Aucun travail long sur le fil de Rune.
+
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
+use std::thread::Thread;
+use std::time::{Duration, Instant};
+
+use rune::{
+    App, AppHandle, AppSpec, CloseResponse, GlobalShortcutEvent, Key, KeyEvent, LoginItemOptions, OverlayHandle, OverlaySpec, Shortcut,
+    ShortcutId, ShortcutPhase, Tray, TrayEvent, TrayIcon, TrayItem, TraySpec, Tx,
+};
+
+use crate::APP_ID;
+use crate::controller::{AppEmitter, AppEvent, Controller, Paths};
+use crate::engine::EngineEvent;
+use crate::session::SessionEvent;
+use crate::settings::{RecordMode, Settings};
+use crate::sounds::SoundKind;
+use crate::state::SystemState;
+use crate::ui::overlay::{self, Hud, Pill};
+use crate::ui::stage::{STEP_MS, Wave};
+use crate::ui::{Host, Hotkey, Ui, kit, samples, shell, theme};
+
+/// Ajouté à la commande de démarrage automatique : distingue un lancement
+/// par le système d'un lancement à la main.
+const AUTOSTART: &str = "--autostart";
+const FADE: Duration = Duration::from_millis(140);
+/// Le micro n'a rien envoyé depuis la dernière mesure.
+const SILENT: u32 = u32::MAX;
+
+fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+struct Desktop {
+    app: AppHandle<Ui>,
+    hud: OverlayHandle<Hud>,
+    pill: OverlayHandle<Pill>,
+    tray: Mutex<Option<Tray>>,
+    ctl: OnceLock<Arc<Controller>>,
+    hotkeys: Mutex<Vec<ShortcutId>>,
+    escape: Mutex<Option<ShortcutId>>,
+    /// Touche de dictée encore enfoncée (mode « touche maintenue »).
+    held: AtomicBool,
+    /// Numéro du dernier message d'overlay : un ancien minuteur ne cache pas
+    /// un message plus récent.
+    notice: AtomicU64,
+    level: AtomicU32,
+    probe_level: AtomicU32,
+    wave: Wave,
+    probe: Wave,
+    ticker: OnceLock<Thread>,
+}
+
+impl Desktop {
+    fn ctl(&self) -> Option<&Arc<Controller>> {
+        self.ctl.get()
+    }
+
+    // ---- Événements ----
+
+    fn on_event(self: &Arc<Self>, e: AppEvent) {
+        match &e {
+            AppEvent::Engine(EngineEvent::Level(v)) | AppEvent::Session(SessionEvent::Level(v)) => return louder(&self.level, *v),
+            AppEvent::Probe(v) => return louder(&self.probe_level, *v),
+            AppEvent::Engine(EngineEvent::State(st)) => self.show_state(*st),
+            AppEvent::Engine(EngineEvent::Preview(text)) => {
+                let text = text.clone();
+                self.wave.read();
+                self.hud.update(move |h, _| h.preview = text);
+            }
+            AppEvent::Engine(EngineEvent::Opened(app)) => self.flash(app, "s'ouvre".into(), false),
+            // On dicte depuis une autre app : la fenêtre de Flash STT, qui dit
+            // aussi l'erreur, est souvent fermée.
+            AppEvent::Engine(EngineEvent::Error(why)) => self.flash("Problème", why.clone(), true),
+            AppEvent::Engine(EngineEvent::ModelMissing) => {
+                self.app.open();
+                self.app.focus();
+            }
+            _ => {}
+        }
+        let tray = matches!(e, AppEvent::Engine(EngineEvent::State(_)) | AppEvent::Settings(_) | AppEvent::Downloaded(_));
+        let me = Arc::clone(self);
+        self.app.update(move |s, _| {
+            s.on_event(e);
+            if tray {
+                me.refresh_tray(s);
+            }
+        });
+    }
+
+    fn show_state(&self, st: SystemState) {
+        self.notice.fetch_add(1, Ordering::Relaxed);
+        self.hud.update(move |h, _| {
+            if st == SystemState::Recording {
+                h.preview.clear();
+            }
+            h.state = st;
+            h.notice = None;
+        });
+        match st {
+            SystemState::Recording | SystemState::Transcribing => self.hud.fade_in(FADE),
+            _ => self.hud.fade_out(FADE),
+        }
+        if st == SystemState::Session {
+            self.pill.update(|p, _| p.seconds = 0);
+            self.pill.fade_in(FADE);
+        } else {
+            self.pill.fade_out(FADE);
+        }
+        if let Some(t) = self.ticker.get() {
+            t.unpark();
+        }
+    }
+
+    /// Message bref dans l'overlay : 2,5 s, le double pour lire un problème.
+    fn flash(self: &Arc<Self>, what: &str, how: String, bad: bool) {
+        let id = self.notice.fetch_add(1, Ordering::Relaxed) + 1;
+        let what = what.to_string();
+        self.hud.update(move |h, _| {
+            h.notice = Some((what, how));
+            h.bad = bad;
+        });
+        self.hud.fade_in(FADE);
+        let me = Arc::clone(self);
+        std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(if bad { 5000 } else { 2500 }));
+            if me.notice.load(Ordering::Relaxed) == id {
+                me.hud.fade_out(FADE);
+            }
+        });
+    }
+
+    // ---- Raccourcis ----
+
+    fn dictation_key(self: &Arc<Self>, phase: ShortcutPhase) {
+        let Some(c) = self.ctl() else { return };
+        let mode = c.settings().record_mode;
+        let state = c.engine.state();
+        match phase {
+            ShortcutPhase::Released => {
+                self.held.store(false, Ordering::Release);
+                if mode == RecordMode::PushToTalk && state == SystemState::Recording {
+                    c.stop();
+                }
+            }
+            ShortcutPhase::Pressed => {
+                if self.held.swap(true, Ordering::AcqRel) && mode == RecordMode::PushToTalk {
+                    return; // répétition automatique de la touche
+                }
+                if c.pressing() {
+                    self.app.update(|s, _| s.pressed());
+                    return;
+                }
+                if c.engine.just_obeyed() {
+                    return;
+                }
+                if state == SystemState::Paused {
+                    crate::sounds::play(SoundKind::Reject);
+                    let keys = c.settings().hotkey_pause.split('+').map(kit::key_name).collect::<Vec<_>>().join(" + ");
+                    self.flash("En pause", format!("{keys} pour reprendre"), false);
+                    return;
+                }
+                if mode != RecordMode::PushToTalk {
+                    c.toggle_recording();
+                    return;
+                }
+                let (me, c) = (Arc::clone(self), Arc::clone(c));
+                std::thread::spawn(move || {
+                    // Relâchée pendant l'ouverture du micro : on arrête aussitôt.
+                    if c.engine.request_start().is_ok() && !me.held.load(Ordering::Acquire) {
+                        let _ = c.engine.request_stop();
+                    }
+                });
+            }
+        }
+    }
+
+    fn drop_hotkeys(&self) {
+        for id in lock(&self.hotkeys).drain(..) {
+            if let Err(e) = self.app.unregister_shortcut(id) {
+                log::warn!("Raccourci non libéré : {e}");
+            }
+        }
+    }
+
+    /// Inscrit les trois raccourcis. Un raccourci refusé n'empêche pas les
+    /// autres ; le premier refus est renvoyé.
+    fn take_hotkeys(self: &Arc<Self>, s: &Settings) -> Result<(), String> {
+        self.drop_hotkeys();
+        let mut first = Ok(());
+        for (which, combo) in [(Hotkey::Record, &s.hotkey), (Hotkey::Pause, &s.hotkey_pause), (Hotkey::Session, &s.hotkey_session)] {
+            let done = combo.parse::<Shortcut>().map_err(|e| e.to_string()).and_then(|sc| {
+                let me = Arc::clone(self);
+                match which {
+                    Hotkey::Record => self.app.register_hold_shortcut(sc, move |_: &mut Ui, e: GlobalShortcutEvent, _: &mut Tx| me.dictation_key(e.phase)),
+                    Hotkey::Pause => self.app.register_shortcut(sc, move |_, _| {
+                        if let Some(c) = me.ctl() {
+                            c.toggle_pause();
+                        }
+                    }),
+                    Hotkey::Session => self.app.register_shortcut(sc, move |_, _| {
+                        if let Some(c) = me.ctl() {
+                            c.session_toggle();
+                        }
+                    }),
+                }
+                .map_err(|e| e.to_string())
+            });
+            match done {
+                Ok(id) => lock(&self.hotkeys).push(id),
+                Err(e) => {
+                    log::warn!("raccourci {combo} : {e}");
+                    if first.is_ok() {
+                        let keys = combo.split('+').map(kit::key_name).collect::<Vec<_>>().join(" + ");
+                        first = Err(format!("{keys} est refusé par le système ou déjà pris par une autre app. Choisis un autre raccourci."));
+                    }
+                }
+            }
+        }
+        first
+    }
+
+    /// Échap n'est pris que pendant un enregistrement.
+    fn capture_escape(self: &Arc<Self>, on: bool) {
+        let me = Arc::clone(self);
+        self.app.update_if(move |_, _| {
+            if let Some(id) = lock(&me.escape).take() {
+                if let Err(e) = me.app.unregister_shortcut(id) {
+                    log::warn!("Échap non libéré : {e}");
+                }
+            }
+            if on {
+                let hit = Arc::clone(&me);
+                let taken = "escape".parse::<Shortcut>().map_err(|e| e.to_string()).and_then(|sc| {
+                    me.app
+                        .register_shortcut(sc, move |_, _| {
+                            if let Some(c) = hit.ctl().filter(|c| c.engine.state() == SystemState::Recording) {
+                                c.cancel_recording();
+                            }
+                        })
+                        .map_err(|e| e.to_string())
+                });
+                match taken {
+                    Ok(id) => *lock(&me.escape) = Some(id),
+                    Err(e) => log::warn!("Échap indisponible : {e}"),
+                }
+            }
+            false
+        });
+    }
+
+    // ---- Overlay et icône ----
+
+    fn place(&self, s: &Settings) {
+        let (edge, align) = overlay::placement(&s.overlay_position);
+        self.hud.set_edge(edge);
+        self.hud.set_align(align, 16.0);
+        let side = align;
+        let (edge, align) = overlay::placement(&s.session_pill_position);
+        self.pill.set_edge(edge);
+        self.pill.set_align(align, 16.0);
+        let (accent, theme, bar) = (s.accent.clone(), s.theme.clone(), s.meter_style == "bar");
+        let look = theme::Style::from_id(&s.look);
+        self.pill.update({
+            let (accent, theme) = (accent.clone(), theme.clone());
+            move |p, _| {
+                p.accent = accent;
+                p.theme = theme;
+                p.look = look;
+            }
+        });
+        self.hud.update(move |h, _| {
+            h.accent = accent;
+            h.theme = theme;
+            h.look = look;
+            h.meter_bar = bar;
+            h.align = side;
+        });
+    }
+
+    fn refresh_tray(&self, s: &Ui) {
+        let slot = lock(&self.tray);
+        let Some(tray) = slot.as_ref() else { return };
+        tray.set_menu(tray_menu(s));
+        if let Err(e) = tray.set_icon(tray_icon(s.state)) {
+            log::warn!("icône : {e}");
+        }
+        tray.set_tooltip(match s.state {
+            SystemState::Paused => "Flash STT, en pause",
+            SystemState::Recording => "Flash STT t'écoute",
+            _ => "Flash STT",
+        });
+    }
+
+    fn on_tray(self: &Arc<Self>, e: TrayEvent) {
+        match e {
+            TrayEvent::Activate { token } => match token {
+                Some(token) => self.app.activate(token),
+                None => self.open_window(),
+            },
+            TrayEvent::Menu(id) => match id.as_str() {
+                "open" => self.open_window(),
+                "quit" => self.app.quit(),
+                "pause" => {
+                    if let Some(c) = self.ctl() {
+                        c.toggle_pause();
+                    }
+                }
+                other => {
+                    if let (Some(id), Some(c)) = (other.strip_prefix("model:"), self.ctl()) {
+                        if let Err(e) = c.set_model(id) {
+                            log::warn!("{e}");
+                        }
+                    }
+                }
+            },
+            _ => {}
+        }
+    }
+
+    fn open_window(&self) {
+        self.app.open();
+        self.app.focus();
+    }
+
+    // ---- Horloge ----
+
+    /// Fait écrire la voix toutes les 50 ms quand il y a une voix à montrer,
+    /// et l'interface une fois par seconde.
+    fn run_clock(self: Arc<Self>) {
+        let mut second = Instant::now();
+        let mut seconds = 0u64;
+        let mut quiet = (0.0f32, 0.0f32);
+        loop {
+            let state = self.ctl().map_or(SystemState::Idle, |c| c.engine.state());
+            let live = matches!(state, SystemState::Recording | SystemState::Session);
+            if live {
+                quiet.0 = take(&self.level, quiet.0);
+                if self.wave.push(quiet.0) {
+                    // Une boucle de plus : la page et la bande se redessinent.
+                    self.app.update(|_, _| {});
+                    self.hud.update(|_, _| {});
+                }
+            } else if quiet.0 > 0.0 || !self.wave.is_flat() {
+                quiet.0 = 0.0;
+                self.wave.rest();
+            }
+            let probing = self.probe_level.load(Ordering::Relaxed) != SILENT || quiet.1 > 0.001;
+            if probing {
+                quiet.1 = take(&self.probe_level, quiet.1);
+                if self.probe.push(quiet.1) {
+                    self.app.update_if(|s, _| {
+                        s.on_voice();
+                        s.welcome.is_some()
+                    });
+                }
+            }
+            if second.elapsed() >= Duration::from_secs(1) {
+                second += Duration::from_secs(1);
+                self.app.update_if(|s, _| s.tick());
+                seconds = if state == SystemState::Session { seconds + 1 } else { 0 };
+                if seconds > 0 {
+                    self.pill.update(move |p, _| p.seconds = seconds);
+                }
+            }
+            std::thread::park_timeout(Duration::from_millis(if live || probing { STEP_MS } else { 200 }));
+        }
+    }
+}
+
+/// Garde la mesure la plus forte entre deux pas de l'onde.
+fn louder(slot: &AtomicU32, v: f32) {
+    let _ = slot.try_update(Ordering::Relaxed, Ordering::Relaxed, |old| {
+        (old == SILENT || f32::from_bits(old) < v).then_some(v.to_bits())
+    });
+}
+
+/// Prend la mesure ; si le micro livre par gros blocs, la précédente décroît.
+fn take(slot: &AtomicU32, last: f32) -> f32 {
+    match slot.swap(SILENT, Ordering::Relaxed) {
+        SILENT => last * 0.7,
+        bits => f32::from_bits(bits),
+    }
+}
+
+impl Host for Arc<Desktop> {
+    fn apply(&self, old: &Settings, new: &Settings) -> Result<(), String> {
+        let keys = |s: &Settings| (s.hotkey.clone(), s.hotkey_pause.clone(), s.hotkey_session.clone());
+        if keys(old) != keys(new) {
+            if let Err(e) = self.take_hotkeys(new) {
+                let _ = self.take_hotkeys(old);
+                return Err(e);
+            }
+        }
+        self.place(new);
+        Ok(())
+    }
+
+    fn pause_hotkeys(&self, paused: bool) {
+        if paused {
+            self.drop_hotkeys();
+        } else if lock(&self.hotkeys).is_empty() {
+            if let Some(c) = self.ctl() {
+                let _ = self.take_hotkeys(&c.settings());
+            }
+        }
+    }
+
+    fn step_aside(&self) {
+        self.app.hide();
+    }
+
+    fn autostart(&self) -> bool {
+        rune::login_item::status_with(&login()).is_enabled()
+    }
+
+    fn set_autostart(&self, on: bool) -> Result<(), String> {
+        let r = if on { rune::login_item::enable_with(&login()) } else { rune::login_item::disable_with(&login()) };
+        r.map(|_| ()).map_err(|e| format!("Démarrage automatique : {e}"))
+    }
+}
+
+fn login() -> LoginItemOptions {
+    LoginItemOptions::new().arg(AUTOSTART)
+}
+
+fn tray_icon(st: SystemState) -> TrayIcon {
+    let bytes: &[u8] = match st {
+        SystemState::Paused => include_bytes!("../icons/tray-pause.png"),
+        SystemState::Recording | SystemState::Session => include_bytes!("../icons/tray-rec.png"),
+        _ => include_bytes!("../icons/tray-normal.png"),
+    };
+    let (w, h, px) = decode_png(bytes).unwrap_or((1, 1, vec![0; 4]));
+    TrayIcon::rgba(w, h, px)
+}
+
+fn decode_png(bytes: &[u8]) -> Option<(u32, u32, Vec<u8>)> {
+    let mut d = png::Decoder::new(bytes);
+    d.set_transformations(png::Transformations::normalize_to_color8() | png::Transformations::ALPHA);
+    let mut r = d.read_info().ok()?;
+    let mut px = vec![0; r.output_buffer_size()];
+    let info = r.next_frame(&mut px).ok()?;
+    px.truncate(info.buffer_size());
+    match info.color_type {
+        png::ColorType::Rgba => Some((info.width, info.height, px)),
+        png::ColorType::GrayscaleAlpha => {
+            Some((info.width, info.height, px.chunks_exact(2).flat_map(|p| [p[0], p[0], p[0], p[1]]).collect()))
+        }
+        _ => None,
+    }
+}
+
+fn tray_menu(s: &Ui) -> Vec<TrayItem> {
+    let action = |id: &str, label: &str| TrayItem::Action { id: id.into(), label: label.into(), enabled: true };
+    let mut items = vec![
+        action("open", "Ouvrir Flash STT"),
+        TrayItem::Separator,
+        action("pause", if s.state == SystemState::Paused { "Réactiver" } else { "Suspendre" }),
+    ];
+    let models: Vec<TrayItem> = s
+        .catalog
+        .iter()
+        .filter(|m| m.installed)
+        .map(|m| TrayItem::Check { id: format!("model:{}", m.info.id), label: m.info.name.clone(), enabled: true, checked: m.info.id == s.s.model_name })
+        .collect();
+    if !models.is_empty() {
+        items.push(TrayItem::Submenu { label: "Modèle".into(), enabled: true, items: models });
+    }
+    items.extend([TrayItem::Separator, action("quit", "Quitter")]);
+    items
+}
+
+fn on_key(_: &mut Ui, ev: &KeyEvent, tx: &mut Tx) -> bool {
+    match ev.key {
+        Key::Command('w') => tx.close_window(),
+        Key::Command('q') if cfg!(target_os = "macos") => tx.quit(),
+        _ => return false,
+    }
+    true
+}
+
+fn init() -> Ui {
+    Ui::new(Settings::default())
+}
+
+pub fn run() {
+    let headless = rune::is_headless();
+    rune::set_app_id(APP_ID);
+    if !headless && !(crate::platform::first_instance(APP_ID) && rune::single_instance(APP_ID)) {
+        return;
+    }
+    if headless && std::env::args().any(|a| a == "bande") {
+        return overlay::board::run();
+    }
+    let (wave, probe) = (Wave::default(), Wave::default());
+    let shared = (wave.clone(), probe.clone());
+    let app = App::new(AppSpec::<Ui> {
+        scenes: samples::SCENES,
+        on_key: Some(on_key),
+        fonts: theme::FONTS,
+        families: ("Andika", if cfg!(windows) { "Consolas" } else { "Menlo" }),
+        min_size: Some((680.0, 520.0)),
+        ..AppSpec::new("Flash STT", (1040.0, 720.0), init, shell::view)
+    })
+    .init(move || {
+        let mut s = init();
+        (s.wave, s.probe) = shared;
+        s
+    })
+    .allow_unmodified_shortcuts();
+    #[cfg(target_os = "macos")]
+    let app = app.titlebar(rune::Titlebar::new(44.0).traffic_lights(18.0, 16.0));
+    if headless {
+        app.run();
+        return;
+    }
+    let mut app = app.keep_running().release_gpu_when_closed();
+
+    let desktop = {
+        let hud = app.overlay(OverlaySpec::new("flash-overlay", overlay::SIZE, overlay::hud).margin(20.0), Hud::new(wave.clone()));
+        let pill = app.overlay(OverlaySpec::new("flash-session", overlay::PILL, overlay::pill).margin(20.0), Pill { seconds: 0, accent: "blue".into(), theme: "system".into(), look: theme::Style::default() });
+        Arc::new(Desktop {
+            app: app.handle(),
+            hud,
+            pill,
+            tray: Mutex::new(None),
+            ctl: OnceLock::new(),
+            hotkeys: Mutex::default(),
+            escape: Mutex::default(),
+            held: AtomicBool::new(false),
+            notice: AtomicU64::new(0),
+            level: AtomicU32::new(SILENT),
+            probe_level: AtomicU32::new(SILENT),
+            wave,
+            probe,
+            ticker: OnceLock::new(),
+        })
+    };
+
+    let emit: AppEmitter = {
+        let d = Arc::clone(&desktop);
+        Arc::new(move |e| d.on_event(e))
+    };
+    let ctl = match Controller::new(Paths::system(), emit) {
+        Ok(c) => c,
+        Err(e) => {
+            // Dossier de données illisible : la fenêtre s'ouvre et le dit.
+            desktop.app.update(move |s, _| s.say_bad(format!("Flash STT ne peut pas lire ses données : {e}")));
+            app.run();
+            return;
+        }
+    };
+    let _ = desktop.ctl.set(Arc::clone(&ctl));
+    let settings = ctl.settings();
+    desktop.place(&settings);
+    {
+        let d = Arc::clone(&desktop);
+        ctl.engine.set_escape_hook(Arc::new(move |on| d.capture_escape(on)));
+    }
+    {
+        let d = Arc::clone(&desktop);
+        let spec = TraySpec::new(APP_ID, "Flash STT", tray_icon(SystemState::Idle)).tooltip("Flash STT").menu(tray_menu(&init()));
+        match Tray::new(spec, move |e| d.on_tray(e)) {
+            Ok(t) => *lock(&desktop.tray) = Some(t),
+            Err(e) => log::warn!("icône près de l'horloge indisponible : {e}"),
+        }
+    }
+    {
+        let (d, c) = (Arc::clone(&desktop), Arc::clone(&ctl));
+        desktop.app.update(move |s, _| {
+            s.can_type = crate::platform::can_type();
+            s.attach(c, Arc::new(Arc::clone(&d)));
+            let taken = d.take_hotkeys(&s.s);
+            s.try_or_say(taken);
+            d.refresh_tray(s);
+        });
+    }
+    {
+        let d = Arc::clone(&desktop);
+        crate::platform::on_second_launch(APP_ID, move || d.open_window());
+    }
+    // Démarrage auto déjà actif : l'entrée est réécrite, au cas où l'app a
+    // changé de place ou date d'avant l'argument.
+    std::thread::spawn(|| {
+        if rune::login_item::status_with(&login()).is_enabled() {
+            if let Err(e) = rune::login_item::enable_with(&login()) {
+                log::warn!("démarrage auto : {e}");
+            }
+        }
+    });
+    ctl.warm_start();
+
+    let by_system = std::env::args().any(|a| a == AUTOSTART);
+    let app = if by_system && settings.start_minimized { app.windowless() } else { app };
+    let clock = Arc::clone(&desktop);
+    let ticker = std::thread::spawn(move || clock.run_clock());
+    let _ = desktop.ticker.set(ticker.thread().clone());
+    app.on_close_request(on_close).run();
+    // Metal refuse qu'on sorte avec un modèle encore chargé (abandon brutal).
+    ctl.engine.shut_down();
+}
+
+/// Fermer la fenêtre garde l'app près de l'horloge, sauf réglage contraire.
+fn on_close(s: &mut Ui, tx: &mut Tx) -> CloseResponse {
+    s.leave_mic_test();
+    s.end_capture();
+    if !s.s.close_to_tray {
+        tx.quit();
+    }
+    CloseResponse::Close
+}
