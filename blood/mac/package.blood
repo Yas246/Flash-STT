@@ -1,0 +1,13 @@
+/// Tout ce qui touche macOS, derrière une façade en Blood. Le C est dans `native/`.
+Package {
+    name: "flash.mac"
+    deps: [Dep { name: "flash.core", caps: [.Clock, .Env, .Fs, .Net, .Process, .Random, .Scheduler, .Stdio] }]
+    ffi: Ffi {
+        symbols: ["flash_*"]
+        macos: Link {
+            c_sources: ["native/flash_mac.m", "native/flash_ax.m", "native/flash_audio.m", "native/flash_host.m", "native/flash_net.m"]
+            c_flags: ["-fobjc-arc"]
+            frameworks: ["AppKit", "AVFoundation", "CoreAudio", "AudioToolbox", "ApplicationServices", "Carbon", "ServiceManagement"]
+        }
+    }
+}

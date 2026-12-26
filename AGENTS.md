@@ -13,6 +13,13 @@ et n'utilisent pas de tiret cadratin.
 - **Le site montre le pilotage, pas la dictée** (2026-12-26). « Ce n'est pas une app
   de dictée » : l'ouverture, la démonstration et l'image de partage montrent un Mac
   qui obéit. La dictée n'a qu'une réponse dans les questions. Le site est en Astro.
+- **L'app passe en Blood** (2026-12-26), le langage d'Anomaly (blood-lang.org). Le
+  portage est dans `blood/`, un paquet par domaine (`core`, `mac`, `speech`, `engine`,
+  `pilot`, `view`, `app`), compilateur fixé à 0.0.24 dans `workspace.blood`. L'app Rust
+  de `app/` reste la référence du comportement tant que la version Blood n'est pas
+  validée par la personne : mêmes réglages, même historique, mêmes phrases. Blood est
+  encore en pré-alpha : on ne change de compilateur qu'exprès. Le moteur de voix reste
+  transcribe.cpp, et le peu d'Objective-C tient dans `native/`.
 - **Rune, pas Tauri** (2026-12-26). L'interface est native, sans webview ni
   JavaScript. La révision de Rune est fixée dans `app/Cargo.toml`.
 - **Aucun modèle dans le binaire ni dans l'installeur** (2026-12-26). La
