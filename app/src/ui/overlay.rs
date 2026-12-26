@@ -25,8 +25,9 @@ pub struct Hud {
     pub preview: String,
     /// Message bref (« En pause ») à la place de la ligne.
     pub notice: Option<(String, String)>,
-    /// Ce message annonce un problème.
+    /// Ce message se lit en entier, sur deux lignes : un problème, sauf `calm`.
     pub bad: bool,
+    pub calm: bool,
     pub accent: String,
     /// Réglage « Thème ».
     pub theme: String,
@@ -44,6 +45,7 @@ impl Hud {
             preview: String::new(),
             notice: None,
             bad: false,
+            calm: false,
             accent: "blue".into(),
             theme: "system".into(),
             look: Style::default(),
@@ -129,6 +131,7 @@ fn band(s: &Hud, dark: bool) -> El {
     let listening = s.state == SystemState::Recording && s.notice.is_none();
 
     let mark = match (&s.notice, s.state) {
+        (Some(_), _) if s.bad && s.calm => dots(&t).key("doing"),
         (Some(_), _) if s.bad => kit::glyph(&icons::ALERT, 22.0, t.margin).key("bad"),
         (Some(_), SystemState::Paused) => kit::glyph(&icons::PAUSE, 22.0, t.ink).key("paused"),
         (Some(_), _) => kit::glyph(&icons::CHECK, 22.0, t.ink).key("done"),

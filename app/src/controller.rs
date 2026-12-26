@@ -21,6 +21,8 @@ use crate::transcriber::{EngineKind, GgufTranscriber, NemotronTranscriber, Trans
 pub enum AppEvent {
     Engine(EngineEvent),
     Session(SessionEvent),
+    #[cfg(target_os = "macos")]
+    Pilot(crate::pilot::PilotEvent),
     /// Niveau du test de micro (page Micro).
     Probe(f32),
     Progress { id: String, done: u64, total: u64 },
@@ -117,6 +119,8 @@ pub struct Controller {
     pause: Arc<AtomicBool>,
     downloading: Arc<AtomicBool>,
     probe: Mutex<Option<crate::audio::AudioCapture>>,
+    #[cfg(target_os = "macos")]
+    pub pilot: Arc<crate::pilot::Pilot>,
     emit: AppEmitter,
 }
 
@@ -149,7 +153,14 @@ impl Controller {
             Arc::new(move |e| emit(AppEvent::Session(e)))
         };
         let session = SessionManager::new(Arc::clone(&engine), session_emit, paths.sessions());
+        #[cfg(target_os = "macos")]
+        let pilot = {
+            let emit = Arc::clone(&emit);
+            crate::pilot::Pilot::new(paths.root.clone(), Arc::new(move |e| emit(AppEvent::Pilot(e))))
+        };
         Ok(Arc::new(Self {
+            #[cfg(target_os = "macos")]
+            pilot,
             pressing: AtomicBool::new(false),
             engine,
             paths,
@@ -167,6 +178,8 @@ impl Controller {
     /// Charge le modèle dès le lancement, pas à la première dictée.
     pub fn warm_start(self: &Arc<Self>) {
         self.engine.learn_apps();
+        #[cfg(target_os = "macos")]
+        self.pilot.let_agents_in(self.settings().pilot_door);
         if self.model_ready() {
             self.reload_model();
         }
@@ -200,6 +213,8 @@ impl Controller {
         if old.log_level != new.log_level {
             crate::logging::set_level(log_level(&new.log_level));
         }
+        #[cfg(target_os = "macos")]
+        self.pilot.let_agents_in(new.pilot_door);
         // Langue et accélération font partie du modèle chargé.
         let stale = old.language != new.language || old.engine_backend != new.engine_backend;
         if stale && self.model_ready() {
@@ -227,8 +242,27 @@ impl Controller {
     }
 
     pub fn start(self: &Arc<Self>) {
+        self.engine.ask(false);
         let engine = Arc::clone(&self.engine);
         std::thread::spawn(move || engine.request_start());
+    }
+
+    /// Écoute une demande à exécuter ; elle finit quand la personne se tait.
+    #[cfg(target_os = "macos")]
+    pub fn listen_for_request(self: &Arc<Self>) {
+        self.engine.ask(true);
+        let engine = Arc::clone(&self.engine);
+        std::thread::spawn(move || engine.request_start());
+    }
+
+    #[cfg(target_os = "macos")]
+    pub fn pilot(self: &Arc<Self>, request: String) {
+        let brain = match self.settings().pilot_brain.as_str() {
+            "claude" => crate::pilot::Brain::Claude,
+            "opencode" => crate::pilot::Brain::OpenCode,
+            _ => crate::pilot::Brain::Local,
+        };
+        self.pilot.start(request, brain);
     }
 
     pub fn stop(self: &Arc<Self>) {
@@ -371,6 +405,10 @@ impl Controller {
     /// Premier modèle téléchargé alors que le modèle choisi est absent : il
     /// devient le modèle actif, sinon les dictées resteraient refusées.
     fn activate_if_first(self: &Arc<Self>, id: &str) {
+        #[cfg(target_os = "macos")]
+        if id == crate::pilot::local::FILE {
+            return;
+        }
         if id == crate::diarize::FILE || self.model_ready() {
             return;
         }

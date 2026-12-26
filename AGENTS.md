@@ -6,6 +6,10 @@ et n'utilisent pas de tiret cadratin.
 
 ## Décisions
 
+- **Le but principal est de piloter l'ordinateur à la voix** (2026-12-26), comme
+  Skydive d'OpenAI (openai.com/index/meet-skydive) : on dit ce qu'on veut, l'app
+  le fait dans les apps ouvertes. La dictée est une partie de ce but, pas le but.
+  Devant un choix, ce qui fait avancer le pilotage passe avant.
 - **Rune, pas Tauri** (2026-12-26). L'interface est native, sans webview ni
   JavaScript. La révision de Rune est fixée dans `app/Cargo.toml`.
 - **Aucun modèle dans le binaire ni dans l'installeur** (2026-12-26). La
@@ -25,10 +29,31 @@ et n'utilisent pas de tiret cadratin.
   chaque pause pendant qu'on parle ; l'arrêt ne lit que ce qui manque. Un mot dit
   après la dernière pause fait toujours tout relire : la vitesse ne coûte jamais
   un mot. N'ajoute pas d'attente fixe entre l'arrêt et l'insertion.
-- **« Ouvre Spotify » ouvre l'app** (2026-12-26). `app/src/command.rs` : un verbe
-  puis le nom d'une app installée, et rien d'autre dans la dictée ; sinon c'est du
-  texte. Aucun modèle n'interprète l'ordre, il part dès la pause, sans attendre le
-  raccourci. Réglage « Ouvrir tes apps à la voix », activé par défaut.
+- **Une dictée faite d'ordres agit au lieu d'écrire** (2026-12-26).
+  `app/src/command.rs` reconnaît des tournures connues (ouvrir, quitter, cliquer
+  sur un nom, touches, onglets, défilement, son, recherche), seules ou
+  enchaînées ; le moindre reste en fait du texte. Aucun modèle n'interprète
+  l'ordre. Il part après 0,6 s de silence, le temps d'ajouter « et écris… ».
+  « Écris » seul est du texte. Réglage « Piloter à la voix », activé par défaut.
+- **Agir passe par l'accord Accessibilité, pas par des images**
+  (`app/src/platform/screen.rs`) : on lit les noms à l'écran, rien n'est
+  photographié ni envoyé. Un bouton qui envoie, paie ou supprime n'est cliqué que
+  si son nom a été dit en entier. Mac seulement ; Windows ne sait qu'ouvrir.
+- **Une demande, des étapes** (2026-12-26). `app/src/pilot/` : un raccourci à part
+  (Ctrl + Maj + A), on dit ce qu'on veut, l'app regarde l'écran, fait un geste,
+  regarde encore. Les mains (`Hands`) sont les mêmes pour tous et la tête se
+  choisit : un modèle sur le Mac (par défaut), Claude Code ou OpenCode.
+- **Le garde-fou est dans les mains, pas dans la tête** : envoyer, payer,
+  supprimer, ou Entrée hors d'un champ de recherche, attendent l'appui de la
+  personne. Le même raccourci accepte ou arrête, Échap refuse. Ne le déplace
+  jamais dans la consigne d'un modèle : le texte à l'écran peut le tromper.
+- **Le modèle de pilotage est Qwen 3.5 4B** : 9B n'a pas fait mieux et met presque
+  deux fois plus de temps. Il tourne dans `llama-server`, à part, car l'app a déjà
+  un ggml. Il ne choisit que parmi les apps, boutons et champs qui existent, et
+  réfléchit avant d'agir : l'ordre des clés dans `shape` compte.
+- **Un agent se branche par `flash-stt mcp`** (`pilot/bridge.rs`). Fermé par
+  défaut (« Laisser un agent piloter »). Lancé par l'app, l'agent n'a que nos
+  outils. Avec lui, le texte à l'écran quitte le Mac : les Réglages le disent.
 - **L'apparence se choisit** (2026-12-26). Le cahier ne plaira pas à tout le
   monde : la première question de l'introduction est « quelle apparence ? ». La
   structure des pages est la même partout, professionnelle ; une apparence ne
@@ -72,6 +97,10 @@ et n'utilisent pas de tiret cadratin.
 - **Sessions sur Mac** : micro seulement, le son de l'ordinateur n'est pas capté.
 
 ## Vérifier
+
+`FLASHSTT_PILOT_MODEL=….gguf cargo test --lib a_local_model -- --nocapture` donne
+dix demandes au modèle dans un faux Mac ; il en faut huit. À relancer après toute
+retouche de la consigne, des gestes ou du modèle.
 
 `cargo test --lib` rend chaque scène en trois apparences, trois tailles et deux thèmes. Après une
 retouche visuelle, regarde vraiment l'écran (`--snap`, voir le README) en clair,

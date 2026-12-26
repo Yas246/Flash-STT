@@ -212,6 +212,11 @@ fn settings_parts_and_shortcut_capture_work_from_the_keyboard() {
     click(&mut rt, "Dicter");
     settle(&mut rt);
     rt.key(KeyEvent { key: Key::Down, mods: Mods::default() });
+    if cfg!(target_os = "macos") {
+        settle(&mut rt);
+        assert_eq!(rt.state.tab, Tab::Pilot);
+        rt.key(KeyEvent { key: Key::Down, mods: Mods::default() });
+    }
     settle(&mut rt);
     assert_eq!(rt.state.tab, Tab::Text);
     rt.update(|s, _| s.s.insertion_mode = crate::settings::InsertionMode::ClipboardOnly);

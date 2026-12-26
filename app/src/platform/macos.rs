@@ -1,7 +1,7 @@
 //! macOS : événements clavier CoreGraphics. Le système exige l'accord
 //! Accessibilité, sinon il ignore les événements sans prévenir.
 
-use crate::command::App;
+pub use crate::command::App;
 use std::ffi::c_void;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -27,8 +27,8 @@ unsafe extern "C" {
 }
 #[link(name = "CoreFoundation", kind = "framework")]
 unsafe extern "C" {
-    fn CFRelease(object: *const c_void);
-    static kCFBooleanTrue: *const c_void;
+    pub fn CFRelease(object: *const c_void);
+    pub static kCFBooleanTrue: *const c_void;
     static kCFTypeDictionaryKeyCallBacks: c_void;
     static kCFTypeDictionaryValueCallBacks: c_void;
     fn CFDictionaryCreate(
@@ -41,7 +41,7 @@ unsafe extern "C" {
     ) -> *const c_void;
 }
 
-fn post(key: u16, down: bool, flags: u64, text: &[u16]) -> Result<(), String> {
+pub fn post(key: u16, down: bool, flags: u64, text: &[u16]) -> Result<(), String> {
     // SAFETY: l'événement est créé, utilisé et relâché ici ; `text` vit
     // pendant l'appel et CoreGraphics en fait une copie.
     unsafe {
@@ -169,11 +169,11 @@ pub fn in_front() -> bool {
 
 #[repr(C)]
 #[derive(Clone, Copy, Default)]
-struct Rect {
-    x: f64,
-    y: f64,
-    w: f64,
-    h: f64,
+pub struct Rect {
+    pub x: f64,
+    pub y: f64,
+    pub w: f64,
+    pub h: f64,
 }
 
 #[link(name = "CoreGraphics", kind = "framework")]

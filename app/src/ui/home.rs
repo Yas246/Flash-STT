@@ -218,7 +218,7 @@ fn sheet(s: &Ui, l: &Look, last: Option<&HistoryEntry>) -> El {
     let place = |e: El| col().key("on").absolute(x, y).w(width).child(e);
     let Some(e) = last else {
         if s.history.is_empty() && !matches!(s.state, SystemState::Recording | SystemState::Transcribing) {
-            let order = s.s.voice_commands.then(|| caption.child(text("Tu peux aussi ouvrir une app : dis « Ouvre Calculatrice ».").key("order").font(theme::small()).color(t.muted).truncate()));
+            let order = s.s.voice_commands.then(|| caption.child(text(if cfg!(target_os = "macos") { "Je peux aussi agir : dis « Ouvre Notes et écris bonjour »." } else { "Tu peux aussi ouvrir une app : dis « Ouvre Calculatrice »." }).key("order").font(theme::small()).color(t.muted).truncate()));
             return sheet.child(place(text("Tes mots s'écriront ici.").key("said").font(font).color(t.muted))).children(order);
         }
         let live = Line { state: s.state, preview: &s.preview, wave: &s.wave, width, unit: u, lines: LINES, t: l.t, meter_bar: s.s.meter_style == "bar" };

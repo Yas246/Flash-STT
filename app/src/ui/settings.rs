@@ -19,8 +19,10 @@ struct Part {
     icon: &'static Icon,
 }
 
-const PARTS: [Part; 6] = [
+const PARTS: &[Part] = &[
     Part { tab: Tab::Dictate, name: "Dicter", short: "Dicter", icon: &icons::KEYBOARD },
+    #[cfg(target_os = "macos")]
+    Part { tab: Tab::Pilot, name: "Piloter", short: "Piloter", icon: &icons::PILOT },
     Part { tab: Tab::Text, name: "Texte", short: "Texte", icon: &icons::PEN },
     Part { tab: Tab::Audio, name: "Micro et sons", short: "Micro", icon: &icons::MIC },
     Part { tab: Tab::Look, name: "Apparence", short: "Apparence", icon: &icons::PALETTE },
@@ -41,6 +43,10 @@ pub fn view(s: &Ui, l: &Look, layer: &mut Vec<El>) -> El {
     let i = &inner;
     let parts = match s.tab {
         Tab::Dictate => dictate(s, i, layer),
+        #[cfg(target_os = "macos")]
+        Tab::Pilot => pilot(s, i),
+        #[cfg(not(target_os = "macos"))]
+        Tab::Pilot => Vec::new(),
         Tab::Text => insertion(s, i),
         Tab::Audio => audio(s, i, layer),
         Tab::Look => look(s, i),
@@ -304,20 +310,85 @@ fn insertion(s: &Ui, l: &Look) -> Vec<El> {
             x.insert_delay_ms = v.round() as u32;
         }),
     ));
-    let orders = "Ouvrir tes apps à la voix";
+    let mut all = vec![group(l, "arrive", "Comment le texte arrive dans ton app", arrive)];
+    if !cfg!(target_os = "macos") {
+        all.push(orders(s, l, "Dis seulement « Ouvre Spotify » : l'app s'ouvre dès que tu te tais, rien n'est écrit."));
+    }
+    all
+}
+
+/// Les phrases toutes faites, reconnues en pleine dictée.
+fn orders(s: &Ui, l: &Look, about: &str) -> El {
+    let name = "Ordres courts";
+    group(
+        l,
+        "orders",
+        "Commandes à la voix",
+        vec![setting(l, name, about, switch(l, "orders", name, s.s.voice_commands, |s| { s.save(|x| x.voice_commands = !x.voice_commands); }))],
+    )
+}
+
+// ---- Piloter ----
+
+#[cfg(target_os = "macos")]
+fn pilot(s: &Ui, l: &Look) -> Vec<El> {
+    use crate::pilot::{bridge, local};
+    let now = s.s.pilot_brain.as_str();
+    let pick = |id: &'static str| move |s: &mut Ui, _: &mut Tx| { s.save(|x| x.pilot_brain = id.into()); };
+    let mut head = vec![ways(
+        "brain",
+        "Qui réfléchit",
+        vec![
+            way(l, "local", !matches!(now, "claude" | "opencode"), "Un modèle sur ton Mac", "Ton écran ne quitte pas ton Mac.", pick("local")),
+            way(l, "claude", now == "claude", "Claude Code", "Le texte à l'écran part chez le fournisseur de ton agent.", pick("claude")),
+            way(l, "opencode", now == "opencode", "OpenCode", "Le texte à l'écran part chez le fournisseur choisi dans OpenCode.", pick("opencode")),
+        ],
+    )];
+    if !matches!(now, "claude" | "opencode") {
+        let ready = s.ctl.as_ref().is_some_and(|c| local::model(&c.paths.models()).is_some());
+        if let Some(d) = s.downloads.get(local::FILE) {
+            head.push(super::models::progress(l, d, local::FILE).py(12.0));
+        } else if ready {
+            head.push(setting(l, "Modèle de pilotage", "Prêt.", glyph(&icons::CHECK, 18.0, l.t.accent)));
+        } else {
+            head.push(setting(
+                l,
+                "Modèle de pilotage",
+                "Qwen 3.5, 2,7 Go. Il lui faut aussi llama.cpp (brew install llama.cpp).",
+                button(&l.k, "get", "Télécharger", ButtonVariant::Neutral, |s, _| s.download(local::REPO.into(), local::FILE.into())),
+            ));
+        }
+    }
+    let door = "Laisser un agent piloter";
+    let mut outside = vec![setting(
+        l,
+        door,
+        "Un agent déjà ouvert peut voir la fenêtre devant et agir. Envoyer, payer ou supprimer attend toujours ton accord.",
+        switch(l, "door", door, s.s.pilot_door, |s| { s.save(|x| x.pilot_door = !x.pilot_door); }),
+    )];
+    if s.s.pilot_door {
+        outside.push(setting(
+            l,
+            "Brancher Claude Code",
+            "Colle cette commande dans ton terminal. Pour un autre agent, le serveur MCP est « flash-stt mcp ».",
+            button(&l.k, "copy", "Copier la commande", ButtonVariant::Neutral, |s, _| {
+                let r = crate::clipboard::copy(&bridge::command_for_claude());
+                if s.try_or_say(r).is_some() {
+                    s.say("Commande copiée");
+                }
+            }),
+        ));
+    }
     vec![
-        group(l, "arrive", "Comment le texte arrive dans ton app", arrive),
         group(
             l,
-            "orders",
-            "Commandes à la voix",
-            vec![setting(
-                l,
-                orders,
-                "Dis seulement « Ouvre Spotify » : l'app s'ouvre dès que tu te tais, rien n'est écrit.",
-                switch(l, "orders", orders, s.s.voice_commands, |s| { s.save(|x| x.voice_commands = !x.voice_commands); }),
-            )],
+            "ask",
+            "Demander quelque chose",
+            vec![shortcut(s, l, Hotkey::Pilot, "Raccourci", "Appuie, dis ce que tu veux, tais-toi. Le même raccourci accepte une étape ou arrête tout.", &s.s.hotkey_pilot)],
         ),
+        group(l, "head", "Qui réfléchit", head),
+        orders(s, l, "« Ouvre Notes et écris bonjour », « Clique sur Répondre », « Baisse le son » : reconnus aussi en pleine dictée, sans modèle."),
+        group(l, "outside", "Agents", outside),
     ]
 }
 

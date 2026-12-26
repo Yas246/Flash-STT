@@ -16,6 +16,12 @@ pub struct Settings {
     pub hotkey_pause: String,
     /// Raccourci du mode Session (démarrer / arrêter).
     pub hotkey_session: String,
+    /// Demander quelque chose à faire (Mac).
+    pub hotkey_pilot: String,
+    /// Qui réfléchit : "local" | "claude" | "opencode".
+    pub pilot_brain: String,
+    /// Laisser un agent déjà ouvert piloter par `flash-stt mcp`.
+    pub pilot_door: bool,
     /// Source du mode Session : "pc" (son du PC seul) ou "both" (PC + micro).
     pub session_source: String,
     /// Mode Session : identifier les intervenants à l'arrêt (Sortformer).
@@ -75,6 +81,9 @@ impl Default for Settings {
             hotkey: HOTKEY.into(),
             hotkey_pause: "ctrl+shift+p".into(),
             hotkey_session: HOTKEY_SESSION.into(),
+            hotkey_pilot: "ctrl+shift+a".into(),
+            pilot_brain: "local".into(),
+            pilot_door: false,
             session_source: "pc".into(),
             session_diarize: false,
             record_mode: RecordMode::Manual,

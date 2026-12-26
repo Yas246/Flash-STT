@@ -76,6 +76,15 @@ impl Desktop {
                 self.hud.update(move |h, _| h.preview = text);
             }
             AppEvent::Engine(EngineEvent::Opened(app)) => self.flash(app, "s'ouvre".into(), false),
+            #[cfg(target_os = "macos")]
+            AppEvent::Engine(EngineEvent::Asked(request)) => {
+                if let Some(c) = self.ctl() {
+                    c.pilot(request.clone());
+                }
+            }
+            #[cfg(target_os = "macos")]
+            AppEvent::Pilot(e) => return self.on_pilot(e),
+            AppEvent::Engine(EngineEvent::Acted(what, how)) => self.flash(what, (*how).into(), false),
             // On dicte depuis une autre app : la fenêtre de Flash STT, qui dit
             // aussi l'erreur, est souvent fermée.
             AppEvent::Engine(EngineEvent::Error(why)) => self.flash("Problème", why.clone(), true),
@@ -125,16 +134,21 @@ impl Desktop {
 
     /// Message bref dans l'overlay : 2,5 s, le double pour lire un problème.
     fn flash(self: &Arc<Self>, what: &str, how: String, bad: bool) {
+        self.show(what, how, bad, Duration::from_millis(if bad { 5000 } else { 2500 }));
+    }
+
+    fn show(self: &Arc<Self>, what: &str, how: String, bad: bool, long: Duration) {
         let id = self.notice.fetch_add(1, Ordering::Relaxed) + 1;
         let what = what.to_string();
         self.hud.update(move |h, _| {
             h.notice = Some((what, how));
             h.bad = bad;
+            h.calm = false;
         });
         self.hud.fade_in(FADE);
         let me = Arc::clone(self);
         std::thread::spawn(move || {
-            std::thread::sleep(Duration::from_millis(if bad { 5000 } else { 2500 }));
+            std::thread::sleep(long);
             if me.notice.load(Ordering::Relaxed) == id {
                 me.hud.fade_out(FADE);
             }
@@ -190,6 +204,67 @@ impl Desktop {
         }
     }
 
+    /// Un appui demande ; pendant le pilotage, il accepte ce qui est proposé,
+    /// ou arrête tout.
+    #[cfg(target_os = "macos")]
+    fn pilot_key(self: &Arc<Self>) {
+        let Some(c) = self.ctl() else { return };
+        if c.pilot.hands.waiting() {
+            c.pilot.hands.answer(true);
+        } else if c.pilot.running() {
+            c.pilot.stop();
+        } else if !crate::platform::can_type() {
+            self.flash("Piloter", "Autorise d'abord Flash STT dans Réglages Système > Confidentialité et sécurité > Accessibilité.".into(), true);
+        } else if c.engine.state() == SystemState::Recording {
+            c.stop();
+        } else if !c.engine.just_obeyed() {
+            c.listen_for_request();
+        }
+    }
+
+    /// Ce que fait celui qui pilote se lit toujours dans la bande.
+    #[cfg(target_os = "macos")]
+    fn on_pilot(self: &Arc<Self>, e: &crate::pilot::PilotEvent) {
+        use crate::pilot::PilotEvent;
+        let long = Duration::from_secs(90);
+        let keys = || self.ctl().map(|c| c.settings().hotkey_pilot.split('+').map(kit::key_name).collect::<Vec<_>>().join(" + ")).unwrap_or_default();
+        match e {
+            PilotEvent::Step(what) => {
+                self.capture_escape(true);
+                self.show("", what.clone(), true, long);
+            }
+            PilotEvent::Confirm(what) => {
+                crate::sounds::play(SoundKind::Resume);
+                self.show("", format!("{what} {} pour accepter, Échap pour refuser.", keys()), true, long);
+            }
+            PilotEvent::Done(said) => {
+                self.capture_escape(false);
+                crate::sounds::play(SoundKind::Done);
+                self.show("", said.clone(), true, Duration::from_secs(6));
+            }
+            PilotEvent::Failed(why) => {
+                self.capture_escape(false);
+                crate::sounds::play(SoundKind::Reject);
+                self.show("", why.clone(), true, Duration::from_secs(6));
+            }
+        }
+        // Un agent extérieur ne dit pas qu'il a fini : on le voit à son silence.
+        if let (PilotEvent::Step(_) | PilotEvent::Confirm(_), Some(c)) = (e, self.ctl()) {
+            let (me, pilot, id) = (Arc::clone(self), Arc::clone(&c.pilot), self.notice.load(Ordering::Relaxed));
+            std::thread::spawn(move || {
+                while pilot.running() {
+                    std::thread::sleep(Duration::from_millis(500));
+                }
+                if me.notice.load(Ordering::Relaxed) == id {
+                    me.capture_escape(false);
+                    me.hud.fade_out(FADE);
+                }
+            });
+        }
+        let calm = !matches!(e, PilotEvent::Failed(_));
+        self.hud.update(move |h, _| h.calm = calm);
+    }
+
     fn drop_hotkeys(&self) {
         for id in lock(&self.hotkeys).drain(..) {
             if let Err(e) = self.app.unregister_shortcut(id) {
@@ -203,7 +278,11 @@ impl Desktop {
     fn take_hotkeys(self: &Arc<Self>, s: &Settings) -> Result<(), String> {
         self.drop_hotkeys();
         let mut first = Ok(());
-        for (which, combo) in [(Hotkey::Record, &s.hotkey), (Hotkey::Pause, &s.hotkey_pause), (Hotkey::Session, &s.hotkey_session)] {
+        let mut all = vec![(Hotkey::Record, &s.hotkey), (Hotkey::Pause, &s.hotkey_pause), (Hotkey::Session, &s.hotkey_session)];
+        if cfg!(target_os = "macos") {
+            all.push((Hotkey::Pilot, &s.hotkey_pilot));
+        }
+        for (which, combo) in all {
             let done = combo.parse::<Shortcut>().map_err(|e| e.to_string()).and_then(|sc| {
                 let me = Arc::clone(self);
                 match which {
@@ -212,6 +291,12 @@ impl Desktop {
                         if let Some(c) = me.ctl() {
                             c.toggle_pause();
                         }
+                    }),
+                    Hotkey::Pilot => self.app.register_shortcut(sc, move |_, _| {
+                        #[cfg(target_os = "macos")]
+                        me.pilot_key();
+                        #[cfg(not(target_os = "macos"))]
+                        let _ = &me;
                     }),
                     Hotkey::Session => self.app.register_shortcut(sc, move |_, _| {
                         if let Some(c) = me.ctl() {
@@ -249,6 +334,12 @@ impl Desktop {
                 let taken = "escape".parse::<Shortcut>().map_err(|e| e.to_string()).and_then(|sc| {
                     me.app
                         .register_shortcut(sc, move |_, _| {
+                            #[cfg(target_os = "macos")]
+                            if let Some(c) = hit.ctl().filter(|c| c.pilot.running()) {
+                                // Échap refuse ce qui est proposé, sinon arrête.
+                                if c.pilot.hands.waiting() { c.pilot.hands.answer(false) } else { c.pilot.stop() }
+                                return;
+                            }
                             if let Some(c) = hit.ctl().filter(|c| c.engine.state() == SystemState::Recording) {
                                 c.cancel_recording();
                             }
@@ -454,7 +545,7 @@ fn take(slot: &AtomicU32, last: f32) -> f32 {
 
 impl Host for Arc<Desktop> {
     fn apply(&self, old: &Settings, new: &Settings) -> Result<(), String> {
-        let keys = |s: &Settings| (s.hotkey.clone(), s.hotkey_pause.clone(), s.hotkey_session.clone());
+        let keys = |s: &Settings| (s.hotkey.clone(), s.hotkey_pause.clone(), s.hotkey_session.clone(), s.hotkey_pilot.clone());
         if keys(old) != keys(new) {
             if let Err(e) = self.take_hotkeys(new) {
                 let _ = self.take_hotkeys(old);
@@ -709,6 +800,8 @@ pub fn run() {
     let _ = desktop.ticker.set(ticker.thread().clone());
     app.on_close_request(on_close).run();
     // Metal refuse qu'on sorte avec un modèle encore chargé (abandon brutal).
+    #[cfg(target_os = "macos")]
+    ctl.pilot.shut_down();
     ctl.engine.shut_down();
 }
 

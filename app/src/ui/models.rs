@@ -375,7 +375,7 @@ fn percent(d: &Download) -> String {
     if d.total == 0 { "Connexion…".into() } else { format!("{} %", d.done * 100 / d.total) }
 }
 
-fn progress(l: &Look, d: &Download, id: &str) -> El {
+pub fn progress(l: &Look, d: &Download, id: &str) -> El {
     let f = if d.total > 0 { d.done as f32 / d.total as f32 } else { 0.0 };
     col()
         .key("progress")

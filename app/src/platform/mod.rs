@@ -7,6 +7,8 @@ use std::time::Duration;
 mod macos;
 #[cfg(target_os = "macos")]
 use macos as sys;
+#[cfg(target_os = "macos")]
+pub mod screen;
 
 #[cfg(windows)]
 mod windows;
@@ -118,6 +120,51 @@ pub fn list_apps() -> Vec<crate::command::App> {
 
 pub fn open_app(target: &str) -> Result<(), String> {
     sys::open_app(target)
+}
+
+/// Exécute ces ordres l'un après l'autre et s'arrête au premier qui échoue.
+/// Rend ce que le dernier a fait.
+#[cfg(target_os = "macos")]
+pub fn carry_out(all: &[crate::command::Order]) -> Result<(String, &'static str), String> {
+    use crate::command::Order;
+    if all.iter().any(Order::needs_access) && !can_type() {
+        return Err("Pour agir dans tes apps, autorise Flash STT dans Réglages Système > Confidentialité et sécurité > Accessibilité.".into());
+    }
+    let mut told = (String::new(), "");
+    for (i, order) in all.iter().enumerate() {
+        told = order.told();
+        match order {
+            Order::Open(app) => {
+                open_app(&app.target)?;
+                if i + 1 < all.len() {
+                    screen::wait_for(app)?;
+                }
+            }
+            Order::Quit(app) => screen::quit(app)?,
+            Order::Click(name) => told.0 = screen::click(name)?,
+            Order::Write(text) => insert_direct(text)?,
+            Order::Press(key) => screen::press(*key)?,
+            Order::Shortcut(what) => screen::shortcut(*what)?,
+            Order::Volume(change) => screen::volume(*change)?,
+            Order::Search(url, _) => screen::browse(url)?,
+        }
+        if i + 1 < all.len() {
+            // Le temps que l'app réagisse avant la suite.
+            std::thread::sleep(Duration::from_millis(300));
+        }
+    }
+    Ok(told)
+}
+#[cfg(not(target_os = "macos"))]
+pub fn carry_out(all: &[crate::command::Order]) -> Result<(String, &'static str), String> {
+    let mut told = (String::new(), "");
+    for order in all {
+        if let crate::command::Order::Open(app) = order {
+            open_app(&app.target)?;
+            told = order.told();
+        }
+    }
+    Ok(told)
 }
 
 /// Colle le presse-papier dans l'app au focus (Ctrl+V, ou Cmd+V sur Mac).

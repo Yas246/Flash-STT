@@ -348,6 +348,11 @@ fn vad(s: &mut Ui) {
     s.s.record_mode = crate::settings::RecordMode::Vad;
     s.capture = Some(super::Hotkey::Record);
 }
+#[cfg(target_os = "macos")]
+fn pilot(s: &mut Ui) {
+    tab(s, Tab::Pilot);
+    s.s.pilot_door = true;
+}
 fn insertion(s: &mut Ui) {
     tab(s, Tab::Text);
 }
@@ -423,6 +428,8 @@ pub static SCENES: &[(&str, fn(&mut Ui))] = &[
     ("hotkeys", hotkeys),
     ("mic", mic),
     ("insertion", insertion),
+    #[cfg(target_os = "macos")]
+    ("pilot", pilot),
     ("sounds", sounds),
     ("look", look),
     ("system", system),

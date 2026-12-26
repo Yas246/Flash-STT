@@ -21,6 +21,10 @@ pub enum EngineEvent {
     Error(String),
     /// La dictée était un ordre : cette app vient d'être ouverte.
     Opened(String),
+    /// Demande dite pour être faite, pas écrite.
+    Asked(String),
+    /// Ordres exécutés : quoi, et ce qui lui est arrivé.
+    Acted(String, &'static str),
     /// Le modèle en mémoire a changé.
     Model,
     /// Instantané du texte de prévisualisation : à AFFICHER EN REMPLACEMENT
@@ -30,6 +34,8 @@ pub enum EngineEvent {
     ModelMissing,
 }
 /// Durée la plus longue d'un essai pendant l'introduction.
+/// Silence qui clôt un ordre : 0,6 s.
+const REST: usize = 3 * ahead::PAUSE;
 const REHEARSAL: Duration = Duration::from_secs(20);
 pub type EscapeHook = Arc<dyn Fn(bool) + Send + Sync>;
 pub type Emitter = Arc<dyn Fn(EngineEvent) + Send + Sync>;
@@ -119,7 +125,7 @@ struct NativeStream {
 
 use crate::ahead::{self, Ahead};
 use crate::audio::AudioCapture;
-use crate::command::{self, App};
+use crate::command::{self, App, Order};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 pub struct DictationEngine {
@@ -138,6 +144,8 @@ pub struct DictationEngine {
     apps: RwLock<(Vec<App>, Option<std::time::Instant>)>,
     /// Introduction : le texte s'affiche dans la fenêtre, rien n'est collé.
     rehearsing: AtomicBool,
+    /// Ce qui est dit est une demande à exécuter.
+    asking: AtomicBool,
     /// Un ordre a arrêté l'enregistrement tout seul, à ce moment.
     obeyed_at: Mutex<Option<std::time::Instant>>,
     /// Moment du dernier arrêt d'enregistrement.
@@ -181,6 +189,7 @@ impl DictationEngine {
             last_duration: Mutex::new(0),
             apps: RwLock::default(),
             rehearsing: AtomicBool::new(false),
+            asking: AtomicBool::new(false),
             obeyed_at: Mutex::default(),
             stopped_at: Mutex::new(std::time::Instant::now()),
             last_used: Mutex::new(std::time::Instant::now()),
@@ -373,7 +382,7 @@ impl DictationEngine {
                     vad,
                     last_rms: 0.0,
                     saw_speech: false,
-                    vad_enabled: s.record_mode == crate::settings::RecordMode::Vad || self.rehearsing(),
+                    vad_enabled: s.record_mode == crate::settings::RecordMode::Vad || self.rehearsing() || self.asking(),
                     started_at: std::time::Instant::now(),
                     heard,
                     ahead: Arc::default(),
@@ -679,14 +688,17 @@ impl DictationEngine {
             (self.emitter)(EngineEvent::Done(String::new()));
             return Ok(String::new());
         }
-        if let Some(app) = self.order(&text) {
-            let opened = crate::platform::open_app(&app.target);
+        if let Some(all) = self.order(&text) {
+            let done = crate::platform::carry_out(&all);
             self.fsm.force_state(SystemState::Idle, "order");
-            return match opened {
-                Ok(()) => {
-                    log::info!("app ouverte {} ms après l'arrêt", self.stopped_at.lock().unwrap_or_else(std::sync::PoisonError::into_inner).elapsed().as_millis());
+            return match done {
+                Ok((what, how)) => {
+                    log::info!("{} ordre(s) exécuté(s) {} ms après l'arrêt", all.len(), self.stopped_at.lock().unwrap_or_else(std::sync::PoisonError::into_inner).elapsed().as_millis());
                     crate::sounds::play(crate::sounds::SoundKind::Done);
-                    (self.emitter)(EngineEvent::Opened(app.name));
+                    (self.emitter)(match all.into_iter().next_back() {
+                        Some(Order::Open(app)) => EngineEvent::Opened(app.name),
+                        _ => EngineEvent::Acted(what, how),
+                    });
                     Ok(String::new())
                 }
                 Err(e) => {
@@ -694,6 +706,11 @@ impl DictationEngine {
                     Err(e)
                 }
             };
+        }
+        if self.asking() {
+            self.fsm.force_state(SystemState::Idle, "asked");
+            (self.emitter)(EngineEvent::Asked(text));
+            return Ok(String::new());
         }
         let waited = self.stopped_at.lock().unwrap_or_else(std::sync::PoisonError::into_inner).elapsed();
         let placed = if self.rehearsing.load(Ordering::Acquire) { Ok(()) } else { self.inserter.insert(&text, waited) };
@@ -735,12 +752,14 @@ impl DictationEngine {
         });
     }
 
-    /// L'app que `text` demande d'ouvrir, si les ordres sont activés.
-    fn order(&self, text: &str) -> Option<App> {
+    /// Ce que `text` demande de faire, si les ordres sont activés.
+    fn order(&self, text: &str) -> Option<Vec<Order>> {
         if !self.settings.read().unwrap_or_else(std::sync::PoisonError::into_inner).voice_commands {
             return None;
         }
-        command::find(text, &self.apps.read().unwrap_or_else(std::sync::PoisonError::into_inner).0).cloned()
+        let all = command::orders(text, &self.apps.read().unwrap_or_else(std::sync::PoisonError::into_inner).0)?;
+        // L'essai de l'introduction n'apprend qu'à ouvrir une app.
+        (!self.rehearsing() || matches!(all[..], [Order::Open(_)])).then_some(all)
     }
 
     /// Un ordre complet vient-il d'être dit ? On n'attend pas le raccourci.
@@ -755,11 +774,23 @@ impl DictationEngine {
             Some(_) => None,
             None => sess.ahead.lock().unwrap_or_else(std::sync::PoisonError::into_inner).complete(&heard, limit),
         };
-        said.is_some_and(|t| self.order(&t).is_some())
+        // Une vraie pause : « ouvre Notes » est peut-être suivi de « et écris… ».
+        heard.len() > REST
+            && ahead::quiet(&heard[heard.len() - REST..], limit)
+            && said.and_then(|t| self.order(&t)).is_some_and(|all| !all.last().is_some_and(Order::open_ended))
     }
 
     pub fn rehearse(&self, on: bool) {
         self.rehearsing.store(on, Ordering::Release);
+    }
+
+    /// La prochaine dictée est une demande, ou redevient du texte.
+    pub fn ask(&self, on: bool) {
+        self.asking.store(on, Ordering::Release);
+    }
+
+    fn asking(&self) -> bool {
+        self.asking.load(Ordering::Acquire)
     }
 
     pub fn rehearsing(&self) -> bool {

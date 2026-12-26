@@ -15,6 +15,8 @@ mod history;
 mod host;
 mod logging;
 mod models;
+#[cfg(target_os = "macos")]
+mod pilot;
 mod platform;
 mod postprocess;
 mod session;
@@ -31,6 +33,11 @@ mod vad;
 pub const APP_ID: &str = "com.flashstt.app";
 
 pub fn run() {
+    // Lancé par un agent, pas par la personne : aucune fenêtre.
+    #[cfg(target_os = "macos")]
+    if std::env::args().nth(1).as_deref() == Some("mcp") {
+        return pilot::bridge::mcp(&controller::Paths::system().root);
+    }
     // Les noyaux « tensor » de ggml sur M5 donnent un texte vide ou faux ;
     // ceux des Mac précédents sont justes, on garde ceux-là partout.
     #[cfg(target_os = "macos")]

@@ -50,6 +50,8 @@ pub enum Page {
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Tab {
     Dictate,
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    Pilot,
     Text,
     Audio,
     Look,
@@ -62,6 +64,7 @@ pub enum Hotkey {
     Record,
     Pause,
     Session,
+    Pilot,
 }
 
 /// Question posée avant une action irréversible.
@@ -409,7 +412,7 @@ impl Ui {
             self.say_bad(format!("Ajoute {with} ou une touche F1 à F24, sinon cette touche ne s'écrirait plus nulle part."));
             return;
         }
-        let taken = [(Hotkey::Record, &self.s.hotkey), (Hotkey::Pause, &self.s.hotkey_pause), (Hotkey::Session, &self.s.hotkey_session)]
+        let taken = [(Hotkey::Record, &self.s.hotkey), (Hotkey::Pause, &self.s.hotkey_pause), (Hotkey::Session, &self.s.hotkey_session), (Hotkey::Pilot, &self.s.hotkey_pilot)]
             .iter()
             .any(|(k, v)| *k != which && **v == combo);
         if taken {
@@ -422,6 +425,7 @@ impl Ui {
             Hotkey::Record => s.hotkey = combo,
             Hotkey::Pause => s.hotkey_pause = combo,
             Hotkey::Session => s.hotkey_session = combo,
+            Hotkey::Pilot => s.hotkey_pilot = combo,
         });
         if saved {
             self.say("Raccourci enregistré");
@@ -485,6 +489,8 @@ impl Ui {
             AppEvent::Engine(e) => self.on_engine(e),
             AppEvent::Session(e) => self.on_session(e),
             AppEvent::Probe(_) => {}
+            #[cfg(target_os = "macos")]
+            AppEvent::Pilot(_) => {}
             AppEvent::Progress { id, done, total } => {
                 let d = self.downloads.entry(id).or_default();
                 (d.done, d.total) = (done, total);
@@ -497,7 +503,7 @@ impl Ui {
                 if self.welcome.is_some() {
                     return;
                 }
-                self.say(format!("{} est prêt", if id == crate::diarize::FILE { "Le modèle d'intervenants".into() } else { self.model_name(&id) }));
+                self.say(format!("{} est prêt", if id == crate::diarize::FILE { "Le modèle d'intervenants".into() } else if id.starts_with("Qwen3.5-4B") { "Le modèle de pilotage".into() } else { self.model_name(&id) }));
             }
             AppEvent::DownloadStopped { id, why } => match why {
                 Stopped::Paused => {
@@ -564,6 +570,7 @@ impl Ui {
                 self.preview.clear();
                 self.on_opened(&app);
             }
+            EngineEvent::Acted(..) | EngineEvent::Asked(_) => self.preview.clear(),
             EngineEvent::Model => {}
             EngineEvent::Preview(text) => self.preview = text,
             EngineEvent::ModelMissing if self.welcome.is_some() => {}
