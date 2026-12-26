@@ -88,7 +88,7 @@ elles ne sont pas versionnées. Les modèles, eux, ne sont jamais dans le paquet
 ## Données
 
 `%APPDATA%\com.flashstt.app\` sous Windows, `~/Library/Application
-Support/com.flashstt.app/` sur Mac : `models`, réglages, historique, logs. Le
+Support/Flash STT/` sur Mac : `models`, réglages, historique, logs. Le
 format n'a pas changé depuis la v3 : les réglages et l'historique sont repris.
 
 ## Tests

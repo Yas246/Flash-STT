@@ -399,7 +399,7 @@ fn ask_agent(brain: super::super::Brain, world: &std::sync::Arc<Loud>, ask: &str
     use std::io::{BufRead, BufReader, Write};
     use std::os::unix::fs::PermissionsExt;
     let dir = std::path::PathBuf::from(format!("/tmp/fe-{}-{n}", std::process::id()));
-    let root = dir.join("Library/Application Support/com.flashstt.app/pilot");
+    let root = dir.join("Library/Application Support").join(crate::controller::MAC_FOLDER).join("pilot");
     std::fs::create_dir_all(&root).unwrap();
     let door = std::os::unix::net::UnixListener::bind(root.join("prise")).unwrap();
     let w = std::sync::Arc::clone(world);

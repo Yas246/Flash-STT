@@ -53,6 +53,15 @@ pub struct CatalogEntry {
     pub installed: bool,
 }
 
+/// Le dossier des données sur Mac. Jamais un nom en `.app`.
+pub const MAC_FOLDER: &str = "Flash STT";
+
+/// Donne au dossier son nouveau nom, une seule fois. Si ça échoue, on garde
+/// l'ancien : mieux vaut un doublon affiché que des données perdues de vue.
+fn moved(old: PathBuf, new: PathBuf) -> PathBuf {
+    if new.exists() || !old.is_dir() || std::fs::rename(&old, &new).is_ok() { new } else { old }
+}
+
 /// Dossiers de l'app.
 #[derive(Clone, Debug)]
 pub struct Paths {
@@ -60,8 +69,11 @@ pub struct Paths {
 }
 
 impl Paths {
-    /// Dossier historique (celui des versions 3.x) : modèles, réglages et
-    /// historique déjà présents sont repris tels quels.
+    /// Modèles, réglages et historique des versions d'avant sont repris.
+    ///
+    /// Sur Mac, le dossier s'appelait `com.flashstt.app` : son nom finit en
+    /// `.app`, donc macOS le prenait pour une application et montrait un
+    /// deuxième Flash STT dans Spotlight et les lanceurs.
     pub fn system() -> Self {
         let base = if cfg!(windows) {
             std::env::var_os("APPDATA").map(PathBuf::from)
@@ -71,7 +83,9 @@ impl Paths {
                 PathBuf::from(h).join(sub)
             })
         };
-        Self { root: base.unwrap_or_else(|| PathBuf::from("data")).join(crate::APP_ID) }
+        let base = base.unwrap_or_else(|| PathBuf::from("data"));
+        let old = base.join(crate::APP_ID);
+        Self { root: if cfg!(target_os = "macos") { moved(old, base.join(MAC_FOLDER)) } else { old } }
     }
     pub fn settings(&self) -> PathBuf {
         self.root.join("settings.json")
@@ -682,4 +696,18 @@ fn transcriber_factory(models: PathBuf) -> TranscriberFactory {
         };
         built.map_err(|e| e.to_string())
     })
+}
+
+#[test]
+fn the_old_data_folder_is_renamed_with_everything_in_it() {
+    let base = std::env::temp_dir().join(format!("flash-dossier-{}", std::process::id()));
+    let (old, new) = (base.join(crate::APP_ID), base.join(MAC_FOLDER));
+    std::fs::create_dir_all(old.join("models")).unwrap();
+    std::fs::write(old.join("models/a.bin"), b"voix").unwrap();
+    assert_eq!(moved(old.clone(), new.clone()), new);
+    assert_eq!(std::fs::read(new.join("models/a.bin")).unwrap(), b"voix");
+    assert!(!old.exists());
+    // Déjà renommé : rien ne bouge.
+    assert_eq!(moved(old, new.clone()), new);
+    std::fs::remove_dir_all(&base).unwrap();
 }

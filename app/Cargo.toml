@@ -1,6 +1,6 @@
 [package]
 name = "flash-stt"
-version = "0.3.2"
+version = "0.3.3"
 description = "Dictée vocale 100 % locale : tu parles, ton texte s'écrit dans l'app au focus."
 license = "MIT"
 edition = "2024"

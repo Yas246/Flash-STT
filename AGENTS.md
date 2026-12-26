@@ -118,7 +118,7 @@ et n'utilisent pas de tiret cadratin.
   flottante reste cachée.
 - **La version est 0.3.1** (2026-12-26), dans l'app comme sur le site. Elle
   remplace 4.0.0 ; l'ancienne app Tauri portait 3.1.0.
-  La copie installée pour essayer porte 0.3.2 : sous le même numéro que la version
+  La copie installée pour essayer porte son propre numéro : sous le même numéro que la version
   publiée, on ne savait pas laquelle on avait devant soi. Change le numéro à chaque
   version donnée à essayer.
 - **Sur Mac, jamais Ctrl + Espace** (2026-12-26) : inutilisable là-bas. Le
@@ -141,6 +141,9 @@ et n'utilisent pas de tiret cadratin.
 - **Rien ne part sur internet sans qu'on le demande** : la page Modèles
   n'interroge Hugging Face qu'au clic sur « Chercher ».
 - **Les données de la v3 sont reprises** : même dossier, mêmes formats.
+- **Sur Mac, aucun dossier ne finit en `.app`** (2026-12-26). Les données étaient
+  dans `com.flashstt.app` : macOS y voyait une application, et la personne voyait
+  deux Flash STT. Le dossier s'appelle « Flash STT », renommé au premier lancement.
 - **Sessions sur Mac** : micro seulement, le son de l'ordinateur n'est pas capté.
 
 ## Vérifier
