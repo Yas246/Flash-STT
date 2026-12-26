@@ -48,7 +48,8 @@ cargo run --release
 ```
 
 Pour écrire dans les autres apps, macOS demande d'autoriser Flash STT dans
-Réglages Système > Confidentialité et sécurité > Accessibilité.
+Réglages Système > Confidentialité et sécurité > Accessibilité. « Autoriser »
+ouvre cette liste et montre Flash STT juste en dessous : il suffit de l'y glisser.
 
 **Windows** (toolchain MSVC) :
 

@@ -62,6 +62,40 @@ pub fn ask_to_type() {
     sys::ask_to_type();
 }
 
+/// La fenêtre des réglages système, vue depuis la bande qui la suit.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Settings {
+    Closed,
+    /// Ouverte, mais une autre fenêtre est devant.
+    Behind,
+    /// Devant : gauche, haut, largeur, hauteur, en points de l'écran.
+    Front([f64; 4]),
+}
+
+/// L'app à glisser dans la liste des autorisations, là où ce geste existe.
+#[cfg(target_os = "macos")]
+pub fn app_to_drag() -> Option<std::path::PathBuf> {
+    sys::app_bundle().filter(|_| sys::takes_drop())
+}
+#[cfg(not(target_os = "macos"))]
+pub fn app_to_drag() -> Option<std::path::PathBuf> {
+    None
+}
+#[cfg(target_os = "macos")]
+pub use sys::{forget_old_grant, mouse_down, on_launch, settings_window};
+#[cfg(not(target_os = "macos"))]
+pub use elsewhere::{forget_old_grant, mouse_down, settings_window};
+#[cfg(not(target_os = "macos"))]
+mod elsewhere {
+    pub fn forget_old_grant() {}
+    pub fn mouse_down() -> bool {
+        false
+    }
+    pub fn settings_window() -> super::Settings {
+        super::Settings::Closed
+    }
+}
+
 /// Ouvre la page des réglages système qui donne accès au micro.
 pub fn open_mic_settings() {
     sys::open_mic_settings();

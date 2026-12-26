@@ -155,3 +155,174 @@ pub fn paste_clipboard() -> Result<(), String> {
     std::thread::sleep(Duration::from_millis(20));
     post(KEY_V, false, COMMAND, &[])
 }
+
+// ---- L'app à glisser dans la liste Accessibilité ----
+
+#[repr(C)]
+#[derive(Clone, Copy, Default)]
+struct Rect {
+    x: f64,
+    y: f64,
+    w: f64,
+    h: f64,
+}
+
+#[link(name = "CoreGraphics", kind = "framework")]
+unsafe extern "C" {
+    fn CGWindowListCopyWindowInfo(option: u32, relative: u32) -> *const c_void;
+    fn CGRectMakeWithDictionaryRepresentation(dict: *const c_void, rect: *mut Rect) -> bool;
+    fn CGEventSourceButtonState(source: i32, button: u32) -> bool;
+    static kCGWindowOwnerPID: *const c_void;
+    static kCGWindowLayer: *const c_void;
+    static kCGWindowBounds: *const c_void;
+}
+#[link(name = "CoreFoundation", kind = "framework")]
+unsafe extern "C" {
+    fn CFArrayGetCount(array: *const c_void) -> isize;
+    fn CFArrayGetValueAtIndex(array: *const c_void, i: isize) -> *const c_void;
+    fn CFDictionaryGetValue(dict: *const c_void, key: *const c_void) -> *const c_void;
+    fn CFNumberGetValue(number: *const c_void, kind: isize, out: *mut c_void) -> bool;
+}
+
+/// Le `.app` qui tourne. `None` hors d'un paquet (`cargo run`).
+pub fn app_bundle() -> Option<PathBuf> {
+    let exe = std::env::current_exe().ok()?;
+    exe.ancestors().find(|p| p.extension().is_some_and(|e| e == "app")).map(Path::to_path_buf)
+}
+
+/// macOS 27.3 a remplacé cette liste par une autre, qui refuse ce qu'on y
+/// lâche : là, c'est la demande du système qui sert.
+pub fn takes_drop() -> bool {
+    version().is_some_and(|v| v < (27, 3))
+}
+
+fn version() -> Option<(u32, u32)> {
+    let mut buf = [0u8; 32];
+    let mut len = buf.len();
+    // SAFETY: `buf` et `len` décrivent le même tampon, que le système remplit.
+    let r = unsafe { libc::sysctlbyname(c"kern.osproductversion".as_ptr(), buf.as_mut_ptr().cast(), &raw mut len, std::ptr::null_mut(), 0) };
+    let words = std::ffi::CStr::from_bytes_until_nul(&buf).ok()?.to_str().ok()?;
+    let mut n = words.split('.').map(|p| p.parse().unwrap_or(0));
+    (r == 0).then(|| Some((n.next()?, n.next().unwrap_or(0))))?
+}
+
+/// Retire l'accord d'une ancienne version : après une mise à jour, la liste
+/// montre Flash STT allumé alors que macOS le refuse. N'est appelé que quand
+/// l'accord manque, et ne touche que cette app.
+pub fn forget_old_grant() {
+    use objc2::{class, msg_send, runtime::AnyObject};
+    // SAFETY: un message à un objet nul rend nul ; la chaîne est copiée avant
+    // de rendre la main.
+    let app_id = unsafe {
+        let bundle: *mut AnyObject = msg_send![class!(NSBundle), mainBundle];
+        let id: *mut AnyObject = msg_send![bundle, bundleIdentifier];
+        let words: *const std::ffi::c_char = msg_send![id, UTF8String];
+        if words.is_null() {
+            return;
+        }
+        std::ffi::CStr::from_ptr(words).to_string_lossy().into_owned()
+    };
+    let _ = Command::new("/usr/bin/tccutil").args(["reset", "Accessibility", &app_id]).output();
+}
+
+fn is_settings(pid: i32) -> bool {
+    let mut buf = [0u8; 4096];
+    // Le nom affiché change avec la langue, pas le chemin.
+    // SAFETY: le système écrit au plus `buf.len()` octets dans `buf`.
+    let n = unsafe { libc::proc_pidpath(pid, buf.as_mut_ptr().cast(), buf.len() as u32) };
+    n > 0 && buf[..n as usize].ends_with(b"/System Settings")
+}
+
+/// La fenêtre Réglages Système, si c'est elle qu'on regarde.
+pub fn settings_window() -> super::Settings {
+    use super::Settings;
+    const ON_SCREEN: u32 = 1 | 1 << 4;
+    const INT: isize = 9;
+    let mut found = Settings::Closed;
+    // SAFETY: la liste nous appartient et est relâchée à la fin ; ce qu'on y
+    // lit (nombres, cadres) reste valable jusque-là.
+    unsafe {
+        let list = CGWindowListCopyWindowInfo(ON_SCREEN, 0);
+        if list.is_null() {
+            return found;
+        }
+        let mut front = true;
+        for i in 0..CFArrayGetCount(list) {
+            let w = CFArrayGetValueAtIndex(list, i);
+            let int = |key| {
+                let (n, mut v) = (CFDictionaryGetValue(w, key), -1i32);
+                (!n.is_null() && CFNumberGetValue(n, INT, (&raw mut v).cast())).then_some(v)
+            };
+            if int(kCGWindowLayer) != Some(0) {
+                continue;
+            }
+            let mut r = Rect::default();
+            let bounds = CFDictionaryGetValue(w, kCGWindowBounds);
+            if bounds.is_null() || !CGRectMakeWithDictionaryRepresentation(bounds, &raw mut r) || r.w < 300.0 || r.h < 200.0 {
+                continue;
+            }
+            if int(kCGWindowOwnerPID).is_some_and(is_settings) {
+                found = if front { Settings::Front([r.x, r.y, r.w, r.h]) } else { Settings::Behind };
+                break;
+            }
+            front = false;
+        }
+        CFRelease(list);
+    }
+    found
+}
+
+pub fn mouse_down() -> bool {
+    // SAFETY: simple question au système (état de la session, bouton gauche).
+    unsafe { CGEventSourceButtonState(0, 0) }
+}
+
+// ---- Ouvert par le Mac, ou par la personne ? ----
+
+/// Appelle `f` une fois l'app lancée, avec « c'est le démarrage du Mac ». macOS
+/// ne le dit pas dans les arguments, seulement dans l'événement d'ouverture,
+/// lisible à ce moment-là.
+pub fn on_launch(f: impl Fn(bool) + Send + Sync + 'static) {
+    use objc2::runtime::{AnyClass, AnyObject, ClassBuilder, Sel};
+    use objc2::{class, msg_send, sel};
+    use std::sync::OnceLock;
+    type Call = Box<dyn Fn(bool) + Send + Sync>;
+    static CALL: OnceLock<Call> = OnceLock::new();
+    const PROP_DATA: u32 = u32::from_be_bytes(*b"prdt");
+    const AT_LOGIN: u32 = u32::from_be_bytes(*b"lgit");
+
+    extern "C" fn launched(_: &AnyObject, _: Sel, _: *mut AnyObject) {
+        // SAFETY: sur le fil principal ; un message à un objet nul rend zéro,
+        // et chaque type rendu est celui de la documentation d'AppKit.
+        let by_login = unsafe {
+            let manager: *mut AnyObject = msg_send![class!(NSAppleEventManager), sharedAppleEventManager];
+            let event: *mut AnyObject = msg_send![manager, currentAppleEvent];
+            !event.is_null() && {
+                let data: *mut AnyObject = msg_send![event, paramDescriptorForKeyword: PROP_DATA];
+                !data.is_null() && {
+                    let code: u32 = msg_send![data, enumCodeValue];
+                    code == AT_LOGIN
+                }
+            }
+        };
+        if let Some(f) = CALL.get() {
+            f(by_login);
+        }
+    }
+
+    if CALL.set(Box::new(f)).is_err() {
+        return;
+    }
+    let Some(mut class) = ClassBuilder::new(c"FlashSttLaunch", class!(NSObject)) else { return };
+    // SAFETY: la méthode a la signature d'un observateur ; l'objet n'est
+    // jamais relâché, l'observation dure autant que l'app.
+    unsafe {
+        class.add_method(sel!(launched:), launched as extern "C" fn(_, _, _));
+        let class: &AnyClass = class.register();
+        let me: *mut AnyObject = msg_send![class, new];
+        let center: *mut AnyObject = msg_send![class!(NSNotificationCenter), defaultCenter];
+        let name: *mut AnyObject = msg_send![class!(NSString), stringWithUTF8String: c"NSApplicationDidFinishLaunchingNotification".as_ptr()];
+        let any: *mut AnyObject = std::ptr::null_mut();
+        let () = msg_send![center, addObserver: me, selector: sel!(launched:), name: name, object: any];
+    }
+}

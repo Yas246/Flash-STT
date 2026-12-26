@@ -7,17 +7,19 @@ use std::thread::Thread;
 use std::time::{Duration, Instant};
 
 use rune::{
-    App, AppHandle, AppSpec, CloseResponse, GlobalShortcutEvent, Key, KeyEvent, LoginItemOptions, OverlayHandle, OverlaySpec, Shortcut,
-    ShortcutId, ShortcutPhase, Tray, TrayEvent, TrayIcon, TrayItem, TraySpec, Tx,
+    App, AppHandle, AppSpec, CloseResponse, GlobalShortcutEvent, Key, KeyEvent, LoginItemOptions, LoginItemStatus, OverlayHandle,
+    OverlayPlacement, OverlaySpec, Shortcut, ShortcutId, ShortcutPhase, Tray, TrayEvent, TrayIcon, TrayItem, TraySpec, Tx,
 };
 
 use crate::APP_ID;
 use crate::controller::{AppEmitter, AppEvent, Controller, Paths};
 use crate::engine::EngineEvent;
+use crate::platform::Settings as Window;
 use crate::session::SessionEvent;
 use crate::settings::{RecordMode, Settings};
 use crate::sounds::SoundKind;
 use crate::state::SystemState;
+use crate::ui::guide::{self, Guide};
 use crate::ui::overlay::{self, Hud, Pill};
 use crate::ui::stage::{STEP_MS, Wave};
 use crate::ui::{Host, Hotkey, Ui, kit, samples, shell, theme};
@@ -50,6 +52,9 @@ struct Desktop {
     probe_level: AtomicU32,
     wave: Wave,
     probe: Wave,
+    guide: OverlayHandle<Guide>,
+    /// La bande « glisse Flash STT » suit la fenêtre des réglages.
+    guiding: AtomicBool,
     ticker: OnceLock<Thread>,
 }
 
@@ -271,6 +276,14 @@ impl Desktop {
                 p.look = look;
             }
         });
+        self.guide.update({
+            let (accent, theme) = (accent.clone(), theme.clone());
+            move |g, _| {
+                g.accent = accent;
+                g.theme = theme;
+                g.look = look;
+            }
+        });
         self.hud.update(move |h, _| {
             h.accent = accent;
             h.theme = theme;
@@ -278,6 +291,45 @@ impl Desktop {
             h.meter_bar = bar;
             h.align = side;
         });
+    }
+
+    /// Pose la bande au bas de la fenêtre des réglages, sous la liste, et la
+    /// retire dès qu'on regarde ailleurs. L'accord donné, Flash STT revient.
+    fn follow_settings(&self, seen: &mut Option<Window>) {
+        use crate::platform::{can_type, mouse_down, settings_window};
+        if can_type() {
+            self.stop_guide();
+            self.app.open();
+            self.app.focus();
+            return;
+        }
+        let now = settings_window();
+        // Pendant le geste, rien ne bouge sous la main.
+        if *seen == Some(now) || mouse_down() {
+            return;
+        }
+        let before = seen.replace(now);
+        match now {
+            Window::Front([x, y, w, h]) => {
+                let (width, height) = guide::SIZE;
+                let gap = 14.0 - guide::EDGE;
+                self.guide.set_placement(Some(OverlayPlacement::Rect { x: (x + w) as f32 - width - gap, y: (y + h) as f32 - height - gap, width, height }));
+                self.guide.show();
+            }
+            // Ouverts derrière une autre fenêtre : on les amène devant, une fois.
+            Window::Behind if !matches!(before, Some(Window::Front(_))) => {
+                self.guide.hide();
+                crate::platform::open_typing_settings();
+            }
+            // Refermés sans accord : on arrête de les chercher.
+            Window::Closed if before.is_some_and(|b| b != Window::Closed) => self.stop_guide(),
+            _ => self.guide.hide(),
+        }
+    }
+
+    fn stop_guide(&self) {
+        self.guiding.store(false, Ordering::Relaxed);
+        self.guide.hide();
     }
 
     fn refresh_tray(&self, s: &Ui) {
@@ -333,7 +385,14 @@ impl Desktop {
         let mut second = Instant::now();
         let mut seconds = 0u64;
         let mut quiet = (0.0f32, 0.0f32);
+        let mut settings = None;
         loop {
+            let guiding = self.guiding.load(Ordering::Relaxed);
+            if guiding {
+                self.follow_settings(&mut settings);
+            } else {
+                settings = None;
+            }
             let state = self.ctl().map_or(SystemState::Idle, |c| c.engine.state());
             let live = matches!(state, SystemState::Recording | SystemState::Session);
             if live {
@@ -365,7 +424,7 @@ impl Desktop {
                     self.pill.update(move |p, _| p.seconds = seconds);
                 }
             }
-            std::thread::park_timeout(Duration::from_millis(if live || probing { STEP_MS } else { 200 }));
+            std::thread::park_timeout(Duration::from_millis(if live || probing { STEP_MS } else if guiding { 80 } else { 200 }));
         }
     }
 }
@@ -418,7 +477,31 @@ impl Host for Arc<Desktop> {
 
     fn set_autostart(&self, on: bool) -> Result<(), String> {
         let r = if on { rune::login_item::enable_with(&login()) } else { rune::login_item::disable_with(&login()) };
-        r.map(|_| ()).map_err(|e| format!("Démarrage automatique : {e}"))
+        let now = r.map_err(|e| format!("Démarrage automatique : {e}"))?;
+        // Coupé un jour dans les réglages du système : lui seul peut le rendre.
+        if on && now == LoginItemStatus::RequiresApproval {
+            let _ = rune::login_item::open_settings();
+            return Err("Active Flash STT dans la liste qui vient de s'ouvrir : le système l'avait coupé.".into());
+        }
+        Ok(())
+    }
+
+    fn guide(&self) {
+        let me = Arc::clone(self);
+        std::thread::spawn(move || {
+            if !crate::platform::can_type() {
+                crate::platform::forget_old_grant();
+            }
+            crate::platform::open_typing_settings();
+            me.guiding.store(true, Ordering::Relaxed);
+            if let Some(t) = me.ticker.get() {
+                t.unpark();
+            }
+        });
+    }
+
+    fn end_guide(&self) {
+        self.stop_guide();
     }
 }
 
@@ -436,7 +519,7 @@ fn tray_icon(st: SystemState) -> TrayIcon {
     TrayIcon::rgba(w, h, px)
 }
 
-fn decode_png(bytes: &[u8]) -> Option<(u32, u32, Vec<u8>)> {
+pub fn decode_png(bytes: &[u8]) -> Option<(u32, u32, Vec<u8>)> {
     let mut d = png::Decoder::new(bytes);
     d.set_transformations(png::Transformations::normalize_to_color8() | png::Transformations::ALPHA);
     let mut r = d.read_info().ok()?;
@@ -521,6 +604,9 @@ pub fn run() {
     let desktop = {
         let hud = app.overlay(OverlaySpec::new("flash-overlay", overlay::SIZE, overlay::hud).margin(20.0), Hud::new(wave.clone()));
         let pill = app.overlay(OverlaySpec::new("flash-session", overlay::PILL, overlay::pill).margin(20.0), Pill { seconds: 0, accent: "blue".into(), theme: "system".into(), look: theme::Style::default() });
+        let mut spec = OverlaySpec::new("flash-guide", guide::SIZE, guide::view);
+        spec.interactive = true;
+        let guide = app.overlay(spec, Guide::new(crate::platform::app_to_drag()));
         Arc::new(Desktop {
             app: app.handle(),
             hud,
@@ -535,6 +621,8 @@ pub fn run() {
             probe_level: AtomicU32::new(SILENT),
             wave,
             probe,
+            guide,
+            guiding: AtomicBool::new(false),
             ticker: OnceLock::new(),
         })
     };
@@ -593,7 +681,21 @@ pub fn run() {
     ctl.warm_start();
 
     let by_system = std::env::args().any(|a| a == AUTOSTART);
-    let app = if by_system && settings.start_minimized { app.windowless() } else { app };
+    let by_system = by_system && settings.start_minimized;
+    // Sur Mac, l'app ne sait qu'une fois lancée qui l'a ouverte : la fenêtre
+    // attend cette réponse, mais seulement si l'app démarre avec le Mac.
+    #[cfg(target_os = "macos")]
+    let by_system = by_system || settings.start_minimized && rune::login_item::status_with(&login()).is_enabled() && {
+        let d = Arc::clone(&desktop);
+        crate::platform::on_launch(move |by_login| {
+            if !by_login {
+                d.app.open();
+                d.app.focus();
+            }
+        });
+        true
+    };
+    let app = if by_system { app.windowless() } else { app };
     let clock = Arc::clone(&desktop);
     let ticker = std::thread::spawn(move || clock.run_clock());
     let _ = desktop.ticker.set(ticker.thread().clone());

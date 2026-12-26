@@ -137,6 +137,13 @@ fn welcome_type(s: &mut Ui) {
     s.can_type = false;
     s.welcome = Some(Welcome { looked: true, begun: true, heard: true, presses: 2, ..Welcome::default() });
 }
+fn welcome_drag(s: &mut Ui) {
+    welcome_type(s);
+    s.to_drag = Some("/Applications/Flash STT.app".into());
+    if let Some(w) = &mut s.welcome {
+        w.asked = true;
+    }
+}
 fn welcome_wait(s: &mut Ui) {
     welcome_type(s);
     s.can_type = true;
@@ -162,11 +169,15 @@ fn welcome_order(s: &mut Ui) {
     let said = s.welcome.take().and_then(|w| w.said);
     s.welcome = Some(Welcome { said, kept: true, ..learnt() });
 }
-fn welcome_end(s: &mut Ui) {
+fn welcome_start(s: &mut Ui) {
     welcome_order(s);
     if let Some(w) = &mut s.welcome {
         w.opened = Some("Calculatrice".into());
     }
+}
+fn welcome_end(s: &mut Ui) {
+    welcome_start(s);
+    s.autostart = true;
 }
 fn file(s: &mut Ui) {
     base(s);
@@ -377,10 +388,12 @@ pub static SCENES: &[(&str, fn(&mut Ui))] = &[
     ("welcome-deaf", welcome_deaf),
     ("welcome-key", welcome_key),
     ("welcome-type", welcome_type),
+    ("welcome-drag", welcome_drag),
     ("welcome-wait", welcome_wait),
     ("welcome-say", welcome_say),
     ("welcome-said", welcome_said),
     ("welcome-order", welcome_order),
+    ("welcome-start", welcome_start),
     ("welcome-end", welcome_end),
     ("file", file),
     ("file-failed", file_failed),

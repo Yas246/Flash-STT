@@ -684,6 +684,12 @@ impl Ui {
         self.autostart = h.autostart();
     }
 
+    pub fn start_with_system(&mut self) {
+        if !self.autostart {
+            self.toggle_autostart();
+        }
+    }
+
     fn open_folder(&mut self, dir: fn(&crate::controller::Controller) -> std::path::PathBuf, tx: &mut Tx) {
         let Some(c) = self.ctl.clone() else { return };
         let r = tx.open_path(dir(&c)).map_err(|e| e.to_string());

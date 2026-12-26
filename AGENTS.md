@@ -42,9 +42,17 @@ et n'utilisent pas de tiret cadratin.
   y est toujours sombre et la voix y est un champ de points. En bas de la
   navigation, sa signature : filet, version, « Quitter », « Fait avec Rune ».
 - **L'introduction avance par des actes** (2026-12-26) : apparence, modèle, micro,
-  raccourci, autorisation, première phrase, premier ordre. Une étape finit quand
+  raccourci, autorisation, première phrase, premier ordre, démarrage. Une étape finit quand
   la chose est vraiment faite, pas quand on clique « suivant ». Réglages > Aide et
   données permet de la revoir.
+- **L'accord Accessibilité se donne en glissant l'app** (2026-12-26), comme dans
+  Hex. « Autoriser » ouvre la liste du Mac ; une bande avec Flash STT à glisser
+  suit la fenêtre Réglages Système et part quand elle se ferme ou que l'accord
+  est donné (`app/src/ui/guide.rs`). Dès macOS 27.3, la liste refuse ce geste :
+  l'app fait alors la demande habituelle.
+- **Le démarrage avec la machine se demande** (2026-12-26), à la fin de
+  l'introduction, il ne s'impose pas. Lancée par le système, l'app attend dans la
+  barre des menus sans fenêtre ; ouverte à la main, elle montre sa fenêtre.
 - **Rien ne part sur internet sans qu'on le demande** : la page Modèles
   n'interroge Hugging Face qu'au clic sur « Chercher ».
 - **Les données de la v3 sont reprises** : même dossier, mêmes formats.

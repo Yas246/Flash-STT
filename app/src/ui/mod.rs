@@ -2,6 +2,7 @@
 //! (elle est dans `Controller`).
 
 pub mod dates;
+pub mod guide;
 mod history;
 mod home;
 mod icons;
@@ -116,6 +117,9 @@ pub trait Host: Send + Sync {
     fn step_aside(&self);
     fn autostart(&self) -> bool;
     fn set_autostart(&self, on: bool) -> Result<(), String>;
+    /// Ouvre la liste Accessibilité, avec l'app à y glisser juste en dessous.
+    fn guide(&self);
+    fn end_guide(&self);
 }
 
 pub struct Ui {
@@ -161,6 +165,8 @@ pub struct Ui {
     pub toast: Option<Toast>,
     pub autostart: bool,
     pub can_type: bool,
+    /// L'app à glisser dans la liste Accessibilité (Mac, app installée).
+    pub to_drag: Option<std::path::PathBuf>,
     pub collect: crate::collect::Stats,
     pub exporting: bool,
     pub logs: Vec<String>,
@@ -208,6 +214,7 @@ impl Ui {
             toast: None,
             autostart: false,
             can_type: true,
+            to_drag: None,
             collect: crate::collect::Stats { count: 0, seconds: 0.0, bytes: 0 },
             exporting: false,
             logs: Vec::new(),
@@ -220,9 +227,19 @@ impl Ui {
         self.autostart = host.autostart();
         self.ctl = Some(Arc::clone(&ctl));
         self.host = Some(host);
+        self.to_drag = crate::platform::app_to_drag();
         self.refresh_models();
         self.refresh_history();
         self.greet(&ctl);
+    }
+
+    /// Demande au système le droit d'écrire dans les autres apps, par le geste
+    /// le plus court qu'il accepte.
+    pub fn allow_typing(&mut self) {
+        match &self.host {
+            Some(h) if self.to_drag.is_some() => h.guide(),
+            _ => crate::platform::ask_to_type(),
+        }
     }
 
     // ---- Données ----

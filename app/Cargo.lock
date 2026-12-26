@@ -615,6 +615,7 @@ dependencies = [
  "hound",
  "libc",
  "log",
+ "objc2",
  "parakeet-rs",
  "png 0.17.16",
  "rune",

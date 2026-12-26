@@ -23,6 +23,8 @@ use crate::models::SUGGESTED;
 use crate::settings::RecordMode;
 use crate::state::SystemState;
 
+const YOURS: &str = if cfg!(target_os = "macos") { "ton Mac" } else { "ton PC" };
+
 /// Boucles écrites avant de croire qu'une voix, pas un clic, a parlé.
 const VOICED: usize = 3;
 /// Sans un son au bout de ce temps, on propose un autre micro.
@@ -37,6 +39,7 @@ pub enum Step {
     Type,
     Say,
     Order,
+    Start,
     End,
 }
 
@@ -66,6 +69,8 @@ pub struct Welcome {
     pub misheard: Option<String>,
     pub opened: Option<String>,
     pub no_order: bool,
+    /// La question du démarrage a eu sa réponse.
+    pub started: bool,
 }
 
 impl Ui {
@@ -86,6 +91,8 @@ impl Ui {
             Step::Say
         } else if w.opened.is_none() && !w.no_order && self.s.voice_commands {
             Step::Order
+        } else if !self.autostart && !w.started {
+            Step::Start
         } else {
             Step::End
         })
@@ -100,7 +107,7 @@ impl Ui {
     pub fn teach(&self) {
         let Some(c) = &self.ctl else { return };
         c.set_lesson(match self.step() {
-            None | Some(Step::End) => Lesson::None,
+            None | Some(Step::Start | Step::End) => Lesson::None,
             Some(Step::Say | Step::Order) if self.model_ready() => Lesson::Rehearse,
             Some(_) => Lesson::Press,
         });
@@ -122,6 +129,9 @@ impl Ui {
     fn close_welcome(&mut self) {
         self.leave_mic_test();
         self.end_capture();
+        if let Some(h) = &self.host {
+            h.end_guide();
+        }
         self.welcome = None;
         self.select = None;
         self.save(|s| s.welcomed = true);
@@ -285,6 +295,10 @@ fn written(s: &Ui, w: &Welcome, now: Step) -> Vec<Written> {
             add("order", format!("Tu as ouvert {app}."), Mark::Tick);
         }
     }
+    if past(Step::Start) {
+        let (words, mark) = if s.autostart { (format!("Je démarre avec {YOURS}."), Mark::Tick) } else { ("Tu m'ouvres toi-même.".into(), Mark::Skipped) };
+        add("start", words, mark);
+    }
     out
 }
 
@@ -314,6 +328,7 @@ fn steps(s: &Ui) -> Vec<(Step, &'static str, &'static str)> {
     if s.s.voice_commands {
         all.push((Step::Order, "order", "Premier ordre"));
     }
+    all.push((Step::Start, "start", "Démarrage"));
     all
 }
 
@@ -594,6 +609,7 @@ fn words(s: &Ui, w: &Welcome, now: Step) -> String {
         Step::Say if !s.model_ready() => "Encore un instant.".into(),
         Step::Say => "Dis ta première phrase.".into(),
         Step::Order => format!("Dis « {ORDER} »."),
+        Step::Start => format!("Je démarre avec {YOURS} ?"),
         Step::End => "C'est à toi.".into(),
     }
 }
@@ -647,6 +663,14 @@ fn below(s: &Ui, w: &Welcome, now: Step, l: &Look, layer: &mut Vec<El>) -> (Stri
             if let Some(c) = &s.ctl {
                 c.toggle_recording();
             }
+        })
+    };
+    let later = || {
+        quiet("later", "Plus tard", |s, _| {
+            if let Some(h) = &s.host {
+                h.end_guide();
+            }
+            s.learn(|w| w.later = true);
         })
     };
     let again = if s.s.record_mode == RecordMode::Manual { ", parle, puis appuie encore" } else { " et parle" };
@@ -735,22 +759,24 @@ fn below(s: &Ui, w: &Welcome, now: Step, l: &Look, layer: &mut Vec<El>) -> (Stri
             (about.into(), vec![acts(vec![caps(), change, quiet("no-key", "Plus tard", |s, _| s.learn(|w| w.no_key = true))])])
         }
         Step::Type => (
-            if w.asked {
+            if w.asked && s.to_drag.is_some() {
+                "Glisse Flash STT dans la liste Accessibilité, dans la fenêtre qui vient de s'ouvrir. La suite arrive toute seule dès que c'est fait.".into()
+            } else if w.asked {
                 "Active Flash STT dans la liste Accessibilité. La suite arrive toute seule dès que c'est fait.".into()
             } else {
                 "Ton Mac veut ton accord avant qu'une app écrive dans les autres. Sans lui, le texte est copié et tu le colles.".into()
             },
-            vec![acts(vec![
-                primary(l, if w.asked { "Ouvrir les réglages" } else { "Autoriser" }, |s, _| {
-                    if s.welcome.as_ref().is_some_and(|w| w.asked) {
-                        crate::platform::open_typing_settings();
-                    } else {
-                        crate::platform::ask_to_type();
+            vec![acts(match (&s.to_drag, w.asked) {
+                (Some(app), true) => vec![super::guide::tile(&l.t, app).pr(16.0), quiet("again", "Rouvrir les réglages", |s, _| s.allow_typing()), later()],
+                (None, true) => vec![primary(l, "Ouvrir les réglages", |_, _| crate::platform::open_typing_settings()), later()],
+                _ => vec![
+                    primary(l, "Autoriser", |s, _| {
+                        s.allow_typing();
                         s.learn(|w| w.asked = true);
-                    }
-                }),
-                quiet("later", "Plus tard", |s, _| s.learn(|w| w.later = true)),
-            ])],
+                    }),
+                    later(),
+                ],
+            })],
         ),
         Step::Say if !s.model_ready() => match s.arriving() {
             Some((id, d)) if d.paused => {
@@ -775,6 +801,19 @@ fn below(s: &Ui, w: &Welcome, now: Step, l: &Look, layer: &mut Vec<El>) -> (Stri
             },
             vec![acts(vec![caps(), mouse(), quiet("no-order", "Continuer sans essayer", |s, _| s.learn(|w| w.no_order = true))])],
         ),
+        Step::Start => {
+            let tray = if cfg!(target_os = "macos") { "dans la barre des menus" } else { "près de l'horloge" };
+            (
+                format!("J'attends {tray}, sans ouvrir de fenêtre, et ton raccourci marche dès que tu ouvres ta session. Tu peux changer d'avis dans les réglages."),
+                vec![acts(vec![
+                    primary(l, "Oui, à chaque démarrage", |s, _| {
+                        s.start_with_system();
+                        s.learn(|w| w.started = true);
+                    }),
+                    quiet("no-start", "Non merci", |s, _| s.learn(|w| w.started = true)),
+                ])],
+            )
+        }
         Step::End => {
             let tray = if cfg!(target_os = "macos") { "dans la barre des menus" } else { "près de l'horloge" };
             (

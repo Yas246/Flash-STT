@@ -263,7 +263,7 @@ fn access(s: &Ui, l: &Look) -> Option<El> {
                         .child(words("a", "Le texte est copié, pas encore écrit à ta place").font(theme::strong()))
                         .child(words("b", "Autorise Flash STT dans Accessibilité pour qu'il écrive dans tes apps.").font(theme::small())),
                 )
-                .child(button(&l.k, "allow", "Autoriser", ButtonVariant::Neutral, |_, _| crate::platform::open_typing_settings())),
+                .child(button(&l.k, "allow", "Autoriser", ButtonVariant::Neutral, |s, _| s.allow_typing())),
         )
     })
 }

@@ -123,6 +123,11 @@ fn introduction_moves_on_only_when_each_thing_is_done() {
     s.on_said("Ouvre la porte.");
     assert_eq!(s.step(), Some(Step::Order));
     s.on_opened("Calculatrice");
+    assert_eq!(s.step(), Some(Step::Start), "le démarrage avec la machine se demande, il ne s'impose pas");
+    s.autostart = true;
+    assert_eq!(s.step(), Some(Step::End), "déjà réglé, on ne demande rien");
+    s.autostart = false;
+    s.welcome.as_mut().unwrap().started = true;
     assert_eq!(s.step(), Some(Step::End));
     // Téléchargement abandonné : on revient au choix du modèle.
     s.downloads.clear();
