@@ -73,6 +73,15 @@ et n'utilisent pas de tiret cadratin.
   s'exécute : « entrée » passerait à côté du garde-fou.
 - **Le site et le README parlent encore de la 0.3.1** : elle n'a pas la
   conversation. Change-les en publiant la version qui l'a, pas avant.
+- **Une phrase n'est pas un ordre tant qu'on ne l'a pas décidé** (2026-12-26).
+  Le micro entend tout. Sans tri, « Non, pas ça » renvoyait le message d'avant.
+  `local::meant` tranche avant tout geste, et dans le doute ne fait rien ; un
+  agent reçoit la même consigne. Pendant qu'il travaille, seul « ensuite, … »
+  attend son tour : le reste n'est jamais mis en file.
+- **On mesure aussi ce qui est fait en trop**, pas seulement ce qui réussit :
+  `does_what_is_asked_and_nothing_else` (`pilot/trial.rs`), 24 cas dans un faux Mac,
+  avec le modèle local ou un vrai agent (`FLASHSTT_EVAL=local|claude|codex`). Toute
+  retouche d'une consigne ou d'un modèle repasse par là.
 - **On voit sa main** : un curseur à lui va sur ce qu'il touche avant de le
   toucher. Une réponse longue se pose à droite de l'écran jusqu'à la suite.
 - **Le garde-fou est dans les mains, pas dans la tête** : envoyer, payer,

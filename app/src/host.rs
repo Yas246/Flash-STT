@@ -122,7 +122,7 @@ impl Desktop {
                     let busy = c.pilot.running();
                     match c.talk_heard(request) {
                         // Ce qui attend son tour se dit, sinon on répète.
-                        Said::Ask(what) if busy => {
+                        Said::Then(what) => {
                             self.show("", format!("Ensuite : « {what} »"), true, Duration::from_secs(90));
                             self.hud.update(|h, _| h.calm = true);
                         }

@@ -176,9 +176,9 @@ const CODEX_OFF: [&str; 16] = [
 ];
 
 /// La commande qui lance l'agent avec nos outils et aucun autre.
-fn launch(brain: Brain, exe: &str, dir: &Path, request: &str, before: &str) -> Result<Command, String> {
+pub(super) fn launch(brain: Brain, exe: &str, dir: &Path, request: &str, before: &str) -> Result<Command, String> {
     let past = if before.is_empty() { String::new() } else { format!("Earlier in this conversation (already handled, use it only to understand the request):\n{before}\n") };
-    let ask = format!("{GUIDE}\nUse only the flash tools. Do only what is asked. When finished, answer in one short sentence, in the language of the request. If it cannot be done, say so.\n\n{past}Request: {request}");
+    let ask = format!("{GUIDE}\nUse only the flash tools. Do only what is asked. The request comes from an open microphone: it may be the user thinking aloud, talking to someone else, complaining, or a bad transcription. Unless it clearly asks you to do or read something on the Mac now, call no tool at all, not even to look, and say in a few words that you did nothing. Never guess a recipient, an item or a missing detail: say what is missing. When finished, answer in one short sentence, in the language of the request. If it cannot be done, say so.\n\n{past}Request: {request}");
     Ok(match brain {
         Brain::OpenCode => {
             let bin = super::local::program("opencode").or_else(|| super::local::program("opencode2")).ok_or("OpenCode n'est pas installé")?;

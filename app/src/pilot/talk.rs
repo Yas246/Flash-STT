@@ -27,6 +27,8 @@ pub enum Said {
     /// Refuser ce qui est proposé, et faire ceci.
     Instead(String),
     Ask(String),
+    /// À faire quand ce qui est en cours sera fini : « ensuite, … ».
+    Then(String),
     Nothing,
 }
 
@@ -46,6 +48,8 @@ const END: [&str; 15] = [
     "that s all", "that s it", "that s all thank you", "stop listening", "i m done",
     "c est tout", "c est tout merci", "merci c est tout", "ce sera tout", "arrete d ecouter", "arrete de m ecouter", "termine", "j ai fini", "on a fini", "au revoir",
 ];
+
+const THEN: [&str; 7] = ["et ensuite", "ensuite", "et apres", "apres ca", "et puis", "puis", "then"];
 
 /// Ce que veut dire cette phrase. `asked` : une réponse est attendue, et vrai si
 /// le micro s'est ouvert après la question. Un « oui » commencé avant répondait
@@ -77,7 +81,28 @@ pub fn hear(text: &str, asked: Option<bool>, busy: bool) -> Said {
         return Said::Nothing;
     }
     let text = text.trim().to_string();
-    if asked.is_some() { Said::Instead(text) } else { Said::Ask(text) }
+    if asked.is_some() {
+        return Said::Instead(text);
+    }
+    if !busy {
+        return Said::Ask(text);
+    }
+    // Pendant qu'il travaille, on parle souvent pour soi. Tout mettre en file
+    // faisait exécuter des phrases qui n'étaient pas des demandes.
+    match THEN.iter().find(|w| said.starts_with(**w)) {
+        Some(w) => {
+            let mut left = w.split(' ').count();
+            let rest = text.split_inclusive(|c: char| !c.is_alphanumeric()).skip_while(|p| {
+                let word = p.chars().any(char::is_alphanumeric);
+                let skip = left > 0 || !word;
+                left -= usize::from(word && left > 0);
+                skip
+            });
+            let rest: String = rest.collect();
+            if rest.trim().is_empty() { Said::Nothing } else { Said::Then(rest.trim().to_string()) }
+        }
+        None => Said::Nothing,
+    }
 }
 
 #[derive(Default)]
@@ -170,6 +195,15 @@ mod tests {
         assert_eq!(hear("Stop !", LATE, true), Said::Stop);
         assert_eq!(hear("Attends.", None, true), Said::Stop);
         assert_eq!(hear("Stop", None, false), Said::Nothing);
+    }
+
+    #[test]
+    fn talking_over_its_work_is_not_an_order() {
+        assert_eq!(hear("Mais qu'est-ce qu'il fait là", None, true), Said::Nothing);
+        assert_eq!(hear("Ouvre Telegram", None, true), Said::Nothing);
+        assert_eq!(hear("Ensuite, ouvre l'app Notes.", None, true), Said::Then("ouvre l'app Notes.".into()));
+        assert_eq!(hear("Ensuite", None, true), Said::Nothing);
+        assert_eq!(hear("Ouvre Telegram", None, false), Said::Ask("Ouvre Telegram".into()));
     }
 
     #[test]

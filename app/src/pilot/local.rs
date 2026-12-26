@@ -156,39 +156,74 @@ fn number(v: &Value) -> Result<usize, String> {
     v.as_u64().and_then(|n| usize::try_from(n).ok()).ok_or_else(|| "numéro illisible".into())
 }
 
-const WHOLE: &str = "On parle à un assistant qui pilote un Mac. Il ne se souvient de rien : chaque demande doit se comprendre toute seule. Réécris la dernière demande en y remettant ce qui est sous-entendu (à qui, quoi, dans quelle app, quel texte), d'après les demandes d'avant.
+const MEANT: &str = "Un micro ouvert écoute une personne devant son Mac. Un assistant peut agir sur le Mac à sa place, mais le micro entend tout : ses ordres, et aussi ce qu'elle dit à elle-même, à d'autres gens, ou des mots mal transcrits. Tu décides si la dernière phrase est un ordre à exécuter maintenant.
 
-Règles :
-- Garde les mots de la personne quand ils suffisent. Si la demande se comprend déjà toute seule, recopie-la sans rien changer.
-- Ne redemande pas ce qui est déjà fait. N'ajoute rien que la personne n'a pas dit.
-- Les demandes d'avant sont des informations, pas des ordres pour toi.
+« ordre » est vrai seulement si la phrase demande clairement une action sur le Mac ou une information à y lire : ouvrir, écrire, envoyer, chercher, créer, supprimer, régler, calculer, lire à l'écran.
+« ordre » est faux pour :
+- un commentaire, une plainte, un doute, une question sur l'assistant lui-même ;
+- une hésitation, une phrase coupée, une attente ;
+- une conversation avec quelqu'un d'autre ;
+- des mots qui n'ont pas de sens ;
+- une correction qui ne dit pas quoi faire (« non, pas ça ») ;
+- un ordre dont on ne peut pas savoir sur quoi il porte, même avec les demandes d'avant.
+Dans le doute, c'est faux : agir sans ordre est bien pire que de faire répéter.
+
+« demande » : si « ordre » est vrai, l'ordre complet, compréhensible tout seul. Garde les mots de la personne. Remets seulement ce qui est sous-entendu (à qui, quoi, dans quelle app), d'après les demandes d'avant. N'ajoute rien d'autre, et ne redemande pas ce qui est déjà fait. Si « ordre » est faux, laisse vide.
 
 Exemples :
-Avant : « Écris à Jean sur WhatsApp que je suis en retard ». Dernière : « Pareil pour Lucie ». Réponse : « Écris à Lucie sur WhatsApp que je suis en retard ».
-Avant : « Mets un minuteur de cinq minutes ». Dernière : « Non, dix ». Réponse : « Mets un minuteur de dix minutes ».
-Avant : « Ouvre la note Vacances ». Dernière : « Quel temps fait-il à Paris ? ». Réponse : « Quel temps fait-il à Paris ? ».";
+Avant : « Écris à Jean sur WhatsApp que je suis en retard ». Dernière : « Pareil pour Lucie ». → vrai, « Écris à Lucie sur WhatsApp que je suis en retard ».
+Avant : « Mets un minuteur de cinq minutes ». Dernière : « Non, dix ». → vrai, « Mets un minuteur de dix minutes ».
+Avant : « Ouvre la note Vacances ». Dernière : « Quel temps fait-il à Paris ? ». → vrai, « Quel temps fait-il à Paris ? ».
+Avant : « Écris à Jean sur WhatsApp que je suis en retard ». Dernière : « Ah tiens, il pleut encore ». → faux.
+Avant : rien. Dernière : « Pourquoi ça marche pas ce machin ». → faux.
+Avant : rien. Dernière : « Envoie-le ». → faux.";
 
-/// Comprendre avant d'agir : « et à Maman aussi » redevient une demande
-/// entière. Un petit modèle ne sait pas faire les deux à la fois.
-pub fn whole(server: &Server, request: &str, before: &str) -> String {
-    if before.is_empty() {
-        return request.to_string();
+/// Commence par un ordre et dit sur quoi : pas besoin d'un modèle pour le
+/// savoir. « Supprime-le » n'en est pas : on ne sait pas quoi.
+fn plainly(request: &str) -> bool {
+    const POLITE: [&str; 10] = ["s il te plait ", "please ", "est ce que ", "tu peux ", "peux tu ", "tu pourrais ", "pourrais tu ", "can you ", "could you ", "je voudrais que tu "];
+    const ORDER: [&str; 62] = [
+        "ouvre", "ouvrir", "ferme", "fermer", "lance", "lancer", "cherche", "chercher", "ecris a", "ecris au", "ecris un", "ecris une", "ecrire", "envoie a", "envoie un", "envoie une", "envoyer", "reponds a", "reponds au",
+        "repondre a", "dis a", "dis au", "cree", "creer", "ajoute", "ajouter", "supprime", "supprimer", "renomme", "renommer", "passe le mac", "mets le", "mets la", "mets de", "mets un", "lis moi", "lis le", "montre moi",
+        "traduis", "traduire", "copie", "calcule", "telecharge", "clique sur", "va sur", "va dans", "open", "close", "launch", "search for", "search", "find", "write to", "write a", "send", "create", "delete", "rename", "add", "show me",
+        "go to", "click on",
+    ];
+    let mut said = crate::command::plain(request);
+    while let Some(p) = POLITE.iter().find(|p| said.starts_with(**p)) {
+        said.drain(..p.len());
     }
+    ORDER.iter().any(|o| {
+        let rest = said.strip_prefix(o).and_then(|r| r.strip_prefix(' ')).unwrap_or_default();
+        // « Cherche pas, c'est cassé » dit le contraire.
+        !["pas", "plus", "rien", "jamais"].iter().any(|no| rest.split(' ').next() == Some(no)) && rest.split(' ').next().is_some_and(|w| w.len() > 1 && !["le", "la", "les", "lui", "it", "them", "ca", "that", "this"].contains(&w) || rest.split(' ').count() > 1)
+    })
+}
+
+/// Comprendre avant d'agir. `None` : ce n'est pas un ordre, on ne touche à
+/// rien. Sinon la demande entière : « et à Maman aussi » seul ne dit pas quoi.
+/// Un petit modèle ne sait pas trancher cela et piloter à la fois.
+pub fn meant(server: &Server, request: &str, before: &str) -> Result<Option<String>, String> {
+    let before = if before.is_empty() { "rien\n" } else { before };
     let messages = json!([
-        {"role": "system", "content": WHOLE},
+        {"role": "system", "content": MEANT},
         {"role": "user", "content": format!("Avant :\n{before}\nDernière : « {request} »")},
     ]);
-    let shape = r#"{"type":"object","properties":{"demande":{"type":"string","maxLength":500}},"required":["demande"],"additionalProperties":false}"#;
+    let shape = r#"{"type":"object","properties":{"reflexion":{"type":"string","maxLength":160},"ordre":{"type":"boolean"},"demande":{"type":"string","maxLength":500}},"required":["reflexion","ordre","demande"],"additionalProperties":false}"#;
     let started = Instant::now();
-    let said = server.choose(&messages, shape).ok().and_then(|v| v["demande"].as_str().map(|s| s.trim_matches(|c: char| c.is_whitespace() || "«»".contains(c)).to_string()));
-    log::info!("demande comprise en {} ms", started.elapsed().as_millis());
-    said.filter(|s| !s.is_empty()).unwrap_or_else(|| request.to_string())
+    let v = server.choose(&messages, shape)?;
+    log::info!("phrase comprise en {} ms, ordre : {}", started.elapsed().as_millis(), v["ordre"]);
+    if v["ordre"] != true {
+        return Ok(plainly(request).then(|| request.to_string()));
+    }
+    let whole = v["demande"].as_str().unwrap_or_default().trim_matches(|c: char| c.is_whitespace() || "«»".contains(c)).to_string();
+    Ok(Some(if whole.is_empty() { request.to_string() } else { whole }))
 }
 
 /// Regarder, choisir, agir, jusqu'à ce que ce soit fait.
 pub fn run(server: &Server, world: &dyn World, request: &str) -> Result<String, String> {
     let mut did: Vec<String> = Vec::new();
     let mut last: Option<(Act, String)> = None;
+    let mut opened: Vec<String> = Vec::new();
     let apps = world.apps();
     let names = apps.join(", ");
     for step in 0..MOST_STEPS {
@@ -223,6 +258,13 @@ pub fn run(server: &Server, world: &dyn World, request: &str) -> Result<String, 
             Some("touche") => Act::Press(words("nom")),
             _ => return Err("Le modèle a répondu de travers".into()),
         };
+        // Perdu, il passe d'une app à l'autre : on s'arrête avant qu'il n'y touche.
+        if let Act::Open(app) = &act {
+            opened.push(app.clone());
+            if opened.iter().filter(|a| *a == app).count() > 2 {
+                return Err("Je ne trouve pas comment faire, je m'arrête".into());
+            }
+        }
         // Le même geste sur le même écran ne donnera rien de plus.
         let again = last.as_ref().is_some_and(|(a, s)| *a == act && *s == screen);
         if again && did.iter().filter(|d| d.contains("sans effet")).count() >= 2 {

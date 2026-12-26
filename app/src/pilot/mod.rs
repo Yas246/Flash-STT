@@ -95,6 +95,8 @@ const IDLE: Duration = Duration::from_secs(300);
 const CALM: Duration = Duration::from_secs(20);
 /// Le trajet du curseur jusqu'à ce qu'il touche.
 pub const REACH: Duration = Duration::from_millis(220);
+/// Ce qui a été dit n'était pas un ordre : rien n'a été touché.
+const NOT_ASKED: &str = "Je n'ai pas entendu de demande claire, je n'ai rien touché.";
 const NO_ACCESS: &str = "Autorise d'abord Flash STT dans Réglages Système > Confidentialité et sécurité > Accessibilité.";
 /// Tours de conversation que la tête garde en mémoire.
 const REMEMBERED: usize = 6;
@@ -449,11 +451,15 @@ impl Pilot {
                 Brain::Claude | Brain::Codex | Brain::OpenCode => bridge::hand_over(&me, brain, &request, &before),
             };
             let stopped = me.hands.stop.load(Ordering::Acquire);
+            // Une phrase en l'air n'éclaire pas la demande suivante.
+            let heard_nothing = done.as_ref().is_err_and(|e| e == NOT_ASKED);
+            if !heard_nothing {
             me.remember(request, match &done {
                 _ if stopped => "arrêté par la personne".into(),
                 Ok(said) => format!("fait : {said}"),
                 Err(why) => format!("pas fait : {why}"),
             });
+            }
             me.running.store(false, Ordering::Release);
             me.rest_later();
             log::info!("pilotage {brain:?} fini en {} ms, réussi : {}", started.elapsed().as_millis(), done.is_ok());
@@ -488,7 +494,7 @@ impl Pilot {
             *server = Some(local::Server::start(&local::model(&self.root.join("models")).ok_or("Télécharge d'abord le modèle de pilotage dans Réglages > Piloter")?)?);
         }
         let server = server.as_ref().ok_or("Le modèle ne démarre pas")?;
-        *request = local::whole(server, request, before);
+        *request = local::meant(server, request, before)?.ok_or(NOT_ASKED)?;
         local::run(server, &*self.hands, request)
     }
 

@@ -349,6 +349,7 @@ impl Controller {
                 self.talk.later(request);
                 self.talk_next();
             }
+            Said::Then(request) => self.talk.later(request),
             Said::Nothing => {}
         }
         said
