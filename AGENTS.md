@@ -45,6 +45,16 @@ et n'utilisent pas de tiret cadratin.
   raccourci, autorisation, première phrase, premier ordre, démarrage. Une étape finit quand
   la chose est vraiment faite, pas quand on clique « suivant ». Réglages > Aide et
   données permet de la revoir.
+- **La fin de l'introduction ne bouge pas** (2026-12-26). À partir de la première
+  phrase, une page neuve : la phrase et les boutons gardent leur place, une étape
+  remplace l'autre sans fondu. Pendant un essai, le micro s'arrête quand la
+  personne se tait (20 s au plus) et quand elle quitte l'étape ; la bande
+  flottante reste cachée.
+- **La version est 0.3.1** (2026-12-26), dans l'app comme sur le site. Elle
+  remplace 4.0.0 ; l'ancienne app Tauri portait 3.1.0.
+- **Sur Mac, jamais Ctrl + Espace** (2026-12-26) : inutilisable là-bas. Le
+  raccourci livré y est Maj + Cmd + Espace, et Ctrl + Maj + S pour les sessions.
+  Windows garde Ctrl + Espace.
 - **Le raccourci n'est jamais muet** (2026-12-26). L'introduction ne le retient que
   si on la regarde ; fermée ou derrière une autre app, il dicte pour de vrai. S'il
   ne peut pas encore servir, la bande dit pourquoi.

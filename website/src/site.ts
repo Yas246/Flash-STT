@@ -2,7 +2,7 @@
 export const SITE = {
   name: "Flash STT",
   // Version et taille du fichier réellement servi par downloadUrl.
-  version: "3.1.0",
+  version: "0.3.1",
   installerSize: "553 Mo",
   // Téléchargement direct depuis Cloudflare R2, servi par le Worker
   // (worker/index.js) sur l'adresse du site, avec reprise possible.

@@ -61,15 +61,20 @@ pub struct Settings {
     pub auto_unload_minutes: u32, // 0 = jamais
 }
 
+/// Sur Mac, Ctrl + Espace est refusé (décision du 2026-12-26) : le système s'en
+/// sert pour changer de clavier.
+pub const HOTKEY: &str = if cfg!(target_os = "macos") { "shift+super+space" } else { "ctrl+space" };
+const HOTKEY_SESSION: &str = if cfg!(target_os = "macos") { "ctrl+shift+s" } else { "ctrl+shift+space" };
+
 // Valeurs livrées : la configuration d'usage du créateur de l'app (décision
 // du 2026-12-24), sauf ce qui demande un téléchargement ou un accord
 // (identification des intervenants, collecte de données).
 impl Default for Settings {
     fn default() -> Self {
         Self {
-            hotkey: "ctrl+space".into(),
+            hotkey: HOTKEY.into(),
             hotkey_pause: "ctrl+shift+p".into(),
-            hotkey_session: "ctrl+shift+space".into(),
+            hotkey_session: HOTKEY_SESSION.into(),
             session_source: "pc".into(),
             session_diarize: false,
             record_mode: RecordMode::Manual,
@@ -141,7 +146,7 @@ mod tests {
     #[test]
     fn defaults_are_sane() {
         let s = Settings::default();
-        assert_eq!(s.hotkey, "ctrl+space");
+        assert_eq!(s.hotkey, HOTKEY);
         assert_eq!(s.insertion_mode, InsertionMode::ClipboardPaste);
         assert!(!s.restore_clipboard);
         assert_eq!(s.record_mode, RecordMode::Manual);
@@ -166,7 +171,7 @@ mod tests {
     #[test]
     fn missing_file_yields_defaults() {
         let s = Settings::load(&tmp_path("missing"));
-        assert_eq!(s.hotkey, "ctrl+space");
+        assert_eq!(s.hotkey, HOTKEY);
     }
 
     #[test]
@@ -174,7 +179,7 @@ mod tests {
         let p = tmp_path("bad");
         std::fs::write(&p, "{ not json").unwrap();
         let s = Settings::load(&p);
-        assert_eq!(s.hotkey, "ctrl+space");
+        assert_eq!(s.hotkey, HOTKEY);
     }
 
     #[test]
@@ -184,6 +189,6 @@ mod tests {
         std::fs::write(&p, r#"{"record_mode":"vad"}"#).unwrap();
         let s = Settings::load(&p);
         assert_eq!(s.record_mode, RecordMode::Vad);
-        assert_eq!(s.hotkey, "ctrl+space");
+        assert_eq!(s.hotkey, HOTKEY);
     }
 }

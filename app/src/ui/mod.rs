@@ -404,8 +404,9 @@ impl Ui {
             return;
         }
         let Some(combo) = combo(ev) else { return };
-        if !combo.contains('+') && !combo.starts_with('f') || combo.starts_with("shift+") && !combo.contains("+f") {
-            self.say_bad("Ajoute Ctrl, Alt ou une touche F1 à F24, sinon cette touche ne s'écrirait plus nulle part.");
+        if !combo.contains('+') && !combo.starts_with('f') || combo.starts_with("shift+") && combo.matches('+').count() == 1 && !combo.contains("+f") {
+            let with = if cfg!(target_os = "macos") { "Cmd, Ctrl, Option" } else { "Ctrl, Alt" };
+            self.say_bad(format!("Ajoute {with} ou une touche F1 à F24, sinon cette touche ne s'écrirait plus nulle part."));
             return;
         }
         let taken = [(Hotkey::Record, &self.s.hotkey), (Hotkey::Pause, &self.s.hotkey_pause), (Hotkey::Session, &self.s.hotkey_session)]

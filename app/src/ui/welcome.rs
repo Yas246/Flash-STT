@@ -30,7 +30,7 @@ const VOICED: usize = 3;
 /// Sans un son au bout de ce temps, on propose un autre micro.
 const DEAF: Duration = Duration::from_secs(6);
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Debug)]
 pub enum Step {
     Look,
     Model,
@@ -125,10 +125,23 @@ impl Ui {
     }
 
     fn learn(&mut self, f: impl FnOnce(&mut Welcome)) {
+        let before = self.step();
         if let Some(w) = &mut self.welcome {
             f(w);
         }
+        if self.step() != before {
+            self.end_rehearsal();
+        }
         self.teach();
+    }
+
+    /// On quitte l'essai : le micro se ferme avec lui.
+    pub fn end_rehearsal(&self) {
+        if let Some(c) = &self.ctl {
+            if self.welcome.is_some() && c.engine.state() == SystemState::Recording {
+                c.cancel_recording();
+            }
+        }
     }
 
     pub fn open_welcome(&mut self) {
@@ -139,6 +152,7 @@ impl Ui {
 
     fn close_welcome(&mut self) {
         self.leave_mic_test();
+        self.end_rehearsal();
         self.end_capture();
         if let Some(h) = &self.host {
             h.end_guide();
@@ -358,7 +372,7 @@ pub fn view(s: &Ui, l: &Look, nav: f32, height: f32, layer: &mut Vec<El>) -> El 
         .children((now != Step::End).then(|| button(&l.k, "skip", "Passer l'introduction", ButtonVariant::GhostMuted, |s, _| s.close_welcome())));
     let head = if t.ruled() { sheet(s, l, w, now, nav, height) } else { el().key("sheet").w_full().h(clear(l, now, height)).window_drag() };
     let (about, act) = below(s, w, now, l, layer);
-    let about = text(about).key("about").live_region(LiveRegion::Polite).font(theme::body()).color(t.ink).wrap().max_w(560.0);
+    let about = text(about).key("about").live_region(LiveRegion::Polite).font(theme::body()).color(t.ink).wrap().max_w(560.0).min_h(theme::body().line_px() * 2.0);
     let intro = if t.ruled() {
         about
     } else {
@@ -413,7 +427,10 @@ fn sheet(s: &Ui, l: &Look, w: &Welcome, now: Step, nav: f32, height: f32) -> El 
     let x = nav + pad(l);
     let inner = l.width - pad(l) * 2.0;
 
-    let mut done = written(s, w, now);
+    // Dès qu'on parle pour de bon, une page neuve : la phrase et les boutons
+    // gardent leur place jusqu'à la fin.
+    let fresh = now >= Step::Say;
+    let mut done = if fresh { Vec::new() } else { written(s, w, now) };
     // La page défile comme un cahier : les plus vieilles lignes sortent par
     // le haut quand la fenêtre est petite.
     let live = match (now, &w.said) {
@@ -421,9 +438,9 @@ fn sheet(s: &Ui, l: &Look, w: &Welcome, now: Step, nav: f32, height: f32) -> El 
         // Sa première phrase, en entier.
         (Step::Say, Some(t)) if s.state == SystemState::Idle => {
             let fits = (inner / (font.size * 0.5)).max(1.0) as usize;
-            (t.chars().count() / fits + 1).min(4)
+            (t.chars().count() / fits + 1).clamp(2, 4)
         }
-        (Step::Say, _) if s.model_ready() => 2,
+        _ if fresh => 2,
         _ => 1,
     };
     let room = ((height - if w.choosing { 460.0 } else { 250.0 }) / line) as usize;
@@ -638,9 +655,18 @@ fn headline(words: &str, l: &Look, u: f32, lines: usize) -> El {
     if lines == 1 { t.max_lines(1).truncate() } else { t.wrap().max_lines(lines) }
 }
 
+/// Une étape remplace l'autre d'un coup : fondues ou glissées, leurs phrases
+/// se lisent l'une sur l'autre.
+fn still(f: impl Fn(&mut Ui, &mut Tx) + 'static) -> impl Fn(&mut Ui, &mut Tx) + 'static {
+    move |s, tx| {
+        tx.instant();
+        f(s, tx);
+    }
+}
+
 /// Le geste de l'étape, atteignable au clavier.
 fn primary(l: &Look, label: &str, f: impl Fn(&mut Ui, &mut Tx) + 'static) -> El {
-    ink_button(l, "go", label, f).focusable(true)
+    ink_button(l, "go", label, still(f)).focusable(true)
 }
 
 /// Le raccourci, grandeur nature : c'est lui le geste de l'étape. Il s'allume
@@ -666,7 +692,7 @@ fn caps(l: &Look, combo: &str, lit: bool) -> El {
 
 /// Sous la page : une phrase, puis le geste.
 fn below(s: &Ui, w: &Welcome, now: Step, l: &Look, layer: &mut Vec<El>) -> (String, Vec<El>) {
-    let quiet = |key: &'static str, label: &str, f: fn(&mut Ui, &mut Tx)| button(&l.k, key, label, ButtonVariant::GhostMuted, f);
+    let quiet = |key: &'static str, label: &str, f: fn(&mut Ui, &mut Tx)| button(&l.k, key, label, ButtonVariant::GhostMuted, still(f));
     let acts = |all: Vec<El>| row().key("acts").gap(12.0).center_y().flex_wrap().children(all);
     let caps = || caps(l, &s.s.hotkey, w.presses == 1 && now == Step::Key || s.state == SystemState::Recording);
     // Le même geste à la souris, avec les mots de la page Dictée.
@@ -674,6 +700,11 @@ fn below(s: &Ui, w: &Welcome, now: Step, l: &Look, layer: &mut Vec<El>) -> (Stri
         let name = if s.state == SystemState::Recording { "Écrire" } else { "Dicter" };
         button(&l.k, "mouse", name, ButtonVariant::Neutral, |s, _| {
             if let Some(c) = &s.ctl {
+                // Un clic ici est un essai, même si la fenêtre vient d'arriver
+                // devant.
+                if c.engine.state() == SystemState::Idle {
+                    c.set_lesson(s.lesson(true));
+                }
                 c.toggle_recording();
             }
         })
@@ -804,7 +835,9 @@ fn below(s: &Ui, w: &Welcome, now: Step, l: &Look, layer: &mut Vec<El>) -> (Stri
             vec![acts(vec![primary(l, "Continuer", |s, _| s.learn(|w| w.kept = true)), quiet("redo", "Recommencer", |s, _| s.learn(|w| w.said = None))])],
         ),
         Step::Say => (
-            if w.mute { format!("Je n'ai entendu aucun mot. Appuie{again}.") } else { format!("Ce que tu veux, une vraie phrase. Appuie{again}.") },
+            if s.state == SystemState::Recording {
+                "Appuie encore quand tu as fini, ou tais-toi : ta phrase s'écrit.".into()
+            } else if w.mute { format!("Je n'ai entendu aucun mot. Appuie{again}.") } else { format!("Ce que tu veux, une vraie phrase. Appuie{again}.") },
             vec![acts(vec![caps(), mouse()])],
         ),
         Step::Order => (
@@ -830,7 +863,7 @@ fn below(s: &Ui, w: &Welcome, now: Step, l: &Look, layer: &mut Vec<El>) -> (Stri
         Step::End => {
             let tray = if cfg!(target_os = "macos") { "dans la barre des menus" } else { "près de l'horloge" };
             (
-                format!("Va dans n'importe quelle app, appuie sur {}{again}. Flash STT reste {tray} quand tu fermes la fenêtre.", keys(&s.s.hotkey, " + ")),
+                format!("Dans n'importe quelle app, appuie sur {}{again}. Tu me retrouves {tray}.", keys(&s.s.hotkey, " + ")),
                 vec![acts(vec![primary(l, "Commencer à dicter", |s, _| s.close_welcome())])],
             )
         }

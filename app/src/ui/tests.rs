@@ -84,7 +84,7 @@ fn preview_is_on_and_nemotron_is_offered_as_gguf() {
 #[test]
 fn saved_shortcuts_are_understood() {
     let s = Settings::default();
-    for combo in [s.hotkey.as_str(), "ctrl+shift+space", "super+space", "alt+f9", "ctrl+shift+p", "escape"] {
+    for combo in [s.hotkey.as_str(), s.hotkey_session.as_str(), "ctrl+shift+space", "super+space", "alt+f9", "ctrl+shift+p", "escape"] {
         assert!(combo.parse::<Shortcut>().is_ok(), "{combo}");
     }
 }
@@ -200,6 +200,15 @@ fn settings_parts_and_shortcut_capture_work_from_the_keyboard() {
     rt.key(KeyEvent { key: Key::Escape, mods: Mods::default() });
     settle(&mut rt);
     assert_eq!((rt.state.capture, rt.state.s.hotkey.as_str()), (None, "alt+f9"));
+    // Maj seule écrirait une majuscule ; avec Cmd, c'est un vrai raccourci.
+    click(&mut rt, "change");
+    settle(&mut rt);
+    rt.key(KeyEvent { key: Key::Text("A".into()), mods: Mods { shift: true, ..Mods::default() } });
+    settle(&mut rt);
+    assert_eq!(rt.state.capture, Some(Hotkey::Record));
+    rt.key(KeyEvent { key: Key::Command(' '), mods: Mods { shift: true, logo: true, ..Mods::default() } });
+    settle(&mut rt);
+    assert_eq!((rt.state.capture, rt.state.s.hotkey.as_str()), (None, "shift+super+space"));
     click(&mut rt, "Dicter");
     settle(&mut rt);
     rt.key(KeyEvent { key: Key::Down, mods: Mods::default() });
@@ -212,4 +221,32 @@ fn settings_parts_and_shortcut_capture_work_from_the_keyboard() {
     rt.key(KeyEvent { key: Key::Up, mods: Mods::default() });
     settle(&mut rt);
     assert_eq!(rt.state.s.insertion_mode, crate::settings::InsertionMode::Direct);
+}
+
+/// Le 2026-12-26, la fin de l'introduction glissait et sautait d'une étape à
+/// l'autre.
+#[test]
+fn end_of_introduction_stays_still() {
+    for look in ["cahier", "net", "contraste"] {
+        for size in [(1040.0, 720.0), (680.0, 520.0)] {
+            let mut places = Vec::new();
+            for scene in ["welcome-say", "welcome-said", "welcome-order", "welcome-start", "welcome-end"] {
+                let mut s = Ui::new(Settings::default());
+                SCENES.iter().find(|(n, _)| *n == scene).unwrap().1(&mut s);
+                s.s.look = look.into();
+                if let Some(w) = &mut s.welcome {
+                    // Une phrase courte : une longue a le droit de prendre sa place.
+                    w.said = w.said.as_ref().map(|_| "Bonjour à tous.".into());
+                }
+                let mut rt = Runtime::new(s, shell::view, size, Env::new(false, 2.0));
+                for i in 0..20 {
+                    rt.frame(f64::from(i) * 0.1);
+                }
+                let at = |name: &str| rt.elements().into_iter().find(|e| e.path.rsplit('/').next() == Some(name)).map(|e| e.rect[1]);
+                places.push((at("about"), if look == "cahier" { at("acts") } else { None }));
+            }
+            assert!(places[0].0.is_some());
+            assert!(places.iter().all(|p| *p == places[0]), "{look} {size:?} : {places:?}");
+        }
+    }
 }

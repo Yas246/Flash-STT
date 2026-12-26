@@ -1,6 +1,7 @@
 // Worker du site Flash STT (Cloudflare Workers + fichiers statiques).
 // - /telecharger/<fichier>.exe : l'installeur, servi depuis R2 (liaison
-//   DOWNLOADS), avec reprise des téléchargements interrompus (Range).
+//   DOWNLOADS), avec reprise des téléchargements interrompus (Range), ou
+//   renvoyé vers le site qui l'a (variable DOWNLOADS_FROM).
 // - Tout le reste : les fichiers statiques du site (dossier out/).
 export default {
   async fetch(request, env) {
@@ -16,6 +17,10 @@ async function download(request, env, name) {
   }
   if (!/^[A-Za-z0-9._-]+\.exe$/.test(name)) {
     return new Response("Fichier introuvable", { status: 404 });
+  }
+  // Adresse sans stockage à elle : le fichier vient du site qui l'a.
+  if (env.DOWNLOADS_FROM) {
+    return Response.redirect(`${env.DOWNLOADS_FROM}/telecharger/${name}`, 302);
   }
   if (!env.DOWNLOADS) {
     return new Response("Stockage non configuré", { status: 503 });

@@ -87,7 +87,10 @@ impl Desktop {
         }
         let tray = matches!(e, AppEvent::Engine(EngineEvent::State(_)) | AppEvent::Settings(_) | AppEvent::Downloaded(_));
         let me = Arc::clone(self);
-        self.app.update(move |s, _| {
+        self.app.update(move |s, tx| {
+            if s.welcome.is_some() {
+                tx.instant();
+            }
             s.on_event(e);
             if tray {
                 me.refresh_tray(s);
@@ -105,7 +108,8 @@ impl Desktop {
             h.notice = None;
         });
         match st {
-            SystemState::Recording | SystemState::Transcribing => self.hud.fade_in(FADE),
+            // Pendant l'introduction, la page montre déjà la voix et les mots.
+            SystemState::Recording | SystemState::Transcribing if !self.ctl().is_some_and(|c| c.engine.rehearsing()) => self.hud.fade_in(FADE),
             _ => self.hud.fade_out(FADE),
         }
         if st == SystemState::Session {
@@ -711,6 +715,9 @@ pub fn run() {
 /// Fermer la fenêtre garde l'app près de l'horloge, sauf réglage contraire.
 fn on_close(s: &mut Ui, tx: &mut Tx) -> CloseResponse {
     s.leave_mic_test();
+    if s.ctl.as_ref().is_some_and(|c| c.engine.rehearsing()) {
+        s.end_rehearsal();
+    }
     s.end_capture();
     if !s.s.close_to_tray {
         tx.quit();

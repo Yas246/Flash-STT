@@ -1,4 +1,4 @@
-# Flash STT v4
+# Flash STT 0.3.1
 
 Dictée vocale **100 % locale** pour Windows et macOS : tu appuies sur un
 raccourci n'importe où, tu parles, et ton texte est écrit directement dans
@@ -10,7 +10,7 @@ Windows, Metal sur Mac).
 
 ## Fonctionnalités
 
-- **Hotkey globale** `Ctrl+Espace` (configurable), modes manuel (défaut :
+- **Hotkey globale** `Ctrl+Espace` sous Windows, `Maj+Cmd+Espace` sur Mac (configurable), modes manuel (défaut :
   second appui pour arrêter), VAD (arrêt auto après 1,5 s de silence) ou
   push-to-talk. `Échap` annule
   l'enregistrement. `Ctrl+Shift+P` met en pause : modèle déchargé, hotkey

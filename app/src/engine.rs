@@ -29,6 +29,8 @@ pub enum EngineEvent {
     /// Dictée refusée : le modèle choisi n'est pas téléchargé.
     ModelMissing,
 }
+/// Durée la plus longue d'un essai pendant l'introduction.
+const REHEARSAL: Duration = Duration::from_secs(20);
 pub type EscapeHook = Arc<dyn Fn(bool) + Send + Sync>;
 pub type Emitter = Arc<dyn Fn(EngineEvent) + Send + Sync>;
 pub type TranscriberFactory = Arc<dyn Fn(&Settings) -> Result<Box<dyn Transcriber>, String> + Send + Sync>;
@@ -371,7 +373,7 @@ impl DictationEngine {
                     vad,
                     last_rms: 0.0,
                     saw_speech: false,
-                    vad_enabled: s.record_mode == crate::settings::RecordMode::Vad,
+                    vad_enabled: s.record_mode == crate::settings::RecordMode::Vad || self.rehearsing(),
                     started_at: std::time::Instant::now(),
                     heard,
                     ahead: Arc::default(),
@@ -760,7 +762,18 @@ impl DictationEngine {
         self.rehearsing.store(on, Ordering::Release);
     }
 
-    /// L'enregistrement vient de s'arrêter tout seul sur un ordre : l'appui
+    pub fn rehearsing(&self) -> bool {
+        self.rehearsing.load(Ordering::Acquire)
+    }
+
+    /// Arrêt sans appui : l'appui qui arrive juste après ne relance rien.
+    fn stop_alone(self: &Arc<Self>, guard: std::sync::MutexGuard<'_, Option<ActiveSession>>) {
+        *self.obeyed_at.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(std::time::Instant::now());
+        drop(guard);
+        let _ = self.request_stop();
+    }
+
+    /// L'enregistrement vient de s'arrêter tout seul : l'appui
     /// destiné à l'arrêter ne doit pas en commencer un autre.
     pub fn just_obeyed(&self) -> bool {
         self.obeyed_at.lock().unwrap_or_else(std::sync::PoisonError::into_inner).is_some_and(|t| t.elapsed() < Duration::from_millis(1200))
@@ -1003,9 +1016,13 @@ impl DictationEngine {
                 }
 
                 if me.ordered(sess) {
-                    *me.obeyed_at.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(std::time::Instant::now());
-                    drop(guard);
-                    let _ = me.request_stop();
+                    me.stop_alone(guard);
+                    return;
+                }
+
+                // Introduction : le micro ne reste jamais ouvert, même dans le bruit.
+                if me.rehearsing() && elapsed >= REHEARSAL {
+                    me.stop_alone(guard);
                     return;
                 }
 
@@ -1028,8 +1045,7 @@ impl DictationEngine {
                     && sess.vad_enabled
                     && event == crate::vad::VadEvent::SpeechEnded
                 {
-                    drop(guard);
-                    let _ = me.request_stop();
+                    me.stop_alone(guard);
                     return;
                 }
             })

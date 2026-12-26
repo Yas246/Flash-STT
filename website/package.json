@@ -5,7 +5,8 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "start": "npx serve out"
+    "start": "npx serve out",
+    "deploy:zecreator": "NEXT_PUBLIC_SITE_URL=https://flashstt.zecreator.com next build && wrangler deploy --config wrangler.zecreator.jsonc"
   },
   "dependencies": {
     "next": "^16.5.3",
