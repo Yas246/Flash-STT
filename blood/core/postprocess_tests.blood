@@ -15,3 +15,9 @@ test "hallucinations_are_removed_whatever_the_case" {
     std.test.assert_eq("longueur", clean("İİ Amara.org fin"), "İİ fin")
     std.test.assert_eq("insécable", clean("Ça\u{A0}va\u{202F}?"), "Ça va ?")
 }
+
+test "silence_never_writes_a_broadcast_credit" {
+    std.test.assert_eq("signature", clean("Sous-titrage Société Radio-Canada"), "")
+    std.test.assert_eq("signature seule", clean(" Société Radio-Canada. "), "")
+    std.test.assert_eq("phrase", clean("J'ai rendez-vous à la Société Radio-Canada."), "J'ai rendez-vous à la Société Radio-Canada.")
+}

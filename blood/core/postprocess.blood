@@ -84,7 +84,21 @@ pub fn clean(text: str) -> str {
         if b != ',' && b != '.' && b != '-' { break }
         start += 1
     }
-    flash.core.text.trim(final_text[start..final_text.len()])
+    let said = flash.core.text.trim(final_text[start..final_text.len()])
+    if only_credit(said) { "" } else { move said }
+}
+
+/// Sur le silence, Whisper écrit « Sous-titrage Société Radio-Canada » : une fois
+/// « Sous-titrage » retiré, il ne reste que la signature. Elle n'est jetée que
+/// seule : dans une phrase, c'est quelqu'un qui en parle.
+priv fn only_credit(text: str) -> bool {
+    let end = text.len()
+    while end > 0 {
+        let b = text.byte(end - 1)
+        if b != '.' && b != ' ' && b != '!' { break }
+        end -= 1
+    }
+    std.text.lower(text[0..end]) == "société radio-canada"
 }
 
 priv fn same(words: Vec<str>, a: u64, b: u64, n: u64) -> bool {

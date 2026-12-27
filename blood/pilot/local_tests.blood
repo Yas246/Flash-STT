@@ -1,0 +1,60 @@
+namespace flash.pilot.local
+
+test "shape_offers_only_what_is_on_screen" {
+    let apps: Vec<str> = ["Mail", "Notes \"x\""]
+    let none: Vec<str> = []
+    let bare = shape(none, flash.pilot.View {})
+    assert bare.starts_with(r#"{"type":"object","properties":{"reflexion":{"type":"string","maxLength":220},"tout_est_fait":{"type":"boolean"},"action":{"anyOf":[{"type":"object","properties":{"geste":{"const":"touche"},"nom":{"enum":["entree","tab","espace","effacer","haut","bas","gauche","droite","page_bas","page_haut","tout_selectionner","copier","coller","annuler","nouveau","chercher","nouvel_onglet"]}},"required":["geste","nom"],"additionalProperties":false},"#)
+    assert bare.ends_with(r#"]}},"required":["reflexion","tout_est_fait","action"],"additionalProperties":false}"#)
+    assert !bare.contains("cliquer") && !bare.contains("ecrire") && !bare.contains("ouvrir")
+    let full = shape(apps, flash.pilot.View { clicks: [1u64, 2u64], fields: [3u64] })
+    assert full.contains(r#"{"geste":{"const":"ouvrir"},"app":{"enum":["Mail","Notes \"x\""]}},"required":["geste","app"]"#)
+    assert full.contains(r#"{"geste":{"const":"cliquer"},"numero":{"enum":[1,2]}},"required":["geste","numero"]"#)
+    assert full.contains(r#"{"geste":{"const":"ecrire"},"numero":{"enum":[3]},"texte":{"type":"string","maxLength":600}},"required":["geste","numero","texte"]"#)
+}
+
+test "the_body_keeps_the_measured_order" {
+    assert body("s", "u\n\"é\"", "{}") == r#"{"chat_template_kwargs":{"enable_thinking":false},"max_tokens":500,"messages":[{"content":"s","role":"system"},{"content":"u\n\"é\"","role":"user"}],"response_format":{"json_schema":{"name":"geste","schema":{},"strict":true},"type":"json_schema"},"temperature":0}"#
+    assert quoted("a\u{1b}\t\\") == r#""a\u001b\t\\""#
+}
+
+test "a_reply_is_read_whole_or_refused" {
+    let head = read_head("HTTP/1.1 503 Loading\r\nContent-Length: 12\r\nTransfer-Encoding: chunked")
+    assert head.status == 503 && head.chunked && head.length == Option<u64>.Some(12)
+    assert dechunk("2\r\nab\r\n2\r\né\r\n0\r\n\r\n") == "abé"
+}
+
+priv fn serve_once(listener: std.os.Fd) needs { std.sys.Net } fails { std.sys.IoError } {
+    let fd = std.sys.Net.accept(listener)?
+    defer std.sys.Net.close_quiet(move fd)
+    let seen = std.bytes.Bytes.new()
+    loop {
+        let n = std.sys.Net.recv_upto(fd, mut seen, 4096)?
+        if n == 0 || (head_end(seen).is_some() && seen.view_of()[seen.len() - 1] == '}') { break }
+    }
+    std.sys.Net.send(fd, "HTTP/1.1 200 OK\r\nContent-Length: 5\r\n\r\n{\"é\"}")?
+}
+
+test "the_server_answers_over_plain_http" {
+    provide { std.tasks.PoolTasks, std.sys.Net.Live, std.sys.Clock.Live } {
+        let listener = std.sys.Net.listen(std.sys.SocketAddr.localhost(0), std.sys.ListenOptions {})?
+        defer std.sys.Net.close_quiet(move listener)
+        let port = std.sys.Net.local_port(listener)?
+        let quit = std.sync.Shared.new_atomic<bool>(false)
+        defer std.sync.Shared.release_atomic(move quit)
+        scope {
+            let served = fork {
+                let _ = try serve_once(listener)
+            }
+            let answer = try http(port, "POST", "/v1/chat/completions", "k", "{}", 5, quit)
+            served.join_ok()
+            match answer {
+                .Ok(a) => {
+                    assert a.0 == 200
+                    assert a.1 == "{\"é\""
+                }
+                .Err(_) => assert false,
+            }
+        }
+    }
+}

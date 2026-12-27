@@ -1,0 +1,63 @@
+namespace flash.pilot.talk
+
+priv const LATE: Option<bool> = .Some(true)
+
+test "a_yes_only_answers_a_question" {
+    assert hear("C'est d'accord.", LATE, true) == Said.Yes
+    assert hear("Oui, je confirme !", LATE, true) == Said.Yes
+    assert hear("Je confirme.", .None, true) == Said.Nothing
+    // Ce que Whisper écrit pour « hum », « Louis » ou « oui, vas-y ».
+    for unsure in ["Oui.", "Oui, my break.", "Vas-y !", "D'accord."] {
+        assert hear(unsure, LATE, true) == Said.Nothing
+    }
+    for other in ["Ce n'est pas d'accord", "C'est pas d'accord", "Je ne confirme pas", "J'ai accepté"] {
+        assert hear(other, LATE, true) != Said.Yes
+    }
+    assert hear("Vas-y.", .None, false) == Said.Nothing
+    // Dit avant que la question ne soit à l'écran.
+    assert hear("Je confirme.", .Some(false), true) == Said.Nothing
+    // Une phrase qui contient oui n'est pas un accord.
+    assert hear("Oui mais dis plutôt quinze minutes", LATE, true) is .Instead(_)
+}
+
+test "a_no_is_heard_at_once" {
+    assert hear("Non.", .Some(false), true) == Said.No
+    assert hear("Non, dis plutôt demain", LATE, true) == Said.Instead("Non, dis plutôt demain")
+    assert hear("Non, c'est pas d'accord.", LATE, true) == Said.No
+    assert hear("Stop !", LATE, true) == Said.Stop
+    assert hear("Attends.", .None, true) == Said.Stop
+    assert hear("Stop", .None, false) == Said.Nothing
+}
+
+test "talking_over_its_work_is_not_an_order" {
+    assert hear("Mais qu'est-ce qu'il fait là", .None, true) == Said.Nothing
+    assert hear("Ouvre Telegram", .None, true) == Said.Nothing
+    assert hear("Ensuite, ouvre l'app Notes.", .None, true) == Said.Then("ouvre l'app Notes.")
+    assert hear("Ensuite", .None, true) == Said.Nothing
+    assert hear("Ouvre Telegram", .None, false) == Said.Ask("Ouvre Telegram")
+}
+
+test "noise_is_not_a_request" {
+    for noise in ["", " ", "Hum.", "Voilà.", "..."] {
+        assert hear(noise, .None, false) == Said.Nothing
+    }
+    assert hear("C'est tout, merci.", .None, false) == Said.End
+    assert hear("Et à Maman aussi", .None, false) == Said.Ask("Et à Maman aussi")
+}
+
+test "requests_wait_their_turn_and_leave_with_the_talk" {
+    provide { std.sys.Clock.Live } {
+        let t = Talk.new()
+        let first = t.open()
+        assert t.is(first) && !t.quiet()
+        t.later("un")
+        t.later("deux")
+        assert t.next() == Option<str>.Some("un")
+        let once = t.close()
+        let twice = t.close()
+        assert once && !twice
+        assert t.next() == Option<str>.None
+        let second = t.open()
+        assert !t.is(first) && t.is(second)
+    }
+}
