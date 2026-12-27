@@ -21,6 +21,8 @@ pub struct Welcome {
     pub choosing: bool = false
     /// Horloge de l'app à l'ouverture du micro.
     pub listening: Option<u64> = Option.None
+    /// macOS refuse le micro : rien ne sera entendu tant que ça dure.
+    pub refused: bool = false
     pub voiced: bool = false
     pub heard: bool = false
     pub presses: u8 = 0
@@ -197,6 +199,19 @@ fn Ui.listen(mut ui: Ui) {
     ui.emit(Effect.RestartProbe)
 }
 
+/// Le micro n'a pas pu s'ouvrir. Vrai si l'introduction le montre elle-même.
+pub fn Ui.on_refused(mut ui: Ui, why: str) -> bool {
+    if why != flash.core.MIC_REFUSED || !same_step(ui.step(), Option.Some(Step.Mic)) { return false }
+    ui.learn { mut w => w.refused = true }
+    true
+}
+
+/// Le micro livre quelque chose : l'accord est là.
+pub fn Ui.on_accepted(mut ui: Ui) {
+    let .Some(w) = ui.welcome else { return }
+    if w.refused { ui.learn { mut w => w.refused = false } }
+}
+
 /// Le stylo vient d'écrire une boucle de plus.
 pub fn Ui.on_voice(mut ui: Ui) {
     if same_step(ui.step(), Option.Some(Step.Mic)) && ui.probe.voiced() >= VOICED {
@@ -245,8 +260,9 @@ pub fn Ui.tick_welcome(mut ui: Ui) {
     let ms = std.num.max<u64>(ui.now_ms, since) - since
     let secs = ms / 1000
     // Accord donné après l'ouverture : certains micros restent muets
-    // jusqu'à ce qu'on les rouvre.
-    if ui.probing && secs > 0 && secs % 4 == 0 && ui.probe.is_flat_line() { ui.emit(Effect.RestartProbe) }
+    // jusqu'à ce qu'on les rouvre. Après un refus aussi, la suite arrive toute
+    // seule dès que l'accord est donné.
+    if ui.probing && secs > 0 && secs % 4 == 0 && (w.refused || ui.probe.is_flat_line()) { ui.emit(Effect.RestartProbe) }
     if ms > DEAF_MS && ui.devices.is_empty() { ui.emit(Effect.LoadDevices) }
 }
 

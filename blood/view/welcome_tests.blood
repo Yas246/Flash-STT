@@ -166,3 +166,40 @@ test "the_introduction_takes_a_new_shortcut" {
     }
     assert at_step(s, .Key)
 }
+
+priv fn reopens(fx: Vec<flash.view.Effect>) -> bool {
+    for e in fx {
+        if e is .RestartProbe { return true }
+    }
+    false
+}
+
+priv fn refused(s: flash.view.Ui) -> bool {
+    match s.welcome {
+        .Some(w) => w.refused
+        .None => false
+    }
+}
+
+/// Le 2026-12-27, le micro était coupé dans les Réglages et la page disait
+/// « Je n'entends rien » : elle dit le refus, puis repart toute seule.
+test "a_refused_microphone_is_named_and_recovers" {
+    let s = demo("welcome-hello", "cahier", "light")
+    s.probing = true
+    let _ = flash.view.update(mut s, .ProbeFailed(flash.core.MIC_REFUSED.clone()))
+    assert at_step(s, .Mic) && refused(s)
+    // Dit par la page, pas en plus par un message qui passe, et on réessaie.
+    assert s.toast is .None && s.probing
+    let again = false
+    for _ in 0..4 {
+        s.now_ms += 1000u64
+        s.tick_welcome()
+        if reopens(s.take_effects()) { again = true }
+    }
+    assert again
+    let _ = flash.view.update(mut s, .ProbeLevel(0.0))
+    assert !refused(s)
+    // Un autre échec garde son message.
+    let _ = flash.view.update(mut s, .ProbeFailed("Aucun micro détecté"))
+    assert !refused(s) && s.toast is .Some(_) && !s.probing
+}

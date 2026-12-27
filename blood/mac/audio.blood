@@ -15,6 +15,10 @@ pub fn mic_permission() -> MicPermission needs { flash.mac.Mac } {
     }
 }
 
+/// La personne (ou son Mac) a dit non. « Pas encore demandé » n'est pas un
+/// refus : ouvrir le micro pose alors la question.
+pub fn MicPermission.refused(p: MicPermission) -> bool { p == .Denied || p == .Restricted }
+
 priv fn lines_of(text: str) -> Vec<str> {
     let found: Vec<str> = []
     for line in text.lines() {
@@ -143,6 +147,7 @@ priv fn opened(handle: u64, rate: u32) -> AudioCapture {
 
 /// Ouvre le micro par défaut (`""`) ou celui de ce nom.
 pub fn AudioCapture.start(device_name: str) -> AudioCapture needs { flash.mac.Mac } fails { flash.mac.Failed } {
+    if mic_permission().refused() { fail flash.mac.Failed { why: flash.core.MIC_REFUSED.clone() } }
     let rate: Vec<u32> = Vec.filled(1, 0u32)
     let error: Vec<i32> = Vec.filled(2, 0i32)
     let name = std.bytes.of_str(device_name)

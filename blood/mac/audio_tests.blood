@@ -138,6 +138,14 @@ test "le tampon plein compte ce qu'il perd au lieu d'ecraser" {
     }
 }
 
+// Le 2026-12-27 : accord retiré dans les Réglages, macOS livrait du silence et
+// l'app répétait « Je n'entends rien ».
+test "un micro refusé n'est pas un micro muet" {
+    assert MicPermission.Denied.refused() && MicPermission.Restricted.refused()
+    // Pas encore demandé : ouvrir le micro pose la question.
+    assert !MicPermission.NotDetermined.refused() && !MicPermission.Authorized.refused()
+}
+
 test "les micros se listent sans rien demander" {
     provide { flash.mac.Mac } {
         let _ = mic_permission()

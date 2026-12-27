@@ -3,14 +3,14 @@
 namespace flash.view.tests
 
 /// Les scènes dont la page est portée. Les autres s'ajoutent avec leur page.
-priv const DONE: [str; 60] = [
+priv const DONE: [str; 61] = [
     "home", "fresh", "drop", "long", "recording", "preview", "meter", "writing", "paused", "first", "downloading",
     "file", "file-failed", "history", "history-empty", "history-full", "history-open", "history-link",
     "history-delete", "history-search", "history-none", "clear", "sessions", "session", "session-start",
     "session-stopping", "session-voices", "session-unsaved", "session-done", "session-past", "sessions-empty",
     "models", "models-search", "models-empty", "models-first", "models-gone",
     "hotkeys", "mic", "insertion", "pilot", "sounds", "look", "system", "vad", "help",
-    "welcome-look", "welcome", "welcome-models", "welcome-mic", "welcome-hello", "welcome-deaf", "welcome-key",
+    "welcome-look", "welcome", "welcome-models", "welcome-mic", "welcome-hello", "welcome-deaf", "welcome-refused", "welcome-key",
     "welcome-type", "welcome-drag", "welcome-wait", "welcome-say", "welcome-said", "welcome-order", "welcome-start",
     "welcome-end",
 ]

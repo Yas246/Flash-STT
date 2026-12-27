@@ -930,10 +930,15 @@ fn Ui.receive(mut ui: Ui, move msg: Msg) {
         }
         .Level(v) => ui.level = louder(ui.level, v),
         .SessionLevel(v) => ui.level = louder(ui.level, v),
-        .ProbeLevel(v) => ui.probe_level = louder(ui.probe_level, v),
+        .ProbeLevel(v) => {
+            ui.probe_level = louder(ui.probe_level, v)
+            ui.on_accepted()
+        }
         .ProbeFailed(why) => {
-            ui.probing = false
-            ui.say_bad(why)
+            if !ui.on_refused(why) {
+                ui.probing = false
+                ui.say_bad(why)
+            }
         }
         .Done(text) => {
             ui.preview = ""

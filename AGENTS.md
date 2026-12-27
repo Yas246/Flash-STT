@@ -187,6 +187,10 @@ et n'utilisent pas de tiret cadratin.
 - **Sur Mac, aucun dossier ne finit en `.app`** (2026-12-26). Les données étaient
   dans `com.flashstt.app` : macOS y voyait une application, et la personne voyait
   deux Flash STT. Le dossier s'appelle « Flash STT », renommé au premier lancement.
+- **Un micro refusé se dit** (2026-12-27) : quand l'accord manque, macOS n'échoue pas,
+  il livre du silence. `AudioCapture.start` lit l'accord et refuse avec
+  `core.MIC_REFUSED` ; l'introduction le nomme et ouvre la bonne liste. Ne jamais
+  répondre « Je n'entends rien » à un refus.
 - **Sessions sur Mac** : micro seulement, le son de l'ordinateur n'est pas capté.
 
 ## Vérifier

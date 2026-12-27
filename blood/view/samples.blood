@@ -9,9 +9,9 @@ const NOW: u64 = 1_000_000
 const TYPING_BLOCKED: str = "Texte copié. Pour qu'il s'écrive tout seul, autorise Flash STT dans Réglages Système > Confidentialité et sécurité > Accessibilité."
 
 /// Les scènes, dans l'ordre.
-pub const SCENES: [str; 59] = [
+pub const SCENES: [str; 60] = [
     "home", "fresh", "drop", "long", "recording", "preview", "meter", "writing", "paused", "first", "downloading",
-    "welcome-look", "welcome", "welcome-models", "welcome-mic", "welcome-hello", "welcome-deaf", "welcome-key",
+    "welcome-look", "welcome", "welcome-models", "welcome-mic", "welcome-hello", "welcome-deaf", "welcome-refused", "welcome-key",
     "welcome-type", "welcome-drag", "welcome-wait", "welcome-say", "welcome-said", "welcome-order", "welcome-start",
     "welcome-end", "file", "file-failed", "history", "history-empty", "history-full", "history-open", "history-link",
     "history-delete", "history-search", "history-none", "clear", "sessions", "session", "session-start",
@@ -71,6 +71,11 @@ pub fn scene(name: str, look: str, theme: str, accent: str) -> Option<flash.view
         "welcome-deaf" => {
             downloading(mut s)
             s.welcome = .Some(flash.view.Welcome { looked: true, begun: true, listening: .Some(NOW - 9000u64) })
+        }
+        "welcome-refused" => {
+            downloading(mut s)
+            s.probing = true
+            s.welcome = .Some(flash.view.Welcome { looked: true, begun: true, listening: .Some(NOW - 3000u64), refused: true })
         }
         "welcome-key" => {
             downloading(mut s)

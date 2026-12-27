@@ -378,7 +378,7 @@ fn current(mut v: ui.View<flash.view.Msg>, s: flash.view.Ui, w: flash.view.Welco
     let speaking = s.state == .Recording || s.state == .Transcribing
     let width = l.width - l.pad() * 2.0
     let said = words(s, w, now)
-    if now == .Mic && w.listening is .Some(_) {
+    if now == .Mic && w.listening is .Some(_) && !w.refused {
         flash.view.stage.write(mut v, "live", written_line(s, l, .Recording, said, width, u, lines), s.probe)
         return
     }
@@ -411,6 +411,7 @@ fn words(s: flash.view.Ui, w: flash.view.Welcome, now: flash.view.Step) -> str {
         .Look => "Choisis ton apparence."
         .Model => "Parle, ton Mac le fait."
         .Mic => if w.voiced { "Je t'entends." }
+            else if w.refused { "Ton Mac me refuse le micro." }
             else if w.listening is .Some(_) { "Dis bonjour." }
             else { "D'abord, il faut que je t'entende." }
         .Key => if w.presses > 0u8 {
@@ -456,7 +457,7 @@ fn field(mut v: ui.View<flash.view.Msg>, s: flash.view.Ui, w: flash.view.Welcome
     let lines: u64 = if now == .Say { 2u64 } else { 1u64 }
     let speaking = s.state == .Recording || s.state == .Transcribing
     let rehearsing = now == .Say || now == .Order
-    let listening = now == .Mic && w.listening is .Some(_)
+    let listening = now == .Mic && w.listening is .Some(_) && !w.refused
     if !listening && !rehearsing { return }
     if now == .Say && w.said is .None && !s.model_ready() {
         let .Some(i) = s.arriving() else { return }
@@ -679,6 +680,8 @@ fn about_text(s: flash.view.Ui, w: flash.view.Welcome, now: flash.view.Step) -> 
         }
         .Mic => if w.listening is .None {
             "Ton Mac va te demander l'accès au micro. Flash STT n'écoute que quand tu le lui demandes."
+        } else if w.refused {
+            "Active Flash STT dans la liste Micro des réglages. Si ton Mac propose de rouvrir l'app, accepte."
         } else if deaf(s, w) {
             "Je n'entends rien pour l'instant. Essaie un autre micro, ou vérifie que Flash STT a le droit de l'utiliser."
         } else {
@@ -768,6 +771,8 @@ fn acts(mut v: ui.View<flash.view.Msg>, s: flash.view.Ui, w: flash.view.Welcome,
         }
         .Mic => if w.listening is .None {
             row(mut v) { mut v => primary(mut v, l, "Ouvrir le micro", .Welcome(.Listen)) }
+        } else if w.refused {
+            row(mut v) { mut v => primary(mut v, l, "Ouvrir les réglages du micro", .Welcome(.MicSettings)) }
         } else if deaf(s, w) {
             let options: Vec<flash.view.kit.Opt> = [flash.view.kit.opt("", "Celui du système")]
             for d in s.devices { options.push(flash.view.kit.opt(d, d)) }
