@@ -16,16 +16,24 @@ et n'utilisent pas de tiret cadratin.
 - **La page du site doit être simple et comprise par tous ceux qui y arrivent**
   (2026-12-27) : on y parle à quelqu'un qui ne sait pas ce qu'est un modèle.
   Une seule idée : la voix est un trait qui sort d'une bouche, écrit la demande,
-  entre dans le Mac et entoure ce que l'app touche. Six parties, un seul bouton,
+  entre dans l'écran et entoure ce que l'app touche. Six parties, un seul bouton,
   un aplat de couleur par partie. La cursive n'y sert qu'à ce qu'on dit à voix
   haute ; le reste est en Gabarito et Figtree (2026-12-27).
 - **La démonstration du site ne ment pas** : elle se dit accélérée, et « Refuser »
-  montre un message qui ne part pas. Aucun script, sauf le bouton « Copier ».
-  `engineIncluded` dans `site.ts` enlève l'étape du Terminal : à passer à `true` en
-  publiant la première version 0.4.
+  montre un message qui ne part pas. Aucun script.
+- **Le site vend, il ne liste pas les limites** (Alade, 2026-12-27) : « You oversell and
+  you will meet the expectation of the market. » Pas de score d'essai, de prérequis ni de
+  section sur ce qui manque. On dit fort ce que l'app fait ; on n'écrit pas qu'elle fait
+  ce qu'elle ne fait pas : la case Windows dit « La dictée », la case Linux « Bientôt ».
+- **Le site ne parle pas du Mac** (Alade, 2026-12-27) : « we can't mentioned Mac because
+  it's available on all system ». On y dit « ton ordi », « ton ordinateur ». Les systèmes
+  ne sont nommés qu'au téléchargement et dans la réponse sur l'ouverture bloquée.
+- **Rien de technique à faire, tout se clique** (Alade, 2026-12-27) : « They are not an
+  engineer. » Ni commande, ni Terminal, ni nom de modèle, sur le site comme dans
+  l'introduction. Ce qu'il faut installer, l'introduction l'installe.
 - **Le site montre le pilotage, pas la dictée** (2026-12-26). « Ce n'est pas une app
-  de dictée » : l'ouverture, la démonstration et l'image de partage montrent un Mac
-  qui obéit. La dictée n'a qu'une réponse dans les questions. Le site est en Astro.
+  de dictée » : l'ouverture, la démonstration et l'image de partage montrent un
+  ordinateur qui obéit. La dictée n'a qu'une réponse dans les questions. Le site est en Astro.
 - **L'app passe en Blood** (2026-12-26), le langage d'Anomaly (blood-lang.org). Le
   portage est dans `blood/`, un paquet par domaine (`core`, `mac`, `speech`, `engine`,
   `pilot`, `view`, `app`), compilateur fixé à 0.0.24 dans `workspace.blood`. L'app Rust
@@ -112,8 +120,9 @@ et n'utilisent pas de tiret cadratin.
   phrase doit être exactement un accord, et le micro s'être ouvert après la question.
   Aucun modèle n'en décide. Pendant le pilotage, aucun ordre direct ne
   s'exécute : « entrée » passerait à côté du garde-fou.
-- **Le site et le README parlent encore de la 0.3.1** : elle n'a pas la
-  conversation. Change-les en publiant la version qui l'a, pas avant.
+- **Le site et le README donnent encore la 0.3.1** : elle n'a pas la conversation et
+  demande `brew install llama.cpp` pour agir. Le lien dans `site.ts` et le README
+  changent en publiant une 0.4, pas avant.
 - **Une phrase n'est pas un ordre tant qu'on ne l'a pas décidé** (2026-12-26).
   Le micro entend tout. Sans tri, « Non, pas ça » renvoyait le message d'avant.
   `local::meant` tranche avant tout geste, et dans le doute ne fait rien ; un
@@ -171,7 +180,7 @@ et n'utilisent pas de tiret cadratin.
   défaut (« Laisser un agent piloter »). Lancé par l'app, l'agent n'a que nos
   outils. Avec lui, le texte à l'écran quitte le Mac : les Réglages le disent.
 - **L'apparence se choisit** (2026-12-26). Le cahier ne plaira pas à tout le
-  monde : la première question de l'introduction est « quelle apparence ? ». La
+  monde : l'introduction demande « quelle apparence ? », juste après « Commencer ». La
   structure des pages est la même partout, professionnelle ; une apparence ne
   change que les écritures, les couleurs, les surfaces et le dessin de la voix. `theme::Style` : Cahier (par défaut,
   en premier), Net, Contraste.
@@ -182,8 +191,12 @@ et n'utilisent pas de tiret cadratin.
   principal noir ou blanc, la couleur pour les petits signaux seulement. La bande
   y est toujours sombre et la voix y est un champ de points. En bas de la
   navigation, sa signature : filet, version, « Quitter », « Fait avec Rune ».
-- **L'introduction avance par des actes** (2026-12-26) : apparence, modèle, micro,
-  raccourci, autorisation, première phrase, premier ordre, démarrage. Une étape finit quand
+- **Un clic apporte tout** (2026-12-27) : « Commencer », sur la première page, télécharge
+  la voix puis le modèle qui agit (3,3 Go), pendant qu'on règle le reste. Avant, le second
+  se cherchait dans les Réglages. La dernière page ne dit « C'est à toi » que si l'app
+  peut agir ; fermée avant, la page Dictée garde « Terminer l'installation ».
+- **L'introduction avance par des actes** (2026-12-26) : installation, apparence, micro,
+  raccourci, autorisation, premier ordre, démarrage. Une étape finit quand
   la chose est vraiment faite, pas quand on clique « suivant ». Réglages > Aide et
   données permet de la revoir.
 - **La fin de l'introduction ne bouge pas** (2026-12-26). À partir de la première
@@ -225,7 +238,7 @@ et n'utilisent pas de tiret cadratin.
   répondre « Je n'entends rien » à un refus.
 - **`Ui.listens()` dit seul si un micro se dessine** (2026-12-27) : l'app tenait son
   propre état, l'introduction ouvrait le micro sans faire battre la page, et
-  personne ne passait l'étape « Micro ». Le scénario `intro look`, `intro begin`,
+  personne ne passait l'étape « Micro ». Le scénario `intro begin`, `intro look`,
   `intro listen`, `say f.wav`, `intro step` doit finir à `Step.Key` : à rejouer
   sur l'app empaquetée après toute retouche du micro ou de l'introduction.
 - **Sessions sur Mac** : micro seulement, le son de l'ordinateur n'est pas capté.
@@ -245,8 +258,8 @@ retouche de la consigne, des gestes ou du modèle.
 retouche visuelle, regarde vraiment l'écran (`--snap`, voir le README) en clair,
 en sombre et en 680 x 520.
 
-`website/src/site.ts` porte la version et la taille du fichier réellement servi :
-à changer au moment où l'installeur change, pas avant. Le site n'a plus de
+`website/src/site.ts` porte les liens des fichiers réellement servis : à changer au
+moment où l'installeur change, pas avant. Le site n'a plus de
 captures : tout y est dessiné. Les icônes se refont avec `node icons.mjs`. Avant de
 pousser le site : `npm run lint`, `npm run typecheck`, `npm run build` dans `website/`.
 

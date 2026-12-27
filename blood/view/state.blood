@@ -127,6 +127,10 @@ pub struct Ui {
     pub diarize_ready: bool = false
     /// Le modèle de pilotage est sur la machine.
     pub pilot_ready: bool = false
+    /// « Commencer » a été cliqué : les fichiers se suivent sans rien redemander.
+    pub setting_up: bool = false
+    /// Octets des fichiers déjà arrivés depuis ce clic.
+    pub got: u64 = 0
     /// Triés par `id`.
     pub downloads: Vec<Download>
     /// La recherche Hugging Face est-elle dépliée ?
@@ -214,6 +218,8 @@ pub enum Msg {
     SetModel(str)
     /// Liste de la page Dictée : un modèle, ou « Autres modèles… ».
     PickModel(str)
+    /// « Terminer l'installation » : ce qui manque pour agir.
+    FinishSetup
     Download { repo: str, id: str }
     PauseDownload
     CancelDownload(str)
@@ -825,6 +831,7 @@ fn Ui.receive(mut ui: Ui, move msg: Msg) {
             if id == flash.view.home.MORE { ui.go(.Models) } else { ui.emit(Effect.SetModel(move id)) }
         }
         .Download { repo, id } => ui.download(repo, id),
+        .FinishSetup => ui.fetch_head(),
         .PauseDownload => ui.emit(Effect.PauseDownload),
         .CancelDownload(id) => ui.cancel_download(id),
         .ShowHf(on) => ui.hf_shown = on,
@@ -1142,7 +1149,13 @@ fn Ui.confirmed(mut ui: Ui) {
 }
 
 fn Ui.downloaded(mut ui: Ui, id: str) {
+    if ui.download_of(id) is .Some(i) { ui.got += ui.downloads[i].total }
     ui.drop_download(id)
+    if id == flash.view.catalog.PILOT_FILE {
+        ui.setting_up = false
+    } else if ui.setting_up && flash.view.catalog.writes_voice(id) {
+        ui.fetch_head()
+    }
     ui.refresh_models()
     ui.teach()
     // Dans l'introduction, la coche dans la marge suffit.
@@ -1150,7 +1163,7 @@ fn Ui.downloaded(mut ui: Ui, id: str) {
     let name = if id == flash.view.catalog.DIARIZE_FILE {
         "Le modèle d'intervenants"
     } else if id == flash.view.catalog.PILOT_FILE {
-        "Le modèle de pilotage"
+        "Tout"
     } else {
         ui.model_name(id)
     }

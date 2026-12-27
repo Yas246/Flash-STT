@@ -221,3 +221,55 @@ test "a_voice_moves_the_introduction_past_the_microphone" {
     // Le micro se referme avec l'étape.
     assert !s.listens()
 }
+
+/// Le fichier demandé, s'il y en a un.
+priv fn asked_for(fx: Vec<flash.view.Effect>) -> str {
+    for e in fx {
+        if e is .Download { id, .. } { return id.clone() }
+    }
+    ""
+}
+
+/// « They should go through everything that they need to do » (Alade,
+/// 2026-12-27) : un clic, et l'app a tout ce qu'il faut pour agir.
+test "one_click_brings_everything_the_app_needs_to_act" {
+    let head = flash.view.catalog.PILOT_FILE
+    let voice = flash.view.catalog.SUGGESTED[0]
+    let s = demo("welcome", "cahier", "light")
+    assert at_step(s, .Model) && s.lacks_head()
+    assert asked_for(flash.view.update(mut s, .Welcome(.Begin))) == voice
+    let _ = flash.view.update(mut s, .DownloadStarted { repo: "r", id: voice.clone() })
+    let _ = flash.view.update(mut s, .Progress { id: voice.clone(), done: 500_000_000u64, total: 574_000_000u64 })
+    let .Some(before) = s.setup() else { assert false; return }
+    // Les deux fichiers comptent ensemble : le premier presque fini n'est pas la fin.
+    assert before.share() < 0.2
+    // La voix arrivée, l'autre fichier part sans rien redemander.
+    assert asked_for(flash.view.update(mut s, .Downloaded(voice.clone()))) == head
+    let _ = flash.view.update(mut s, .DownloadStarted { repo: "r", id: head.clone() })
+    let .Some(after) = s.setup() else { assert false; return }
+    assert after.share() > before.share() && after.share() < 0.2
+    let _ = flash.view.update(mut s, .Downloaded(head.clone()))
+    assert asked_for(flash.view.update(mut s, .PilotReady(true))) == "" && s.setup() is .None && !s.lacks_head()
+}
+
+/// La voix déjà là, le clic va droit à ce qui manque ; un agent s'en passe.
+test "one_click_only_fetches_what_is_missing" {
+    let s = demo("unfinished", "net", "light")
+    s.welcome = .Some(flash.view.Welcome {})
+    assert asked_for(flash.view.update(mut s, .Welcome(.Begin))) == flash.view.catalog.PILOT_FILE
+    let other = demo("unfinished", "net", "light")
+    other.s.pilot_brain = "claude"
+    other.welcome = .Some(flash.view.Welcome {})
+    assert asked_for(flash.view.update(mut other, .Welcome(.Begin))) == "" && !other.lacks_head()
+}
+
+/// Fermée avant la fin, l'introduction laisse un bouton sur la page d'accueil.
+test "an_unfinished_installation_is_one_click_away" {
+    let s = demo("unfinished", "cahier", "light")
+    let sc = open(s, 1040.0, 720.0)
+    assert at(sc, "finish") is .Some(_)
+    assert asked_for(flash.view.update(mut s, .FinishSetup)) == flash.view.catalog.PILOT_FILE
+    // En route, un second clic n'en lance pas un autre.
+    let going = demo("finishing", "cahier", "light")
+    assert asked_for(flash.view.update(mut going, .FinishSetup)) == ""
+}

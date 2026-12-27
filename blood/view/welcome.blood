@@ -8,7 +8,7 @@ const VOICED: u64 = 3
 pub const DEAF_MS: u64 = 6000
 
 @derive(Copy, Eq, Show)
-pub enum Step { Look, Model, Mic, Key, Type, Say, Order, Start, End }
+pub enum Step { Model, Look, Mic, Key, Type, Say, Order, Start, End }
 
 /// Ce que la personne a déjà fait. L'étape s'en déduit, elle n'est pas
 /// enregistrée : on ne peut pas être « à l'étape 4 » sans micro.
@@ -17,8 +17,6 @@ pub struct Welcome {
     /// L'apparence a été choisie, même si c'est celle de départ.
     pub looked: bool = false
     pub begun: bool = false
-    /// La liste des modèles est ouverte.
-    pub choosing: bool = false
     /// Horloge de l'app à l'ouverture du micro.
     pub listening: Option<u64> = Option.None
     /// macOS refuse le micro : rien ne sera entendu tant que ça dure.
@@ -47,9 +45,8 @@ pub struct Welcome {
 pub enum WelcomeMsg {
     /// « Continuer » sous les apparences.
     Looked
-    /// « Commencer » ou « Télécharger et commencer ».
+    /// « Commencer » : tout ce qui manque se télécharge.
     Begin
-    Choosing
     Listen
     /// Autre micro pendant qu'on écoute.
     Device(str)
@@ -79,10 +76,11 @@ pub enum WelcomeMsg {
 pub fn Ui.step(ui: Ui) -> Option<Step> {
     let .Some(w) = ui.welcome else { return Option.None }
     let coming = ui.arriving().is_some()
-    Option.Some(if !w.looked {
-        Step.Look
-    } else if !((ui.model_ready() && w.begun) || coming) {
+    Option.Some(if !((ui.model_ready() && w.begun) || coming) {
+        // En premier : le reste se règle pendant que tout se télécharge.
         Step.Model
+    } else if !w.looked {
+        Step.Look
     } else if !w.heard {
         Step.Mic
     } else if w.presses < 2 && !w.no_key {
@@ -107,6 +105,47 @@ pub fn Ui.arriving(ui: Ui) -> Option<u64> {
         if flash.view.catalog.writes_voice(ui.downloads[i].id) { return Option.Some(i) }
     }
     Option.None
+}
+
+/// Il manque le modèle qui choisit où cliquer. Un agent choisi à sa place s'en
+/// passe.
+pub fn Ui.lacks_head(ui: Ui) -> bool { ui.s.pilot_brain == "local" && !ui.pilot_ready }
+
+/// Va chercher ce modèle, s'il manque. Un seul téléchargement à la fois.
+pub fn Ui.fetch_head(mut ui: Ui) {
+    if !ui.lacks_head() { return }
+    for d in ui.downloads {
+        if !d.paused { return }
+    }
+    ui.download(flash.view.catalog.PILOT_REPO, flash.view.catalog.PILOT_FILE)
+}
+
+/// Où en est l'installation, tous fichiers confondus.
+@derive(Copy)
+pub struct Setup {
+    pub done: u64
+    pub total: u64
+    pub paused: bool
+}
+
+pub fn Setup.share(p: Setup) -> f32 {
+    if p.total == 0 { return 0.0 }
+    std.num.min<f32>(p.done.to_f32() / p.total.to_f32(), 1.0)
+}
+
+pub fn Setup.left_mb(p: Setup) -> u64 { if p.total > p.done { (p.total - p.done) / 1000000 } else { 0 } }
+
+/// `.None` : rien n'est en route.
+pub fn Ui.setup(ui: Ui) -> Option<Setup> {
+    let head = flash.view.catalog.PILOT_SIZE_MB * 1000000
+    let voice = ui.arriving()
+    let at = if voice is .Some(_) { voice } else { ui.download_of(flash.view.catalog.PILOT_FILE) }
+    let .Some(i) = at else { return Option.None }
+    let d = ui.downloads[i]
+    let size = if d.total > 0 || voice is .Some(_) { d.total } else { head }
+    // L'autre fichier suit : il compte dès maintenant, la part ne recule pas.
+    let next = if voice is .Some(_) && ui.setting_up && ui.lacks_head() { head } else { 0 }
+    Option.Some(Setup { done: ui.got + d.done, total: ui.got + size + next, paused: d.paused })
 }
 
 /// Dit au raccourci ce qu'il doit faire à cette étape.
@@ -278,6 +317,9 @@ pub fn Ui.at_hand(ui: Ui) -> Option<str> {
 }
 
 fn Ui.begin(mut ui: Ui) {
+    ui.setting_up = true
+    ui.got = 0
+    if ui.model_ready() || ui.at_hand() is .Some(_) { ui.fetch_head() }
     if !ui.model_ready() {
         // Un modèle déjà sur la machine évite le téléchargement.
         if ui.at_hand() is .Some(id) {
@@ -307,7 +349,6 @@ fn Ui.welcome_msg(mut ui: Ui, move m: WelcomeMsg) {
     match move m {
         .Looked => ui.learn { mut w => w.looked = true },
         .Begin => ui.begin(),
-        .Choosing => ui.learn { mut w => w.choosing = !w.choosing },
         .Listen => ui.listen(),
         .Device(id) => {
             ui.select = Option.None

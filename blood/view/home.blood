@@ -43,6 +43,7 @@ fn body(mut v: ui.View<flash.view.Msg>, s: flash.view.Ui, l: flash.view.kit.Look
     let to = std.num.min<u64>(s.history.len(), from + take)
     let top: f32 = if l.t.ruled() { 8.0 } else { 24.0 }
     v.col("page", ui.Box { gap: 28.0, pad: ui.Insets { left: 0.0, top, right: 0.0, bottom: 32.0 } }) { mut v =>
+        if s.lacks_head() { unfinished(mut v, s, l) }
         if !s.can_type && !(s.s.insertion_mode is .ClipboardOnly) { access(mut v, l) }
         stage(mut v, s, l)
         let idle = s.file is .Idle
@@ -332,6 +333,31 @@ fn lower_first(s: str) -> str {
 // ---- Sous la feuille ----
 
 /// macOS demande un accord avant de laisser une app écrire dans les autres.
+/// L'installation n'est pas finie : où elle en est, ou le clic qui la finit.
+fn unfinished(mut v: ui.View<flash.view.Msg>, s: flash.view.Ui, l: flash.view.kit.Look) {
+    let t = l.t
+    let pad = l.pad()
+    let coming = s.download_of(flash.view.catalog.PILOT_FILE)
+    let label = "Terminer l'installation"
+    let words = l.inner() - 32.0 - if coming is .Some(_) { 0.0 } else { 20.0 + flash.view.kit.button_width(mut v, l, label) }
+    v.col("unfinished", ui.Box { max_w: flash.view.kit.MEASURE + pad * 2.0, pad: ui.Insets.xy(pad, 0.0) }) { mut v =>
+        let st = v.style(ui.Style { bg: .Some(t.surface), radius: t.radius, border_w: t.edge, border: .Some(t.accent) })
+        v.row("notice", ui.Box { style: st, gap: 20.0, align: .Center, pad: ui.Insets.xy(16.0, 12.0) }) { mut v =>
+            v.col("about", ui.Box { w: .Fixed { pt: words }, gap: 2.0 }) { mut v =>
+                if coming is .Some(i) {
+                    flash.view.kit.para(mut v, "a", "Je finis de m'installer", t.strong(), t.ink, words)
+                    flash.view.models.progress(mut v, "line", l, s.downloads[i], words)
+                } else {
+                    let big = flash.view.kit.megabytes(flash.view.catalog.PILOT_SIZE_MB)
+                    flash.view.kit.para(mut v, "a", "Encore un fichier, et je clique à ta place", t.strong(), t.ink, words)
+                    flash.view.kit.para(mut v, "b", "$big, une seule fois. Il reste sur ${flash.view.MACHINE}.", t.small(), t.ink, words)
+                }
+            }
+            if coming is .None { flash.view.kit.button(mut v, "finish", l, label, .Neutral, flash.view.Msg.FinishSetup) }
+        }
+    }
+}
+
 fn access(mut v: ui.View<flash.view.Msg>, l: flash.view.kit.Look) {
     let t = l.t
     let pad = l.pad()

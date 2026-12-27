@@ -1127,7 +1127,7 @@ priv fn loaded(p: Pilot, move slot: Option<flash.pilot.local.Server>) -> std.Res
         .None => {}
     }
     let .Some(model) = flash.pilot.local.model("${p.root}/models") else {
-        return .Err("Télécharge d'abord le modèle de pilotage dans Réglages > Piloter")
+        return .Err("Je n'ai pas fini de m'installer. Ouvre Flash STT, un clic suffit.")
     }
     match try flash.pilot.local.Server.start(model, p.places, p.quit) {
         .Ok(server) => .Ok(move server),

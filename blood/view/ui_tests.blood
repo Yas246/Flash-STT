@@ -3,16 +3,16 @@
 namespace flash.view.tests
 
 /// Les scènes dont la page est portée. Les autres s'ajoutent avec leur page.
-priv const DONE: [str; 61] = [
+priv const DONE: [str; 63] = [
     "home", "fresh", "drop", "long", "recording", "preview", "meter", "writing", "paused", "first", "downloading",
     "file", "file-failed", "history", "history-empty", "history-full", "history-open", "history-link",
     "history-delete", "history-search", "history-none", "clear", "sessions", "session", "session-start",
     "session-stopping", "session-voices", "session-unsaved", "session-done", "session-past", "sessions-empty",
     "models", "models-search", "models-empty", "models-first", "models-gone",
     "hotkeys", "mic", "insertion", "pilot", "sounds", "look", "system", "vad", "help",
-    "welcome-look", "welcome", "welcome-models", "welcome-mic", "welcome-hello", "welcome-deaf", "welcome-refused", "welcome-key",
+    "welcome-look", "welcome", "welcome-mic", "welcome-hello", "welcome-deaf", "welcome-refused", "welcome-key",
     "welcome-type", "welcome-drag", "welcome-wait", "welcome-say", "welcome-said", "welcome-order", "welcome-start",
-    "welcome-end",
+    "welcome-end", "welcome-last", "unfinished", "finishing",
 ]
 
 priv fn draw(s: flash.view.Ui, mut v: ui.View<flash.view.Msg>) {
@@ -167,19 +167,14 @@ test "introduction_moves_on_only_when_each_thing_is_done" {
     assert at(s, Option.None)
     s.welcome = .Some(flash.view.Welcome {})
     s.can_type = false
-    // l'apparence se demande avant tout
-    assert at(s, .Some(.Look))
+    // un clic lance tout, le reste se fait pendant le téléchargement
+    assert at(s, .Some(.Model))
     s.downloads.push(flash.view.Download { id: s.s.model_name.clone() })
-    // un téléchargement en route ne répond pas à sa place
     assert at(s, .Some(.Look))
-    s.downloads = []
     s.save(flash.view.Change.Look("cahier"))
     // on peut en essayer plusieurs
     assert at(s, .Some(.Look))
     learn(mut s) { mut w => w.looked = true }
-    assert at(s, .Some(.Model))
-    s.downloads.push(flash.view.Download { id: s.s.model_name.clone() })
-    // le reste se fait pendant le téléchargement
     assert at(s, .Some(.Mic))
     learn(mut s) { mut w => w.heard = true }
     let _ = s.pressed()
@@ -239,8 +234,8 @@ priv fn same(a: flash.view.Step, b: flash.view.Step) -> bool {
 
 priv fn rank(s: flash.view.Step) -> u8 {
     match s {
-        .Look => 0u8
-        .Model => 1u8
+        .Model => 0u8
+        .Look => 1u8
         .Mic => 2u8
         .Key => 3u8
         .Type => 4u8

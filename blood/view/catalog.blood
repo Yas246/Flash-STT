@@ -14,6 +14,7 @@ pub const SUGGESTED: [str; 4] = [
 /// Le modèle qui réfléchit au pilotage.
 pub const PILOT_FILE: str = "Qwen3.5-4B-Q4_K_M.gguf"
 pub const PILOT_REPO: str = "unsloth/Qwen3.5-4B-GGUF"
+pub const PILOT_SIZE_MB: u64 = 2741
 /// Le modèle qui sépare les voix.
 pub const DIARIZE_FILE: str = "Nemotron-3-Diarization-Q8_0.gguf"
 pub const DIARIZE_REPO: str = "handy-computer/Nemotron-3-Diarization-gguf"

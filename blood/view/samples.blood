@@ -9,11 +9,11 @@ const NOW: u64 = 1_000_000
 const TYPING_BLOCKED: str = "Texte copié. Pour qu'il s'écrive tout seul, autorise Flash STT dans Réglages Système > Confidentialité et sécurité > Accessibilité."
 
 /// Les scènes, dans l'ordre.
-pub const SCENES: [str; 60] = [
+pub const SCENES: [str; 62] = [
     "home", "fresh", "drop", "long", "recording", "preview", "meter", "writing", "paused", "first", "downloading",
-    "welcome-look", "welcome", "welcome-models", "welcome-mic", "welcome-hello", "welcome-deaf", "welcome-refused", "welcome-key",
+    "welcome-look", "welcome", "welcome-mic", "welcome-hello", "welcome-deaf", "welcome-refused", "welcome-key",
     "welcome-type", "welcome-drag", "welcome-wait", "welcome-say", "welcome-said", "welcome-order", "welcome-start",
-    "welcome-end", "file", "file-failed", "history", "history-empty", "history-full", "history-open", "history-link",
+    "welcome-end", "welcome-last", "unfinished", "finishing", "file", "file-failed", "history", "history-empty", "history-full", "history-open", "history-link",
     "history-delete", "history-search", "history-none", "clear", "sessions", "session", "session-start",
     "session-stopping", "session-voices", "session-unsaved", "session-done", "session-past", "sessions-empty",
     "models", "models-search", "models-empty", "models-first", "models-gone", "hotkeys", "mic", "insertion", "pilot",
@@ -47,17 +47,15 @@ pub fn scene(name: str, look: str, theme: str, accent: str) -> Option<flash.view
         }
         "first" => first(mut s)
         "downloading" => downloading(mut s)
+        "unfinished" => s.pilot_ready = false
+        "finishing" => heading(mut s)
         "welcome-look" => {
-            first(mut s)
-            s.welcome = .Some(flash.view.Welcome {})
+            downloading(mut s)
+            s.welcome = .Some(flash.view.Welcome { begun: true })
         }
         "welcome" => {
             first(mut s)
-            s.welcome = .Some(flash.view.Welcome { looked: true })
-        }
-        "welcome-models" => {
-            first(mut s)
-            s.welcome = .Some(flash.view.Welcome { looked: true, choosing: true })
+            s.welcome = .Some(flash.view.Welcome {})
         }
         "welcome-mic" => {
             downloading(mut s)
@@ -118,6 +116,11 @@ pub fn scene(name: str, look: str, theme: str, accent: str) -> Option<flash.view
         "welcome-end" => {
             saying(mut s)
             s.state = .Idle
+            s.autostart = true
+            s.welcome = .Some(flash.view.Welcome { said: .Some(SAID.clone()), kept: true, opened: .Some("Calculatrice"), ..typed() })
+        }
+        "welcome-last" => {
+            heading(mut s)
             s.autostart = true
             s.welcome = .Some(flash.view.Welcome { said: .Some(SAID.clone()), kept: true, opened: .Some("Calculatrice"), ..typed() })
         }
@@ -274,6 +277,7 @@ fn base(look: str, theme: str, accent: str) -> flash.view.Ui {
     settings.collect_contributor = "k7f2q9"
     let s = flash.view.Ui.new(settings)
     s.now_ms = NOW
+    s.pilot_ready = true
     s.today = flash.core.Local { year: 2026, month: 12, day: 26, hour: 15, minute: 4, second: 0 }
     for i in 0..s.catalog.len() {
         if s.catalog[i].info.id == "ggml-large-v3-turbo-q5_0.bin" || s.catalog[i].info.id == "ggml-small.bin" {
@@ -312,11 +316,21 @@ fn preview(mut s: flash.view.Ui) {
 
 fn first(mut s: flash.view.Ui) {
     s.history = []
+    s.pilot_ready = false
     for i in 0..s.catalog.len() { s.catalog[i].installed = false }
+}
+
+/// La voix est là, le modèle qui agit arrive.
+fn heading(mut s: flash.view.Ui) {
+    s.pilot_ready = false
+    s.setting_up = true
+    s.got = 574_000_000u64
+    s.downloads.push(flash.view.Download { id: flash.view.catalog.PILOT_FILE.clone(), done: 612_000_000u64, total: 2_740_937_888u64 })
 }
 
 fn downloading(mut s: flash.view.Ui) {
     first(mut s)
+    s.setting_up = true
     s.downloads.push(flash.view.Download { id: s.s.model_name.clone(), done: 217_000_000u64, total: 574_000_000u64 })
 }
 
