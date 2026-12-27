@@ -62,6 +62,17 @@ et n'utilisent pas de tiret cadratin.
     les fonctions `flash_*` de `mac/native`, `app/native` et `engine/native` se réécrivent
     pour Windows, sous les mêmes noms. Blood 0.0.24 et `llama-server` b12359 existent
     déjà pour Windows. La machine d'essai est celle que GitHub prête aux projets publics.
+  - Comment l'app Windows est faite (2026-12-27). Le C est dans `blood/mac/native/win/`
+    et dans les fichiers `*_win.c`, sous les mêmes noms que le Mac ; en Blood, on choisit
+    avec `if std.os.windows()`, et toute fonction C doit exister des deux côtés.
+    - Données dans `%APPDATA%\Flash STT`. L'ancienne app garde `com.flashstt.app` : on
+      n'y touche pas, les deux peuvent être installées.
+    - `ui` ne sait surveiller aucun descripteur sur Windows : tout réveille son fil par
+      un message (`flash_win_wake_ui`), jamais par une attente en boucle.
+    - La voix passe par Vulkan (toutes les cartes graphiques), sinon par le processeur.
+    - `flash-stt.exe head …` veille sur `llama-server` et l'emporte avec l'app.
+    - Une version à essayer sort de `blood/bundle.ps1`, lancé par `.github/workflows/
+      windows.yml`, qui ouvre aussi l'app et la photographie (`blood/essai.ps1`).
 - **Un accord dit quoi et où** (2026-12-27, version Blood) : « Envoyer » dans « Paul » :
   « Bonne nuit » ? Le modèle avait écrit à Maman chez Paul, et « Cliquer sur
   « Envoyer » ? » ne le montrait pas. Un refus arrête la demande, sans autre essai, et

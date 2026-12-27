@@ -17,7 +17,7 @@ pub shareable service Desk {
     fn list_apps(home: str) -> Vec<flash.core.command.App>
 }
 
-/// Le vrai Mac.
+/// Le vrai ordinateur.
 pub layer LiveDesk: Desk needs { flash.mac.Mac, std.sys.Fs, std.sys.Process } {
     fn play(kind: flash.mac.sounds.SoundKind) { flash.mac.sounds.play(kind) }
     fn sounds(enabled: bool, volume: u32) { flash.mac.sounds.configure(enabled, volume) }
@@ -30,14 +30,6 @@ pub layer LiveDesk: Desk needs { flash.mac.Mac, std.sys.Fs, std.sys.Process } {
     fn carry_out(all: [flash.core.command.Order]) -> (str, str) fails { flash.mac.Failed } {
         flash.mac.platform.carry_out(all)?
     }
-    // La liste de `flash.mac.platform.list_apps`, avec le dossier personnel
-    // reçu : `Env` ne passe pas d'un fil à l'autre.
-    fn list_apps(home: str) -> Vec<flash.core.command.App> {
-        let none: Vec<str> = []
-        let found: Vec<flash.core.command.App> = [flash.core.command.App.new("Finder", none, "/System/Library/CoreServices/Finder.app")]
-        let dirs: Vec<str> = ["/Applications", "/System/Applications"]
-        if !home.is_empty() { dirs.push(std.path.join(home, "Applications")) }
-        for app in flash.mac.platform.apps_in(dirs.view_of()) { found.push(app.clone()) }
-        found
-    }
+    // Le dossier personnel est reçu : `Env` ne passe pas d'un fil à l'autre.
+    fn list_apps(home: str) -> Vec<flash.core.command.App> { flash.mac.platform.list_apps(home) }
 }

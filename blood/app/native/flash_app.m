@@ -53,6 +53,11 @@ void flash_app_drain(void) {
     while (read(g_pipe[0], buf, sizeof buf) > 0) {}
 }
 
+// Pour Windows seulement (`flash_app_win.c`) : ici, le tube suffit, et c'est
+// `/bin/sh` qui veille sur le modèle.
+uint32_t flash_app_awake(void) { return 0; }
+uint32_t flash_app_watch(void) { return 0; }
+
 static void push(uint32_t kind, NSString *text) {
     ensure();
     [g_lock lock];

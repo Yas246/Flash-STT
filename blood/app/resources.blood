@@ -15,6 +15,17 @@ pub fn Resources.bundle(contents: str) -> Resources {
     Resources { fonts: fonts.clone(), local_fonts: move fonts, icons: std.path.join(base, "icons") }
 }
 
+/// Sur Windows, tout est à côté du programme : `Flash STT/flash-stt.exe` et
+/// `Flash STT/Resources`.
+priv fn beside(exe: str) -> Option<str> needs { std.sys.Fs } {
+    let dir: str = match std.path.parent_view(exe) {
+        .Some(d) => d.to_owned(),
+        .None => return .None,
+    }
+    let there: Option<bool> = try { std.sys.Fs.exists(std.path.join(dir, "Resources/fonts"))? }
+    if there ?? false { .Some(move dir) } else { .None }
+}
+
 /// `root` : le dossier de l'espace de travail Blood.
 pub fn Resources.workspace(root: str) -> Resources {
     Resources {
@@ -58,6 +69,7 @@ pub fn Resources.find() -> Resources needs { std.sys.Fs, std.sys.Env, std.sys.Pr
     let found: Option<str> = try { std.sys.Process.self_path()? }
     let exe = found ?? ""
     if bundle_contents(exe) is .Some(contents) { return Resources.bundle(contents) }
+    if std.os.windows() && beside(exe) is .Some(dir) { return Resources.bundle(dir) }
     if std.sys.Env.var("FLASH_ROOT") is .Some(root) { return Resources.workspace(root) }
     if above(exe) is .Some(root) { return Resources.workspace(root) }
     if std.sys.Env.var("PWD") is .Some(pwd) {

@@ -3,7 +3,10 @@
 /// exécute. Aucun appel système dans ce paquet.
 namespace flash.view
 
-pub const MACHINE: str = "ce Mac"
+pub const MACHINE: str = if std.os.windows() { "ce PC" } else { "ce Mac" }
+pub const YOURS: str = if std.os.windows() { "ton PC" } else { "ton Mac" }
+/// Où l'app attend quand sa fenêtre est fermée.
+pub const CORNER: str = if std.os.windows() { "près de l'horloge" } else { "dans la barre des menus" }
 
 @derive(Copy, Eq, Show)
 pub enum Page { Home, History, Sessions, Models, Settings }
@@ -665,7 +668,7 @@ pub fn Ui.capture_key(mut ui: Ui, ev: KeyPress) {
     let bare = !keys.contains("+") && !keys.starts_with("f")
     let shifted = keys.starts_with("shift+") && keys.split("+").len() == 2 && !keys.contains("+f")
     if bare || shifted {
-        ui.say_bad("Ajoute Cmd, Ctrl, Option ou une touche F1 à F24, sinon cette touche ne s'écrirait plus nulle part.")
+        ui.say_bad("Ajoute ${if std.os.windows() { "Ctrl, Alt, Win" } else { "Cmd, Ctrl, Option" }} ou une touche F1 à F24, sinon cette touche ne s'écrirait plus nulle part.")
         return
     }
     let taken = (which != .Record && ui.s.hotkey == keys)
@@ -727,7 +730,7 @@ pub fn Ui.transcribe(mut ui: Ui, path: str) {
         ui.say_bad("Un fichier est déjà en cours de transcription.")
         return
     }
-    let parts = path.split("/")
+    let parts = (if std.os.windows() { path.replace("\\", "/") } else { path.clone() }).split("/")
     let name = if parts.is_empty() { path.clone() } else { parts[parts.len() - 1].clone() }
     ui.file = FileJob.Running(move name)
     ui.emit(Effect.TranscribeFile(path.clone()))

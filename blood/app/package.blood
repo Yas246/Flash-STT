@@ -1,8 +1,9 @@
 /// Le programme : fenêtre, bande flottante, barre des menus, raccourcis.
 Package {
     name: "flash.app"
-    version: "0.4.4"
+    version: "0.4.5"
     entry: "flash.app.main"
+    windows: Windows { icon: "assets/icons/icon.ico", product: "Flash STT", description: "Flash STT" }
     deps: [
         Dep { name: "flash.core", caps: [.Clock, .Env, .Fs, .Net, .Process, .Random, .Scheduler, .Stdio] }
         Dep { name: "flash.mac", caps: [.Clock, .Env, .Fs, .Net, .Process, .Random, .Scheduler, .Stdio], allow_ffi: true }
@@ -16,5 +17,11 @@ Package {
     ffi: Ffi {
         symbols: ["flash_app_*"]
         macos: Link { c_sources: ["native/flash_app.m"], c_flags: ["-fobjc-arc"], frameworks: ["AppKit", "Foundation", "UniformTypeIdentifiers", "QuartzCore"] }
+        windows: Link {
+            c_sources: ["native/flash_app_win.c"]
+            c_flags: ["-std=c23", "-DWIN32_LEAN_AND_MEAN", "-DNOMINMAX", "-DUNICODE", "-D_UNICODE", "-DCOBJMACROS"]
+            libs: ["user32", "shell32", "shcore", "dwmapi", "comdlg32"]
+            ld_flags: ["-Wl,/SUBSYSTEM:WINDOWS"]
+        }
     }
 }

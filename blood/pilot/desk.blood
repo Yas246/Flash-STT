@@ -59,15 +59,6 @@ pub struct LastSeen {
     pub seen: Option<flash.mac.screen.Seen> = .None
 }
 
-priv fn installed(home: str) -> Vec<flash.core.command.App> needs { std.sys.Fs, std.sys.Process } {
-    let none: Vec<str> = []
-    let found: Vec<flash.core.command.App> = [flash.core.command.App.new("Finder", none, "/System/Library/CoreServices/Finder.app")]
-    let local = if home.is_empty() { "" } else { "$home/Applications" }
-    let dirs: Vec<str> = ["/Applications", "/System/Applications", move local]
-    for app in flash.mac.platform.apps_in(dirs) { found.push(app.clone()) }
-    found
-}
-
 priv fn missing(id: u64) -> flash.mac.Failed {
     flash.mac.Failed { why: "[$id] n'existe pas à l'écran" }
 }
@@ -75,7 +66,7 @@ priv fn missing(id: u64) -> flash.mac.Failed {
 /// Les vraies mains sur le vrai Mac.
 pub layer MacDesk(last: std.sync.Shared<std.sync.Mutex<LastSeen>>, home: str): Desk needs { flash.mac.Mac, std.sys.Process, std.sys.Fs } {
     fn can_type() -> bool { flash.mac.platform.can_type() }
-    fn apps() -> Vec<flash.core.command.App> { installed(home) }
+    fn apps() -> Vec<flash.core.command.App> { flash.mac.platform.list_apps(home) }
     fn front() -> Option<(i32, str)> { flash.mac.screen.front() }
     fn own_pid() -> i32 { std.sys.Process.pid().to_i64().to_u32().to_i32() }
     fn read(pid: i32, app: str) -> Shown {

@@ -59,7 +59,7 @@ pub fn chores_handle(move job: Chore, links: Links, home: str, dump: Option<str>
             } catch { std.sys.IoError { kind, path } => std.Log.warn("collecte : $kind $path") }
         }
         .Decode { path } => {
-            let parts = path.split("/")
+            let parts = (if std.os.windows() { path.replace("\\", "/") } else { path.clone() }).split("/")
             let name = if parts.is_empty() { path.clone() } else { parts[parts.len() - 1].clone() }
             let audio: Result<Vec<f32>, str> = try {
                 .Ok(flash.speech.audio.decode_file_to_16k(path)?)

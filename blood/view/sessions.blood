@@ -101,7 +101,7 @@ fn options(mut v: ui.View<flash.view.Msg>, s: flash.view.Ui, l: flash.view.kit.L
     let t = l.t
     flash.view.kit.group(mut v, "next", l, "Ce qui est écouté") { mut v =>
         let change = flash.view.kit.button_width(mut v, l, "Changer")
-        let limit = "Pour une vidéo, mets le son sur haut-parleurs\u{a0}: le son du Mac ne peut pas être capté directement."
+        let limit = "Pour une vidéo, mets le son sur haut-parleurs\u{a0}: le son ${if std.os.windows() { "du PC" } else { "du Mac" }} ne peut pas être capté directement."
         flash.view.kit.setting(mut v, "mic-row", l, "Micro : ${mic(s)}", limit, change) { mut v =>
             flash.view.kit.button(mut v, "mic", l, "Changer", .Neutral, .ChangeMic)
             v.describe_click_label("Changer de micro")

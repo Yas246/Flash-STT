@@ -443,7 +443,7 @@ fn insertion(mut v: ui.View<flash.view.Msg>, s: flash.view.Ui, l: flash.view.kit
     flash.view.kit.group(mut v, "arrive", l, "Comment le texte arrive dans ton app") { mut v =>
         ways(mut v, "how", l,
             ["Collé d'un coup", "Tapé lettre par lettre", "Copié seulement"],
-            ["Copié puis collé (Cmd+V). Le plus rapide, même pour un long texte.", "Ton presse-papier n'est jamais touché.", "Tu le colles toi-même, où tu veux."],
+            ["Copié puis collé (${if std.os.windows() { "Ctrl+V" } else { "Cmd+V" }}). Le plus rapide, même pour un long texte.", "Ton presse-papier n'est jamais touché.", "Tu le colles toi-même, où tu veux."],
             now, { i => flash.view.Msg.Change(flash.view.Change.InsertionMode(insert_at(i))) })
         if m == .ClipboardPaste {
             flash.view.kit.rule(mut v, "r1", l)
@@ -479,9 +479,9 @@ fn pilot(mut v: ui.View<flash.view.Msg>, s: flash.view.Ui, l: flash.view.kit.Loo
     }
     flash.view.kit.group(mut v, "head", l, "Qui réfléchit") { mut v =>
         ways(mut v, "brain", l,
-            ["Un modèle sur ton Mac", "Claude Code", "Codex", "OpenCode"],
+            ["Un modèle sur ${flash.view.YOURS}", "Claude Code", "Codex", "OpenCode"],
             [
-                "Ton écran ne quitte pas ton Mac.",
+                "Ton écran ne quitte pas ${flash.view.YOURS}.",
                 "Le texte à l'écran part chez le fournisseur de ton agent.",
                 "Le texte à l'écran part chez OpenAI. Compte dans l'usage de ton abonnement ChatGPT.",
                 "Le texte à l'écran part chez le fournisseur choisi dans OpenCode.",
@@ -498,7 +498,7 @@ fn pilot(mut v: ui.View<flash.view.Msg>, s: flash.view.Ui, l: flash.view.kit.Loo
                     flash.view.kit.glyph(mut v, "ok", flash.view.icons.CHECK, 18.0, l.t.accent)
                 }
             } else {
-                act(mut v, "model", l, "Modèle de pilotage", "Qwen 3.5, 2,7 Go. Il réfléchit sur ton Mac, rien n'en sort.",
+                act(mut v, "model", l, "Modèle de pilotage", "Qwen 3.5, 2,7 Go. Il réfléchit sur ${flash.view.YOURS}, rien n'en sort.",
                     "Télécharger", .Neutral, .Download { repo: flash.view.catalog.PILOT_REPO, id: flash.view.catalog.PILOT_FILE })
             }
         }
@@ -742,11 +742,11 @@ fn system(mut v: ui.View<flash.view.Msg>, s: flash.view.Ui, l: flash.view.kit.Lo
         toggle(mut v, "autostart", l, "Ouvrir au démarrage", "Flash STT est prêt dès que tu ouvres ta session.", s.autostart, .ToggleAutostart)
         if s.autostart {
             flash.view.kit.rule(mut v, "r1", l)
-            toggle(mut v, "minimized", l, "Démarrer sans fenêtre", "Au démarrage, il attend dans la barre des menus.",
+            toggle(mut v, "minimized", l, "Démarrer sans fenêtre", "Au démarrage, il attend ${flash.view.CORNER}.",
                 s.s.start_minimized, .Change(.StartMinimized(!s.s.start_minimized)))
         }
         flash.view.kit.rule(mut v, "r2", l)
-        toggle(mut v, "tray", l, "Rester actif quand tu fermes la fenêtre", "Il continue dans la barre des menus, tes raccourcis marchent toujours.",
+        toggle(mut v, "tray", l, "Rester actif quand tu fermes la fenêtre", "Il continue ${flash.view.CORNER}, tes raccourcis marchent toujours.",
             s.s.close_to_tray, .Change(.CloseToTray(!s.s.close_to_tray)))
     }
     flash.view.kit.group(mut v, "engine", l, "Calcul et mémoire") { mut v =>
@@ -778,10 +778,10 @@ fn help(mut v: ui.View<flash.view.Msg>, s: flash.view.Ui, l: flash.view.kit.Look
         act(mut v, "intro", l, "Revoir l'introduction", "L'apparence, le micro, le raccourci et un premier essai.", "Revoir", .Neutral, .Welcome(.Open))
     }
     flash.view.kit.group(mut v, "data", l, "Tes données") { mut v =>
-        act(mut v, "folder", l, "Dossier de Flash STT", "Tout est transcrit et gardé sur ce Mac.", "Ouvrir le dossier", .Neutral, .OpenFolder(.Data))
+        act(mut v, "folder", l, "Dossier de Flash STT", "Tout est transcrit et gardé sur ${flash.view.MACHINE}.", "Ouvrir le dossier", .Neutral, .OpenFolder(.Data))
         flash.view.kit.rule(mut v, "r1", l)
         toggle(mut v, "collect", l, "Aider à améliorer les modèles",
-            "Garde sur ce Mac l'audio et le texte de tes dictées, pour entraîner des modèles qui comprennent mieux notre accent. Rien n'est envoyé : tu exportes un zip et tu le donnes toi-même.",
+            "Garde sur ${flash.view.MACHINE} l'audio et le texte de tes dictées, pour entraîner des modèles qui comprennent mieux notre accent. Rien n'est envoyé : tu exportes un zip et tu le donnes toi-même.",
             s.s.data_collection, .Change(.DataCollection(!s.s.data_collection)))
         if s.s.data_collection || count > 0u64 {
             let minutes = std.f64.round(s.collect.seconds / 60.0f64).to_u64()

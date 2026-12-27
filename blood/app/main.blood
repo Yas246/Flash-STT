@@ -12,6 +12,7 @@ pub fn main() -> u8 {
             flash.pilot.bridge.mcp(paths.root)
             return 0u8
         }
+        if std.os.windows() && args.len() > 0 && args[0] == "head" { return provide { Native } { Native.watch().to_u8() } }
         // Les services en C et les couches ne se donnent qu'ici.
         provide { Native, flash.mac.Mac, flash.speech.Speech, flash.engine.Pipe, ui.WindowHost } {
             // Avant tout fil : le moteur Metal le lit au démarrage.
@@ -56,7 +57,7 @@ pub fn main() -> u8 {
 /// L'essai a son propre verrou : il ne dérange jamais l'app installée.
 priv fn only_one(root: str, safe: bool) -> bool needs { std.sys.Env, std.sys.Fs, std.Log, flash.mac.Mac } {
     let id = if safe { "com.flashstt.app.safe" } else { flash.core.APP_ID }
-    let locks = if safe { root.clone() } else { std.sys.Env.var("TMPDIR") ?? "/tmp/" }
+    let locks = if safe { root.clone() } else { flash.mac.platform.temp_dir() }
     // Sans ce dossier, le verrou se refuse et on le dit : « déjà ouvert ».
     try {
         std.sys.Fs.make_dir_all(locks)?
@@ -204,6 +205,7 @@ priv fn interface(start: Start, c: flash.engine.Controller, pilot: flash.pilot.P
     let r = open_runner(start.unseen)
     defer r.close()
     r.set_quit_policy(.Explicit)
+    if std.os.windows() { r.set_idle_wait_ms(40) }
     for f in flash.view.theme.fonts() {
         let path = app.res.font(f)
         let there: Option<bool> = try { .Some(std.sys.Fs.exists(path)?) } catch { std.sys.IoError { .. } => .None }
@@ -222,6 +224,7 @@ priv fn interface(start: Start, c: flash.engine.Controller, pilot: flash.pilot.P
         let before: Option<u64> = if app.ui.toast is .Some(t) { .Some(t.until) } else { .None }
         let stale = app.ui.now_ms
         let from = std.sys.Clock.now()
+        if std.os.windows() && Native.awake() != 0 { r.wake_now() }
         if !r.next(mut app, { s, mut sh => declare(s, mut sh) }, { w, s, mut v => draw(w, s, mut v) }, { mut s, move m, mut _c => react(mut s, move m) }) { break }
         let spent = std.sys.Clock.now() - from
         let now = now_ms()
@@ -279,7 +282,7 @@ priv fn boot(mut app: App, start: Start, c: flash.engine.Controller, pilot: flas
     // Lancé avec le Mac, on reste près de l'horloge.
     let login = !app.safe && s.start_minimized && autostart
     if start.autostart && s.start_minimized {
-        std.Log.info("démarré dans la barre des menus")
+        std.Log.info("démarré près de l'horloge")
     } else if login {
         // On attend de savoir si c'est l'ouverture de session qui nous lance.
         std.Log.info("démarrage : en attente de l'origine du lancement")

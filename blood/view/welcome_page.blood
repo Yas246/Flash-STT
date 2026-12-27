@@ -9,7 +9,6 @@
 /// se liraient l'une sur l'autre.
 namespace flash.view.welcome
 
-const YOURS: str = "ton Mac"
 const DOES: str = "Tu dis ce que tu veux, Flash STT le fait dans tes apps."
 /// La calculatrice est sur toutes les machines, et l'ouvrir ne dérange rien.
 const ORDER: str = "Ouvre la calculatrice"
@@ -101,7 +100,7 @@ fn written(s: flash.view.Ui, w: flash.view.Welcome, now: flash.view.Step) -> Vec
     }
     if rank(.Start) < n {
         if s.autostart {
-            out.push(Written { key: "start", words: "Je démarre avec $YOURS.", mark: .Tick })
+            out.push(Written { key: "start", words: "Je démarre avec ${flash.view.YOURS}.", mark: .Tick })
         } else {
             out.push(Written { key: "start", words: "Tu m'ouvres toi-même.", mark: .Skipped })
         }
@@ -407,7 +406,7 @@ fn words(s: flash.view.Ui, w: flash.view.Welcome, now: flash.view.Step) -> str {
         .Look => "Choisis ton apparence."
         .Model => "Parle, ton ordi le fait."
         .Mic => if w.voiced { "Je t'entends." }
-            else if w.refused { "Ton Mac me refuse le micro." }
+            else if w.refused { if std.os.windows() { "Ton PC me refuse le micro." } else { "Ton Mac me refuse le micro." } }
             else if w.listening is .Some(_) { "Dis bonjour." }
             else { "Il faut que je t'entende." }
         .Key => if w.presses > 0u8 {
@@ -419,7 +418,7 @@ fn words(s: flash.view.Ui, w: flash.view.Welcome, now: flash.view.Step) -> str {
         .Type => "Laisse-moi agir à ta place."
         .Say => if !s.model_ready() { "Encore un instant." } else { "Dis ta première phrase." }
         .Order => "Dis « $ORDER »."
-        .Start => "Je démarre avec $YOURS ?"
+        .Start => "Je démarre avec ${flash.view.YOURS} ?"
         .End => if !s.lacks_head() { "C'est à toi." }
             else if s.setup() is .Some(_) { "Encore un instant." }
             else { "Il me manque un fichier." }
@@ -683,9 +682,17 @@ fn about_text(s: flash.view.Ui, w: flash.view.Welcome, now: flash.view.Step) -> 
             }
         }
         .Mic => if w.listening is .None {
-            "Ton Mac va te demander l'accès au micro. Flash STT n'écoute que quand tu le lui demandes."
+            if std.os.windows() {
+                "Flash STT n'écoute que quand tu le lui demandes."
+            } else {
+                "Ton Mac va te demander l'accès au micro. Flash STT n'écoute que quand tu le lui demandes."
+            }
         } else if w.refused {
-            "Active Flash STT dans la liste Micro des réglages. Si ton Mac propose de rouvrir l'app, accepte."
+            if std.os.windows() {
+                "Dans Paramètres, active l'accès au micro pour les applications de bureau, puis reviens ici."
+            } else {
+                "Active Flash STT dans la liste Micro des réglages. Si ton Mac propose de rouvrir l'app, accepte."
+            }
         } else if deaf(s, w) {
             "Je n'entends rien pour l'instant. Essaie un autre micro, ou vérifie que Flash STT a le droit de l'utiliser."
         } else {
@@ -743,7 +750,7 @@ fn about_text(s: flash.view.Ui, w: flash.view.Welcome, now: flash.view.Step) -> 
                 "Je le fais, je n'écris rien. Appuie$how."
             }
         }
-        .Start => "J'attends dans la barre des menus, sans ouvrir de fenêtre, et ton raccourci marche dès que tu ouvres ta session. Tu peux changer d'avis dans les réglages."
+        .Start => "J'attends ${flash.view.CORNER}, sans ouvrir de fenêtre, et ton raccourci marche dès que tu ouvres ta session. Tu peux changer d'avis dans les réglages."
         .End => if !s.lacks_head() {
             let k = keys(s.s.hotkey, " + ")
             "Dans n'importe quelle app, appuie sur $k et dis ce que tu veux. Échap pour finir."

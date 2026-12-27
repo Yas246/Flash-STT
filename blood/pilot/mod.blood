@@ -82,7 +82,7 @@ pub const TAKEN: str = "Tu as repris la souris, je m'arrête."
 priv const PATIENCE: u64 = 45_000_000_000
 /// Ce qui a été dit n'était pas un ordre : rien n'a été touché.
 pub const NOT_ASKED: str = "Je n'ai pas entendu de demande claire, je n'ai rien touché."
-pub const NO_ACCESS: str = "Autorise d'abord Flash STT dans Réglages Système > Confidentialité et sécurité > Accessibilité."
+pub const NO_ACCESS: str = if std.os.windows() { "Windows ne laisse pas Flash STT agir ici." } else { "Autorise d'abord Flash STT dans Réglages Système > Confidentialité et sécurité > Accessibilité." }
 /// Tours de conversation que la tête garde en mémoire.
 pub const REMEMBERED: u64 = 6
 pub const HALTED: str = "La personne a tout arrêté. Ne fais plus rien."
@@ -841,10 +841,14 @@ pub struct Places {
 }
 
 pub fn Places.here() -> Places needs { std.sys.Env, std.sys.Process } {
-    let home = std.sys.Env.var("HOME") ?? ""
+    let home = flash.core.models.home_dir() ?? ""
     let path = std.sys.Env.var("PATH") ?? ""
     let exe = try { std.sys.Process.self_path()? } catch { std.sys.IoError { .. } => "flash-stt" }
-    let known: Vec<str> = ["/opt/homebrew/bin", "/usr/local/bin", "$home/.local/bin", "$home/.opencode/bin", "$home/.bun/bin"]
+    let known: Vec<str> = ["$home/.local/bin", "$home/.opencode/bin", "$home/.bun/bin"]
+    if !std.os.windows() {
+        known.push("/opt/homebrew/bin")
+        known.push("/usr/local/bin")
+    }
     Places { home: move home, path: move path, exe: move exe, known: move known, vars: std.sys.Env.vars() }
 }
 

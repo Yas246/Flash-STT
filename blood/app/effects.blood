@@ -10,9 +10,13 @@ priv fn App.put_clipboard(mut app: App, text: str) needs { flash.engine.Desk, st
     } catch { flash.mac.Failed { why } => app.tell(.Failed(why.clone())) }
 }
 
-priv fn App.open_path(app: App, path: str, reveal: bool) needs { std.sys.Process, std.Log } {
+priv fn App.open_path(app: App, path: str, reveal: bool) needs { flash.mac.Mac, std.sys.Process, std.Log } {
     if app.safe {
         std.Log.info("safe: open ${if reveal { "-R " } else { "" }}$path")
+        return
+    }
+    if std.os.windows() {
+        if flash.mac.Mac.open_path(std.bytes.of_str(path), if reveal { 1u32 } else { 0u32 }) == 0u32 { std.Log.warn("Windows n'a pas pu ouvrir $path") }
         return
     }
     let cmd = std.sys.command("/usr/bin/open")

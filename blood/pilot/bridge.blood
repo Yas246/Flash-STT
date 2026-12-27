@@ -330,7 +330,7 @@ priv fn handle(line: std.sync.Channel<std.os.Fd>, root: str, raw: str) -> Option
     let result: str = match method {
         "initialize" => {
             let version = flash.pilot.local.quoted(text(params, "protocolVersion") ?? "2025-06-18")
-            let guide = flash.pilot.local.quoted(GUIDE)
+            let guide = flash.pilot.local.quoted(flash.pilot.local.here(GUIDE))
             let ours = flash.pilot.local.quoted(flash.core.VERSION)
             "{\"capabilities\":{\"tools\":{}},\"instructions\":$guide,\"protocolVersion\":$version,\"serverInfo\":{\"name\":\"flash-stt\",\"version\":$ours}}"
         }
@@ -404,7 +404,7 @@ priv fn command(bin: str, args: [str]) -> std.sys.Command {
 /// La commande qui lance l'agent avec nos outils et aucun autre.
 pub fn launch(brain: flash.pilot.Brain, exe: str, dir: str, request: str, before: str, places: flash.pilot.Places) -> std.sys.Command needs { std.sys.Fs } fails { flash.mac.Failed } {
     let past = if before.is_empty() { "" } else { "Earlier in this conversation (already handled, use it only to understand the request):\n$before\n" }
-    let ask: str = "$GUIDE\nUse only the flash tools. Do only what is asked. The request comes from an open microphone: it may be the user thinking aloud, talking to someone else, complaining, or a bad transcription. Unless it clearly asks you to do or read something on the Mac now, call no tool at all, not even to look, and say in a few words that you did nothing. Never guess a recipient, an item or a missing detail: say what is missing. When finished, answer in one short sentence, in the language of the request. If it cannot be done, say so.\n\n${past}Request: $request"
+    let ask: str = "${flash.pilot.local.here(GUIDE)}\nUse only the flash tools. Do only what is asked. The request comes from an open microphone: it may be the user thinking aloud, talking to someone else, complaining, or a bad transcription. Unless it clearly asks you to do or read something on the Mac now, call no tool at all, not even to look, and say in a few words that you did nothing. Never guess a recipient, an item or a missing detail: say what is missing. When finished, answer in one short sentence, in the language of the request. If it cannot be done, say so.\n\n${past}Request: $request"
     let quoted_exe = flash.pilot.local.quoted(exe)
     match brain {
         .OpenCode => {

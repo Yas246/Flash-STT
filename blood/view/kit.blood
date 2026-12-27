@@ -759,8 +759,8 @@ pub fn key_name(part: str) -> str {
     match part {
         "ctrl" => "Ctrl"
         "shift" => "Maj"
-        "alt" => "Option"
-        "super" => "Cmd"
+        "alt" => if std.os.windows() { "Alt" } else { "Option" }
+        "super" => if std.os.windows() { "Win" } else { "Cmd" }
         "space" => "Espace"
         "escape" => "Échap"
         "enter" => "Entrée"

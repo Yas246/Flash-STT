@@ -75,7 +75,11 @@ pub fn Paths.under(base: str) -> Paths needs { std.sys.Fs } {
 }
 
 /// Le dossier réel de la personne. Jamais dans un test.
+///
+/// Sur Windows, l'ancienne app garde le sien (`com.flashstt.app`) : les deux
+/// peuvent être installées, et rien de ce qu'elle a écrit ne bouge.
 pub fn Paths.system() -> Paths needs { std.sys.Env, std.sys.Fs } {
+    if std.os.windows() { return Paths { root: std.path.join(std.sys.Env.var("APPDATA") ?? "data", MAC_FOLDER) } }
     let base = match std.sys.Env.var("HOME") {
         .Some(home) => std.path.join(home, "Library/Application Support"),
         .None => "data",
@@ -119,9 +123,9 @@ pub struct Setup {
 }
 
 pub fn Setup.live(paths: Paths) -> Setup needs { std.sys.Env } {
-    let home = std.sys.Env.var("HOME") ?? ""
+    let home = flash.core.models.home_dir() ?? ""
     let dump: Option<str> = if std.sys.Env.var("FLASHSTT_DUMP_FALLBACK").is_some() {
-        .Some(std.path.join(std.sys.Env.var("TMPDIR") ?? "/tmp", "flashstt_fallback_dump.wav"))
+        .Some(std.path.join(flash.mac.platform.temp_dir(), "flashstt_fallback_dump.wav"))
     } else {
         .None
     }

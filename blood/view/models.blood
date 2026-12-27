@@ -45,6 +45,8 @@ pub fn facts(id: str) -> Facts {
 /// Ce que ça donne en dictant : mesuré quand on l'a fait, sinon ce qu'en dit
 /// le catalogue.
 pub fn in_use(m: flash.core.ModelInfo) -> str {
+    // Les temps ci-dessous sont ceux d'un Mac : ailleurs, on ne les promet pas.
+    if std.os.windows() && m.description.len() > 0u64 { return m.description.clone() }
     match m.id {
         "ggml-large-v3-turbo-q5_0.bin" => "Il écrit quand tu as fini de parler : environ 0,6 s d'attente, ou aucune si tu marques une pause avant d'arrêter (mesuré sur un Mac M4 Pro).",
         "nemotron-3.5-asr-streaming-0.6b-Q8_0.gguf" => "Il écrit pendant que tu parles. Le texte est prêt 0,1 à 0,3 s après ton dernier mot (mesuré sur un Mac M4 Pro). La ponctuation est un peu moins sûre qu'avec Whisper.",

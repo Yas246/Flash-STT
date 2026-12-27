@@ -11,22 +11,27 @@ pub enum RecordMode { Vad, Manual, PushToTalk }
 @derive(Copy, Eq, Show)
 pub enum SystemState { Idle, Recording, Transcribing, Paused, Session }
 
-/// Le raccourci principal sur Mac : jamais Ctrl + Espace.
-pub const HOTKEY: str = "shift+super+space"
-pub const HOTKEY_SESSION: str = "ctrl+shift+s"
+/// Le raccourci principal sur Mac : jamais Ctrl + Espace. Sur Windows, ceux que
+/// l'app a toujours eus.
+pub const HOTKEY: str = if std.os.windows() { "ctrl+space" } else { "shift+super+space" }
+pub const HOTKEY_SESSION: str = if std.os.windows() { "ctrl+shift+space" } else { "ctrl+shift+s" }
 pub const APP_ID: str = "com.flashstt.app"
 pub const APP_NAME: str = "Flash STT"
-/// macOS n'échoue pas quand l'accord manque : il livre du silence. On le dit,
-/// au lieu de laisser croire que la voix n'a pas été entendue.
-pub const MIC_REFUSED: str = "Ton Mac refuse le micro à Flash STT. Active-le dans Réglages Système > Confidentialité et sécurité > Micro."
-pub const VERSION: str = "0.4.4"
+/// Le système n'échoue pas quand l'accord manque : il livre du silence. On le
+/// dit, au lieu de laisser croire que la voix n'a pas été entendue.
+pub const MIC_REFUSED: str = if std.os.windows() {
+    "Ton PC refuse le micro à Flash STT. Active-le dans Paramètres > Confidentialité et sécurité > Microphone."
+} else {
+    "Ton Mac refuse le micro à Flash STT. Active-le dans Réglages Système > Confidentialité et sécurité > Micro."
+}
+pub const VERSION: str = "0.4.5"
 
 /// Réglages, au même format JSON que l'app Rust (mêmes clés, mêmes valeurs).
 @derive(Eq)
 pub struct Settings {
-    pub hotkey: str = "shift+super+space"
+    pub hotkey: str = HOTKEY
     pub hotkey_pause: str = "ctrl+shift+p"
-    pub hotkey_session: str = "ctrl+shift+s"
+    pub hotkey_session: str = HOTKEY_SESSION
     pub hotkey_dictate: str = "ctrl+shift+a"
     pub pilot_brain: str = "local"
     pub pilot_door: bool = false

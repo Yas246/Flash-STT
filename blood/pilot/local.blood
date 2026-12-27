@@ -19,21 +19,30 @@ priv fn is_file(path: str) -> bool needs { std.sys.Fs } {
 
 /// Un programme installé à côté.
 pub fn program(name: str, places: flash.pilot.Places) -> Option<str> needs { std.sys.Fs } {
+    let file = if std.os.windows() { "$name.exe" } else { name.clone() }
     for dir in places.known {
-        let one = "$dir/$name"
+        let one = "$dir/$file"
         if is_file(one) { return .Some(move one) }
     }
-    for dir in places.path.split(":") {
+    for dir in std.path.split_paths(places.path) {
         if dir.is_empty() { continue }
-        let one = "$dir/$name"
+        let one = "$dir/$file"
         if is_file(one) { return .Some(move one) }
     }
     .None
 }
 
-/// Celui livré dans l'app, à côté de ce programme (`bundle.sh`) : rien à
-/// installer. À défaut, celui de la personne.
+/// Celui livré dans l'app, à côté de ce programme (`bundle.sh`, `bundle.ps1`) :
+/// rien à installer. À défaut, celui de la personne.
 pub fn own_server(places: flash.pilot.Places) -> Option<str> needs { std.sys.Fs } {
+    if std.os.windows() {
+        let dir: str = match std.path.parent_view(places.exe) {
+            .Some(d) => d.to_owned(),
+            .None => ".",
+        }
+        let one = std.path.join(dir, "llama/llama-server.exe")
+        return if is_file(one) { .Some(move one) } else { program("llama-server", places) }
+    }
     let parts = places.exe.split("/")
     if parts.len() < 3 { return program("llama-server", places) }
     let kept: Vec<str> = []
@@ -292,15 +301,21 @@ pub fn Server.port(s: Server) -> u16 { s.port }
 priv const WATCH: str = r#""$@" </dev/null & p=$!; (while kill -0 $p 2>/dev/null; do sleep 1; done; kill $$ 2>/dev/null) & read _; kill $p"#
 
 pub fn Server.start(model: str, places: flash.pilot.Places, quit: std.sync.Shared<std.sync.Atomic<bool>>) -> Server needs { std.sys.Fs, std.sys.Net, std.sys.Process, std.sys.Random, std.sys.Clock } fails { flash.mac.Failed } {
-    let .Some(bin) = own_server(places) else { fail failed("Il manque llama.cpp : installe-le avec « brew install llama.cpp »") }
+    let .Some(bin) = own_server(places) else { fail failed("Il manque une partie de Flash STT : réinstalle l'app") }
     let port = free_port()?
     // Une clé au hasard : aucune autre app ne se sert de ce serveur.
     let key = match try std.sys.Random.bytes(16) {
         .Ok(raw) => hex(raw),
         .Err(e) => fail failed("${e}"),
     }
-    let cmd = std.sys.command("/bin/sh")
-    let args: Vec<str> = ["-c", WATCH, "sh", bin.clone(), "-m", model.clone(), "--host", "127.0.0.1", "--port", "$port", "-c", "12288", "-np", "1", "-ngl", "99", "--jinja"]
+    // Sur Windows, c'est notre propre programme qui veille (`flash_app_watch`).
+    let cmd = std.sys.command(if std.os.windows() { places.exe.clone() } else { "/bin/sh" })
+    if std.os.windows() {
+        std.sys.arg(mut cmd, "head")
+    } else {
+        for a in ["-c", WATCH, "sh"] { std.sys.arg(mut cmd, a) }
+    }
+    let args: Vec<str> = [bin.clone(), "-m", model.clone(), "--host", "127.0.0.1", "--port", "$port", "-c", "12288", "-np", "1", "-ngl", "99", "--jinja"]
     for a in args { std.sys.arg(mut cmd, a) }
     let env: Vec<str> = []
     for v in places.vars {
@@ -350,7 +365,7 @@ priv fn content(reply: std.json.Value) -> str {
 }
 
 priv fn choose(server: Server, system: str, user: str, grammar: str, most: u32) -> str needs { std.sys.Net, std.sys.Clock } fails { flash.mac.Failed } {
-    let answer = match try http(server.port, "POST", "/v1/chat/completions", server.key, body(system, user, grammar, most), 60, server.quit) {
+    let answer = match try http(server.port, "POST", "/v1/chat/completions", server.key, body(here(system), user, grammar, most), 60, server.quit) {
         .Ok(a) => a,
         .Err(e) => fail failed("Le modèle ne répond pas : ${e.why}"),
     }
@@ -488,6 +503,10 @@ priv fn said(action: view std.json.Value, k: str) -> str {
 priv fn digits(s: str) -> Option<u64> {
     try { .Some(std.text.parse_u64(s)?) } catch { std.Malformed { .. } => .None, std.Overflow { .. } => .None }
 }
+
+/// Les consignes nomment la machine : elles sont réglées et mesurées sur Mac,
+/// seul ce mot change ailleurs.
+pub fn here(rules: str) -> str { if std.os.windows() { rules.replace("Mac", "PC") } else { rules.clone() } }
 
 pub const RULES: str = r#"Tu pilotes un Mac à la place de la personne. À chaque tour, tu reçois sa demande, ce que tu as déjà fait et ce qui est à l'écran. Tu choisis UN seul geste.
 

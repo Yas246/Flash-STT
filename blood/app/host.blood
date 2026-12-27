@@ -236,7 +236,10 @@ priv fn hud_spec(size: (f32, f32), at: Float, visible: bool, ignores_mouse: bool
     }
 }
 
+/// Sur Windows, `ui` ne sait surveiller aucun descripteur : ce qui arrive
+/// réveille son fil par un message (`Native.awake`, dans `interface`).
 priv fn app_fd(mut sh: ui.app.Shell<Win, flash.view.Msg>, fd: i32) {
+    if std.os.windows() { return }
     if fd >= 0 { sh.fd(fd, host_msg("wake")) }
 }
 

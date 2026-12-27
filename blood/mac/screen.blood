@@ -247,7 +247,7 @@ priv fn activate(element: u64, field: bool) needs { flash.mac.Mac } fails { flas
     let .Some(r) = frame(element) else { fail gone }
     if !(r[2] > 0.0f64 && r[3] > 0.0f64) { fail gone }
     if flash.mac.Mac.click_at(r[0] + r[2] / 2.0f64, r[1] + r[3] / 2.0f64) == 0u32 {
-        fail flash.mac.Failed { why: "macOS a refusé le clic" }
+        fail flash.mac.Failed { why: "Le système a refusé le clic" }
     }
 }
 
@@ -582,7 +582,7 @@ pub fn scroll(down: bool) needs { flash.mac.Mac } fails { flash.mac.Failed } {
     let .Some(r) = size else { fail flash.mac.Failed { why: "Aucune fenêtre devant" } }
     for _ in 0..4 {
         if flash.mac.Mac.scroll(r[0] + r[2] / 2.0f64, r[1] + r[3] / 2.0f64, if down { -5i32 } else { 5i32 }) == 0u32 {
-            fail flash.mac.Failed { why: "macOS a refusé de faire défiler" }
+            fail flash.mac.Failed { why: "Le système a refusé de faire défiler" }
         }
         flash.mac.Mac.sleep_ms(12)
     }
@@ -755,7 +755,7 @@ pub fn shortcut(what: flash.core.command.Shortcut) needs { flash.mac.Mac } fails
     tap(key, flags)?
 }
 
-// ---- Le reste du Mac ----
+// ---- Le reste du système ----
 
 /// Le script qui change le son ; zéro le coupe.
 pub fn volume_script(change: i32) -> str {
@@ -774,12 +774,20 @@ priv fn ran(program: str, args: [str]) -> bool needs { std.sys.Process } {
     }
 }
 
-pub fn volume(change: i32) needs { std.sys.Process } fails { flash.mac.Failed } {
+pub fn volume(change: i32) needs { flash.mac.Mac, std.sys.Process } fails { flash.mac.Failed } {
+    if std.os.windows() {
+        if flash.mac.Mac.change_volume(change) == 0u32 { fail flash.mac.Failed { why: "Le volume n'a pas changé" } }
+        return
+    }
     let args: Vec<str> = ["-e", volume_script(change)]
     if !ran("/usr/bin/osascript", args) { fail flash.mac.Failed { why: "Le volume n'a pas changé" } }
 }
 
-pub fn browse(url: str) needs { std.sys.Process } fails { flash.mac.Failed } {
+pub fn browse(url: str) needs { flash.mac.Mac, std.sys.Process } fails { flash.mac.Failed } {
+    if std.os.windows() {
+        if flash.mac.Mac.open_path(std.bytes.of_str(url), 0u32) == 0u32 { fail flash.mac.Failed { why: "Le navigateur ne s'est pas ouvert" } }
+        return
+    }
     let args: Vec<str> = [url.clone()]
     if !ran("/usr/bin/open", args) { fail flash.mac.Failed { why: "Le navigateur ne s'est pas ouvert" } }
 }

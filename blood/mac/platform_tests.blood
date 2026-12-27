@@ -72,7 +72,7 @@ test "les apps d'un dossier, un niveau de sous-dossier compris" {
 
 test "les apps du Mac, avec leurs noms français" {
     provide { std.sys.Host } {
-        let apps = list_apps()
+        let apps = provide { flash.mac.Mac } { list_apps("") }
         assert apps.len() > 5
         assert apps[0].name == "Finder" && apps[0].target == "/System/Library/CoreServices/Finder.app"
         let calculator = ""
@@ -81,6 +81,13 @@ test "les apps du Mac, avec leurs noms français" {
         }
         assert calculator == "Calculatrice"
     }
+}
+
+test "le menu Démarrer sans ses notices ni ses désinstalleurs" {
+    let found = listed_apps("Calculatrice\tMicrosoft.WindowsCalculator_8wekyb3d8bbwe!App\nUninstall Zed\tC:/Zed/unins.exe\nZed\t{6D80}\\Zed\\Zed.exe\nAide\thttps://exemple.fr\nLisez-moi\t{6D80}\\Zed\\lisez.TXT\nParamètres\twindows.immersivecontrolpanel_cw5n1h2txyewy!microsoft.windows.immersivecontrolpanel\n\nseul")
+    assert found.len() == 3
+    assert found[0].name == "Calculatrice" && found[0].target == "Microsoft.WindowsCalculator_8wekyb3d8bbwe!App"
+    assert found[1].name == "Zed" && found[2].name == "Paramètres"
 }
 
 test "aucun ordre, rien ne se passe" {

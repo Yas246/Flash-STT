@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ["blood/**", ".github/workflows/windows.yml"]
+    paths: ["blood/**", ".github/workflows/windows.yml", ".github/actions/**"]
 
 permissions:
   contents: read
@@ -17,40 +17,101 @@ concurrency:
 env:
   # Le même compilateur que `blood/workspace.blood`.
   BLOOD: 0.0.24
+  VULKAN: 1.4.357.0
+
+defaults:
+  run:
+    shell: pwsh
+    working-directory: blood
 
 jobs:
+  moteur:
+    name: Moteur de la voix
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        id: cache
+        with:
+          path: blood/speech/vendor/win
+          key: moteur-win-${{ env.VULKAN }}-${{ hashFiles('blood/speech/vendor/build.ps1') }}
+      - name: Kit Vulkan
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          $setup = "$env:RUNNER_TEMP\vulkan.exe"
+          curl.exe -fsSL -o $setup "https://sdk.lunarg.com/sdk/download/$env:VULKAN/windows/vulkansdk-windows-X64-$env:VULKAN.exe"
+          & $setup --accept-licenses --default-answer --confirm-command install | Out-Null
+          "VULKAN_SDK=C:\VulkanSDK\$env:VULKAN" >> $env:GITHUB_ENV
+          "C:\VulkanSDK\$env:VULKAN\bin" >> $env:GITHUB_PATH
+      - name: Construire
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: ./speech/vendor/build.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: moteur
+          path: blood/speech/vendor/win/*.lib
+          retention-days: 3
+
   essai:
+    name: Essais (${{ matrix.paquet }})
+    needs: moteur
     strategy:
       fail-fast: false
       matrix:
-        paquet: [core, view, pilot, app]
+        paquet: [core, view, mac, speech, engine, pilot, app]
     runs-on: windows-latest
     timeout-minutes: 30
-    defaults:
-      run:
-        shell: pwsh
-        working-directory: blood
     steps:
       - uses: actions/checkout@v4
-      - name: Installer Blood
-        working-directory: ${{ runner.temp }}
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          $zip = "blood-$env:BLOOD-windows-x86_64.zip"
-          gh release download "v$env:BLOOD" --repo anomalyco/blood --pattern $zip --pattern SHA256SUMS.txt
-          $want = (Select-String -Path SHA256SUMS.txt -Pattern ([regex]::Escape($zip))).Line.Split(' ')[0]
-          if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne $want) { throw "empreinte de $zip inattendue" }
-          Expand-Archive $zip -DestinationPath blood
-          $exe = Get-ChildItem blood -Recurse -Filter blood.exe | Select-Object -First 1
-          $exe.DirectoryName >> $env:GITHUB_PATH
-      - name: Vérifier
-        run: |
-          blood --version
-          clang --version
-          blood check --all-errors
+      - uses: actions/download-artifact@v4
+        with:
+          name: moteur
+          path: blood/speech/vendor/win
+      - uses: ./.github/actions/blood
+        with:
+          version: ${{ env.BLOOD }}
+          token: ${{ github.token }}
       - name: Essais
         run: blood test ${{ matrix.paquet }}
+
+  app:
+    name: L'app
+    needs: moteur
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: moteur
+          path: blood/speech/vendor/win
+      - uses: ./.github/actions/blood
+        with:
+          version: ${{ env.BLOOD }}
+          token: ${{ github.token }}
       - name: Construire
-        if: matrix.paquet == 'app' && !cancelled()
-        run: blood build app -o ../flash-stt.exe
+        run: ./bundle.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Flash-STT-Windows
+          path: blood/build/Flash-STT-*-Windows.zip
+          retention-days: 14
+      - uses: actions/cache@v4
+        id: modele
+        with:
+          path: blood/build/modeles
+          key: ggml-large-v3-turbo-q5_0
+      - name: Modèle de la dictée
+        if: steps.modele.outputs.cache-hit != 'true'
+        run: |
+          New-Item -ItemType Directory -Force build/modeles | Out-Null
+          curl.exe -fsSL -o build/modeles/ggml-large-v3-turbo-q5_0.bin https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo-q5_0.bin
+      - name: Ouvrir l'app et la photographier
+        run: ./essai.ps1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: captures
+          path: blood/build/essai
+          retention-days: 14

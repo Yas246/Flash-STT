@@ -2,7 +2,10 @@
 /// lui-même : icône, menu, raccourcis, dossiers.
 namespace flash.app
 
-fn screen() -> Screen { Screen { main_height: 900.0, x: 0.0, y: 0.0, w: 1440.0, h: 900.0 } }
+fn screen() -> Screen { Screen { main_height: 900.0, x: 0.0, y: 0.0, w: 1440.0, h: 900.0, down: false } }
+
+/// Un écran de Windows, où une barre des tâches prend 48 points en bas.
+fn screen_down() -> Screen { Screen { main_height: 900.0, x: 0.0, y: 0.0, w: 1440.0, h: 852.0, down: true } }
 
 test "the_band_has_six_places" {
     let size: (f32, f32) = (520.0, 88.0)
@@ -16,8 +19,16 @@ test "the_band_has_six_places" {
     assert at_edge(screen(), "n'importe", size, MARGIN, INSET) == (460.0f32, 20.0f32)
 }
 
+test "windows_counts_down_from_the_top" {
+    let size: (f32, f32) = (520.0, 88.0)
+    assert at_edge(screen_down(), "top-left", size, MARGIN, INSET) == (16.0f32, 20.0f32)
+    assert at_edge(screen_down(), "bottom-center", size, MARGIN, INSET) == (460.0f32, 744.0f32)
+    let (x, y) = pointer_place(screen_down(), (100.0, 200.0))
+    assert x == 86.0 && y == 187.0
+}
+
 test "a_second_screen_keeps_its_own_corner" {
-    let other = Screen { main_height: 900.0, x: 1440.0, y: -180.0, w: 1920.0, h: 1080.0 }
+    let other = Screen { main_height: 900.0, x: 1440.0, y: -180.0, w: 1920.0, h: 1080.0, down: false }
     let (x, y) = at_edge(other, "bottom-left", (520.0, 88.0), MARGIN, INSET)
     assert x == 1456.0 && y == -160.0
 }
@@ -38,7 +49,7 @@ test "the_guide_sits_under_the_settings_window" {
 }
 
 test "keys_read_as_on_the_keyboard" {
-    assert shown_keys("shift+super+space") == "Maj + Cmd + Espace"
+    assert shown_keys("shift+super+space") == "Maj + ${if std.os.windows() { "Win" } else { "Cmd" }} + Espace"
     assert hotkeys_differ(flash.core.Settings {}, flash.core.Settings { hotkey: "ctrl+f9" })
     assert !hotkeys_differ(flash.core.Settings {}, flash.core.Settings { accent: "green" })
 }

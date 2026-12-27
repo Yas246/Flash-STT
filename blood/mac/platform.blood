@@ -6,7 +6,13 @@ namespace flash.mac.platform
 pub const PC_SOUND: bool = false
 
 /// Message affiché quand le système refuse la frappe simulée.
-pub const TYPING_BLOCKED: str = "Texte copié. Pour qu'il s'écrive tout seul, autorise Flash STT dans Réglages Système > Confidentialité et sécurité > Accessibilité."
+/// Windows ne demande aucun accord : ce message n'y paraît que si l'app devant
+/// refuse la frappe.
+pub const TYPING_BLOCKED: str = if std.os.windows() {
+    "Texte copié. Colle-le avec Ctrl + V : l'app devant ne laisse pas écrire dedans."
+} else {
+    "Texte copié. Pour qu'il s'écrive tout seul, autorise Flash STT dans Réglages Système > Confidentialité et sécurité > Accessibilité."
+}
 
 /// `kCGEventFlagMaskCommand`.
 pub const COMMAND: u64 = 1_048_576
@@ -46,8 +52,12 @@ pub fn play_wav(wav: [u8]) needs { flash.mac.Mac } fails { flash.mac.Failed } {
 /// l'app n'a rien à faire : macOS n'en démarre pas deux.
 pub fn first_instance(id: str) -> bool needs { flash.mac.Mac, std.sys.Env } {
     if app_bundle().is_some() { return true }
-    let dir = std.sys.Env.var("TMPDIR") ?? "/tmp/"
-    claim_instance(id, dir)
+    claim_instance(id, temp_dir())
+}
+
+/// Le dossier des fichiers de passage.
+pub fn temp_dir() -> str needs { std.sys.Env } {
+    if std.os.windows() { std.sys.Env.var("TEMP") ?? "." } else { std.sys.Env.var("TMPDIR") ?? "/tmp/" }
 }
 
 /// La partie vérifiable de `first_instance` : le verrou est dans `dir`.
@@ -185,7 +195,11 @@ priv fn open_page(url: str) needs { std.sys.Process } {
 }
 
 /// Ouvre la page des réglages système qui donne accès au micro.
-pub fn open_mic_settings() needs { std.sys.Process } {
+pub fn open_mic_settings() needs { flash.mac.Mac, std.sys.Process } {
+    if std.os.windows() {
+        let _ = flash.mac.Mac.open_path(std.bytes.of_str("ms-settings:privacy-microphone"), 0u32)
+        return
+    }
     open_page("x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone")
 }
 
@@ -261,19 +275,56 @@ pub fn apps_in(dirs: [str]) -> Vec<flash.core.command.App> needs { std.sys.Fs, s
 }
 
 /// Les apps installées. Assez rapide pour être refait souvent (≈ 0,1 s).
-pub fn list_apps() -> Vec<flash.core.command.App> needs { std.sys.Env, std.sys.Fs, std.sys.Process } {
-    let home = match std.sys.Env.var("HOME") {
-        .Some(h) => "$h/Applications",
-        .None => "",
-    }
+/// `home` : le dossier personnel, pour ses `Applications` (vide : aucun).
+pub fn list_apps(home: str) -> Vec<flash.core.command.App> needs { flash.mac.Mac, std.sys.Fs, std.sys.Process } {
+    if std.os.windows() { return start_menu() }
     let none: Vec<str> = []
     let found: Vec<flash.core.command.App> = [flash.core.command.App.new("Finder", none, "/System/Library/CoreServices/Finder.app")]
-    let dirs: Vec<str> = ["/Applications", SYSTEM_APPS, move home]
+    let dirs: Vec<str> = ["/Applications", SYSTEM_APPS]
+    if !home.is_empty() { dirs.push(std.path.join(home, "Applications")) }
     for app in apps_in(dirs) { found.push(app.clone()) }
     found
 }
 
-pub fn open_app(target: str) needs { std.sys.Process } fails { flash.mac.Failed } {
+/// Le menu Démarrer : le nom montré par Windows, et l'identifiant qui l'ouvre.
+priv fn start_menu() -> Vec<flash.core.command.App> needs { flash.mac.Mac } {
+    let buf: Vec<u8> = Vec.filled(262_144, 0u8)
+    let n = flash.mac.Mac.apps_list(mut buf)
+    listed_apps(flash.mac.written(buf, n))
+}
+
+/// Une ligne « nom, tabulation, identifiant » par app.
+pub fn listed_apps(text: str) -> Vec<flash.core.command.App> {
+    let found: Vec<flash.core.command.App> = []
+    for line in text.lines() {
+        let parts = line.split("\t")
+        if parts.len() != 2 || parts[0].is_empty() || !is_an_app(parts[0], parts[1]) { continue }
+        let others: Vec<str> = []
+        // Le nom d'origine, que beaucoup disent encore.
+        if parts[1].starts_with("windows.immersivecontrolpanel") { others.push("Réglages") }
+        if parts[1] == "Microsoft.Windows.Explorer" { others.push("Explorateur") }
+        found.push(flash.core.command.App.new(parts[0], others, parts[1]))
+    }
+    found
+}
+
+/// Le menu Démarrer contient aussi des notices, des sites et des
+/// désinstalleurs : on ne les ouvre pas à la voix.
+priv fn is_an_app(name: str, target: str) -> bool {
+    let low = std.text.lower(name)
+    let place = std.text.lower(target)
+    if place.starts_with("http") { return false }
+    for end in [".url", ".txt", ".chm", ".html", ".htm", ".pdf", ".rtf"] {
+        if place.ends_with(end) { return false }
+    }
+    !low.starts_with("uninstall") && !low.starts_with("désinstaller")
+}
+
+pub fn open_app(target: str) needs { flash.mac.Mac, std.sys.Process } fails { flash.mac.Failed } {
+    if std.os.windows() {
+        if flash.mac.Mac.open_target(std.bytes.of_str(target)) == 0u32 { fail flash.mac.Failed { why: "Windows n'a pas pu ouvrir cette app" } }
+        return
+    }
     let cmd = std.sys.command("/usr/bin/open")
     cmd.args.push(target.clone())
     try {
@@ -334,11 +385,11 @@ pub fn carry_out(all: [flash.core.command.Order]) -> (str, str)
 pub fn post(key: u32, down: bool, flags: u64, text: [u16]) needs { flash.mac.Mac } fails { flash.mac.Failed } {
     let pressed: u32 = if down { 1u32 } else { 0u32 }
     if flash.mac.Mac.post_key(key, pressed, flags, text) == 0u32 {
-        fail flash.mac.Failed { why: "macOS a refusé l'événement clavier" }
+        fail flash.mac.Failed { why: if std.os.windows() { "Windows a refusé la frappe dans cette app" } else { "macOS a refusé l'événement clavier" } }
     }
 }
 
-/// Colle le presse-papier dans l'app au focus (Cmd+V).
+/// Colle le presse-papier dans l'app au focus (Cmd+V, Ctrl+V sur Windows).
 pub fn paste_clipboard() needs { flash.mac.Mac } fails { flash.mac.Failed } {
     let none: Vec<u16> = []
     post(KEY_V, true, COMMAND, none)?
