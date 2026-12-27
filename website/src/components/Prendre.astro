@@ -1,13 +1,11 @@
 ---
-// Le seul bouton principal du site.
-import { SITE } from "../site";
-
+// Le seul bouton principal du site. Il mène au choix de l'ordinateur.
 interface Props {
   href?: string;
   text?: string;
 }
 
-const { href = SITE.mac.url, text = "Télécharger pour Mac" } = Astro.props;
+const { href = "#installer", text = "Télécharger" } = Astro.props;
 ---
 
 <a class="prendre" href={href}>{text}</a>

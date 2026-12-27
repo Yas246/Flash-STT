@@ -1,9 +1,8 @@
 ---
-// L'affiche : on parle, le trait de la voix entre dans le Mac et entoure le bouton.
+// L'affiche : on parle, le trait de la voix entre dans l'écran et entoure le bouton.
 // Tout est placé en `--u`, une unité du dessin (1440 de large, 390 sur un téléphone).
 // Aucun script : deux boutons radio portent la réponse, le CSS montre la suite.
 import { ringAround } from "../loops";
-import { SITE } from "../site";
 import Prendre from "./Prendre.astro";
 import Voix from "./Voix.astro";
 
@@ -21,11 +20,11 @@ const here = Astro.site?.host ?? "";
   </header>
 
   <div class="toile">
-    <h1><span>Dis-le,</span> <span>ton Mac le fait.</span></h1>
+    <h1><span>Dis-le,</span> <span>ton ordi le fait.</span></h1>
 
     <div class="scene">
       <p class="lu">
-        Par exemple, tu dis « Réponds à Paul que j'arrive ». Le Mac ouvre Telegram, clique sur Paul, écrit « {REPLY} », puis demande avant
+        Par exemple, tu dis « Réponds à Paul que j'arrive ». L'ordinateur ouvre Telegram, clique sur Paul, écrit « {REPLY} », puis demande avant
         de cliquer sur « Envoyer ».
       </p>
       <Voix
@@ -58,9 +57,9 @@ const here = Astro.site?.host ?? "";
         tick="M356 200C354 290 330 310 270 310C225 310 205 317 209 329L219 344L240 317"
       />
 
-      <div class="mac">
+      <div class="ordi">
         <div class="ecran" aria-hidden="true">
-          <p class="ecran__menu"><b class="ecran__avant">Finder</b><b class="ecran__app">Telegram</b><span>Fichier</span><span>Édition</span><span>Fenêtre</span></p>
+          <p class="ecran__menu"><b class="ecran__avant">Bureau</b><b class="ecran__app">Telegram</b><span>14:32</span></p>
           <div class="fen">
             <ul class="fen__liste">
               <li class="ici"><b>Paul</b>Tu es où ?</li>
@@ -104,14 +103,13 @@ const here = Astro.site?.host ?? "";
 
     <div class="appel">
       <p class="appel__quoi">
-        Flash STT est une app gratuite pour Mac. Elle ouvre tes apps, clique et écrit à ta place. Avant d'envoyer, elle te demande.
+        Flash STT ouvre tes apps, clique et écrit à ta place. Toi, tu parles.
       </p>
       <Prendre />
       <p class="appel__faut">
-        Pour les Mac à puce Apple (M1 ou plus récent). Il faut 3,3&nbsp;Go d'espace libre{SITE.mac.engineIncluded ? "." : " et une commande à copier."}{" "}
-        <a class="lien" href="#installer">Voir les étapes</a>
+        Gratuit, et sans compte.
       </p>
-      <p class="appel__faut appel__tel">Tu es sur un téléphone&nbsp;? Ouvre cette page sur ton Mac&nbsp;: <b>{here}</b></p>
+      <p class="appel__faut appel__tel">Tu es sur un téléphone&nbsp;? Ouvre cette page sur ton ordinateur&nbsp;: <b>{here}</b></p>
     </div>
   </div>
 </section>
@@ -189,8 +187,8 @@ const here = Astro.site?.host ?? "";
     display: none;
   }
 
-  /* Le Mac, d'un bloc, à l'encre. */
-  .mac {
+  /* L'ordinateur, d'un bloc, à l'encre. */
+  .ordi {
     position: absolute;
     top: calc(194 * var(--u));
     left: calc(10 * var(--u));
@@ -228,6 +226,11 @@ const here = Astro.site?.host ?? "";
     padding: 0.25em 1em;
     background: var(--blanc);
     font-size: 0.86em;
+  }
+
+  /* Sur un téléphone, le trait passe là. */
+  .ecran__menu span {
+    display: none;
   }
 
   .ecran__avant {
@@ -382,7 +385,7 @@ const here = Astro.site?.host ?? "";
   }
 
   /* Accepter : le message part, le trait fait une coche.
-     Refuser : le trait ressort du Mac, le message reste dans son champ. */
+     Refuser : le trait ressort de l'écran, le message reste dans son champ. */
   .scene:has(:checked) :global(.voix__tour) {
     stroke-dashoffset: 1.02;
   }
@@ -487,7 +490,7 @@ const here = Astro.site?.host ?? "";
       display: none;
     }
 
-    .mac {
+    .ordi {
       top: calc(410 * var(--u));
       left: calc(480 * var(--u));
       width: calc(850 * var(--u));
@@ -500,6 +503,11 @@ const here = Astro.site?.host ?? "";
       left: calc(780 * var(--u));
       width: calc(250 * var(--u));
       height: calc(90 * var(--u));
+    }
+
+    .ecran__menu span {
+      display: block;
+      margin-left: auto;
     }
 
     .ecran {

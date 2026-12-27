@@ -14,8 +14,8 @@ const EXAMPLES = [
     tall: `M364 87C396 84 390 140 340 156C300 169 240 174 180 174${ringAround([180, 206], [152, 32], down)}`,
   },
   {
-    say: ["Passe le Mac", "en mode sombre"],
-    app: "Réglages Système",
+    say: ["Passe l'écran", "en mode sombre"],
+    app: "Réglages",
     wide: `M494 193C560 188 556 300 640 316C740 334 810 268 1002 268${ringAround([1002, 176], [130, 92], hand)}`,
     tall: `M228 87C290 80 346 84 346 118C352 152 320 160 270 160${ringAround([270, 222], [84, 62], down)}`,
   },
@@ -32,8 +32,7 @@ const EXAMPLES = [
   <div class="pan">
     <h2>Dis-le au lieu de chercher où cliquer.</h2>
     <p class="grandes">
-      Appuie sur <span class="touches"><kbd>Ctrl</kbd> <kbd>Maj</kbd> <kbd>A</kbd></span>, parle, puis tais-toi. Flash STT s'y met, et
-      chaque geste s'affiche à l'écran.
+      Appuie sur un raccourci, parle, puis tais-toi. Flash STT s'y met, et chaque geste s'affiche à l'écran.
     </p>
   </div>
 
@@ -57,7 +56,7 @@ const EXAMPLES = [
                 <i />
               </>
             )}
-            {app === "Réglages Système" && (
+            {app === "Réglages" && (
               <p class="modes">
                 <span>Clair</span>
                 <span>Sombre</span>

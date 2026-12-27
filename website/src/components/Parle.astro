@@ -65,8 +65,10 @@ const tall = `M198.8 97.3C260 84 372 82 372 108C372 132 280 132 195 132${ringAro
 
   .bouton :global(.prendre) {
     min-height: max(3.25rem, calc(58 * var(--u)));
+    min-width: calc(236 * var(--u));
+    justify-content: center;
     padding-inline: calc(30 * var(--u));
-    font-size: calc(22 * var(--u));
+    font-size: calc(26 * var(--u));
   }
 
   @media (min-width: 1000px) {
@@ -91,8 +93,9 @@ const tall = `M198.8 97.3C260 84 372 82 372 108C372 132 280 132 195 132${ringAro
 
     .bouton :global(.prendre) {
       min-height: calc(92 * var(--u));
+      min-width: calc(400 * var(--u));
       padding-inline: calc(48 * var(--u));
-      font-size: calc(36 * var(--u));
+      font-size: calc(44 * var(--u));
     }
   }
 </style>

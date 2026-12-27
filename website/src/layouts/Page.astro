@@ -13,7 +13,7 @@ interface Props {
 
 const { title } = Astro.props;
 const description =
-  "Une app gratuite pour Mac. Tu parles, elle ouvre tes apps, clique et écrit à ta place. Elle te demande avant d'envoyer, de payer, de publier ou de supprimer.";
+  "Une app gratuite pour ton ordinateur. Tu parles, elle ouvre tes apps, clique et écrit à ta place. Elle te demande avant d'envoyer, de payer, de publier ou de supprimer.";
 const card = new URL("/partage.png", Astro.site).href;
 const here = new URL(Astro.url.pathname, Astro.site).href;
 ---
@@ -43,7 +43,7 @@ const here = new URL(Astro.url.pathname, Astro.site).href;
     <meta property="og:image:height" content="630" />
     <meta
       property="og:image:alt"
-      content="Quelqu'un dit « Réponds à Paul que j'arrive ». Sa voix devient un trait de stylo qui entre dans un Mac et entoure le bouton « Envoyer »."
+      content="Quelqu'un dit « Réponds à Paul que j'arrive ». Sa voix devient un trait de stylo qui entre dans un écran et entoure le bouton « Envoyer »."
     />
     <meta name="twitter:card" content="summary_large_image" />
   </head>

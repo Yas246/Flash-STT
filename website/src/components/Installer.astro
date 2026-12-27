@@ -1,75 +1,33 @@
 ---
 import { SITE } from "../site";
-import Copier from "./Copier.astro";
-import Prendre from "./Prendre.astro";
-
-const { engineIncluded, size } = SITE.mac;
 ---
 
 <section id="installer" class="installer pan">
-  <h2>À installer une seule fois.</h2>
-  <p class="grandes">
-    Il te faut un Mac à puce Apple (M1 ou plus récent), macOS&nbsp;13 ou plus, et 3,3&nbsp;Go d'espace libre. Pour vérifier, ouvre le menu Pomme,
-    puis «&nbsp;À propos de ce Mac&nbsp;».
-  </p>
-
+  <h2>Prête en trois gestes.</h2>
   <ol>
     <li>
-      <h3>Télécharge l'app <small>{size}</small></h3>
+      <h3>Télécharge</h3>
       <div>
-        <p>Ouvre le fichier, puis glisse Flash STT dans le dossier Applications.</p>
-        <Prendre />
+        <p>Choisis ton ordinateur.</p>
+        <div class="systemes">
+          <a href={SITE.mac.url}><b>Mac</b>Puce Apple</a>
+          <a href={SITE.windows.url}><b>Windows</b>La dictée</a>
+          <span><b>Linux</b>Bientôt</span>
+        </div>
       </div>
     </li>
     <li>
-      <h3>Ouvre-la quand même</h3>
+      <h3>Ouvre</h3>
       <div>
-        <p>
-          Apple n'a pas vérifié l'app, alors ton Mac la bloque la première fois. Va dans Réglages Système, «&nbsp;Confidentialité et
-          sécurité&nbsp;», et clique sur «&nbsp;Ouvrir quand même&nbsp;».
-        </p>
+        <p>L'app te guide, une question à la fois.</p>
       </div>
     </li>
     <li>
-      <h3>Laisse-la t'entendre <small>574&nbsp;Mo</small></h3>
+      <h3>Parle</h3>
       <div>
-        <p>
-          L'app télécharge le fichier qui comprend ta voix, puis te guide. Ton Mac te demande deux autorisations&nbsp;: le micro, pour
-          t'entendre, et «&nbsp;Accessibilité&nbsp;», pour cliquer et écrire à ta place.
-        </p>
+        <p class="dit">« Ouvre la calculatrice. »</p>
       </div>
     </li>
-    <li>
-      <h3>Donne-lui de quoi réfléchir <small>2,7&nbsp;Go</small></h3>
-      <div>
-        <p>
-          Dans l'app, ouvre Réglages, «&nbsp;Piloter&nbsp;», et clique sur «&nbsp;Télécharger&nbsp;». Ce fichier s'appelle un modèle. C'est lui qui
-          choisit où cliquer et quoi écrire.
-        </p>
-        <p>
-          Tu as déjà Claude Code, Codex ou OpenCode&nbsp;? Choisis-le au même endroit, sans rien télécharger, et c'est fini. Mais le texte à
-          l'écran quitte alors ton Mac.
-        </p>
-      </div>
-    </li>
-    {
-      !engineIncluded && (
-        <li>
-          <h3>Copie une commande</h3>
-          <div>
-            <p>
-              Le modèle a besoin d'un programme gratuit, llama.cpp. Ouvre l'app Terminal de ton Mac, colle cette ligne et appuie sur
-              Entrée.
-            </p>
-            <Copier text="brew install llama.cpp" />
-            <p>
-              Le Terminal répond «&nbsp;command not found: brew&nbsp;»&nbsp;? Installe d'abord <a class="lien" href="https://brew.sh/fr/">Homebrew</a>, puis
-              recommence.
-            </p>
-          </div>
-        </li>
-      )
-    }
   </ol>
 </section>
 
@@ -104,13 +62,6 @@ const { engineIncluded, size } = SITE.mac;
     font-size: clamp(1.6rem, 2.6vw, 2.75rem);
   }
 
-  small {
-    display: inline-block;
-    font: 600 1.05rem/1.2 var(--texte);
-    letter-spacing: 0;
-    white-space: nowrap;
-  }
-
   li div {
     display: grid;
     gap: 1.1rem;
@@ -123,14 +74,62 @@ const { engineIncluded, size } = SITE.mac;
     line-height: 1.6;
   }
 
-  li div :global(.commande) {
-    width: 100%;
+  li div .dit {
+    font-size: clamp(1.6rem, 2.6vw, 2.75rem);
+    line-height: 1.4;
   }
 
-  @media (max-width: 379px) {
-    li div :global(.prendre) {
-      padding-inline: 1.2rem;
-      font-size: 1.1rem;
+  li .systemes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+  }
+
+  .systemes > * {
+    display: grid;
+    gap: 0.35rem;
+    align-content: center;
+    min-width: 10.5rem;
+    min-height: 5.25rem;
+    padding: 0.9rem 1.75rem 1rem;
+    border: 3px solid var(--encre);
+    border-radius: 1.5rem;
+    font: 600 1rem/1.2 var(--texte);
+    text-decoration: none;
+  }
+
+  .systemes b {
+    font: 800 1.6rem/1 var(--titre);
+  }
+
+  .systemes a {
+    background: var(--encre);
+    color: var(--blanc);
+    transition: transform 160ms var(--sortie);
+  }
+
+  .systemes a:focus-visible {
+    border-radius: 1.5rem;
+    outline-color: var(--encre);
+  }
+
+  .systemes a:active {
+    transform: scale(0.97);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .systemes a:hover:not(:active) {
+      transform: translateY(-2px);
+    }
+  }
+
+  @media (max-width: 599px) {
+    .systemes {
+      width: 100%;
+    }
+
+    .systemes > * {
+      width: 100%;
     }
   }
 
@@ -144,14 +143,9 @@ const { engineIncluded, size } = SITE.mac;
       font-size: 9rem;
     }
 
-    small {
-      display: block;
-      margin-top: 0.9rem;
-      font-size: 1.25rem;
-    }
-
     li div p:first-child {
       margin-top: -0.35em;
     }
   }
 </style>
+

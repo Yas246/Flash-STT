@@ -1,6 +1,6 @@
 ---
 // Un seul trait : il sort de la bouche en boucles, écrit la phrase, entre dans le
-// Mac et entoure le bouton. `fin` est ce qu'il fait une fois la réponse donnée.
+// écran et entoure le bouton. `fin` est ce qu'il fait une fois la réponse donnée.
 import { loopPath } from "../loops";
 import Tete from "./Tete.astro";
 
@@ -14,7 +14,7 @@ interface Props {
   loops: { x: number; y: number; scale: number; levels: ReadonlyArray<number> };
   size: number;
   lines: ReadonlyArray<{ x: number; y: number; width: number; text: string }>;
-  /** Jusqu'au bord du Mac, puis dans le Mac. */
+  /** Jusqu'au bord de l'écran, puis dedans. */
   tail: string;
   ring: string;
   tick: string;
