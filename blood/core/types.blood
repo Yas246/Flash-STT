@@ -19,7 +19,7 @@ pub const APP_NAME: str = "Flash STT"
 /// macOS n'échoue pas quand l'accord manque : il livre du silence. On le dit,
 /// au lieu de laisser croire que la voix n'a pas été entendue.
 pub const MIC_REFUSED: str = "Ton Mac refuse le micro à Flash STT. Active-le dans Réglages Système > Confidentialité et sécurité > Micro."
-pub const VERSION: str = "0.4.1"
+pub const VERSION: str = "0.4.2"
 
 /// Réglages, au même format JSON que l'app Rust (mêmes clés, mêmes valeurs).
 @derive(Eq)

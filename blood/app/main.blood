@@ -296,7 +296,7 @@ priv fn boot(mut app: App, start: Start, c: flash.engine.Controller, pilot: flas
 /// Les horloges ne tournent que quand il y a quelque chose à faire avancer :
 /// au repos, rien ne réveille le programme.
 priv fn App.clocks(mut app: App) needs { std.sys.Clock } {
-    let live = app.ui.state == .Recording || app.ui.state == .Session || app.probing
+    let live = app.ui.listens()
     if live && !(app.pending { j => j is .Beat }) { app.later(STEP, .Beat) }
     let seconds = app.main_open || app.ui.state == .Session
     if seconds && !(app.pending { j => j is .Second }) { app.later(1000, .Second) }
@@ -350,7 +350,7 @@ priv fn turn(
     let gone = settle_float(mut app.guide_win, now) || gone
     let gone = settle_float(mut app.hand, now) || gone
     if settle_float(mut app.answer, now) || gone { app.dirty = true }
-    if app.safe && c.state() == .Recording && !(app.pending { j => j is .Feed }) { app.later(0, .Feed) }
+    if app.safe && (c.state() == .Recording || app.ui.probing) && !(app.pending { j => j is .Feed }) { app.later(0, .Feed) }
     app.clocks()
     windows(mut r, mut app)
     if app.dirty {

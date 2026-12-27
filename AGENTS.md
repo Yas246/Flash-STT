@@ -191,6 +191,11 @@ et n'utilisent pas de tiret cadratin.
   il livre du silence. `AudioCapture.start` lit l'accord et refuse avec
   `core.MIC_REFUSED` ; l'introduction le nomme et ouvre la bonne liste. Ne jamais
   répondre « Je n'entends rien » à un refus.
+- **`Ui.listens()` dit seul si un micro se dessine** (2026-12-27) : l'app tenait son
+  propre état, l'introduction ouvrait le micro sans faire battre la page, et
+  personne ne passait l'étape « Micro ». Le scénario `intro look`, `intro begin`,
+  `intro listen`, `say f.wav`, `intro step` doit finir à `Step.Key` : à rejouer
+  sur l'app empaquetée après toute retouche du micro ou de l'introduction.
 - **Sessions sur Mac** : micro seulement, le son de l'ordinateur n'est pas capté.
 
 ## Vérifier

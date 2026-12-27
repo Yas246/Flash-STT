@@ -95,7 +95,6 @@ pub struct App {
     pub pointed: Option<(f64, f64)> = .None
     pub level: Option<f32> = .None
     pub quiet: f32 = 0.0
-    pub probing: bool = false
     pub guiding: bool = false
     pub seen: Option<flash.mac.platform.Settings> = .None
     pub escape_held: bool = false

@@ -127,14 +127,8 @@ pub fn App.carry_out(mut app: App, c: flash.engine.Controller, pilot: flash.pilo
         }
         .LoadCollect => app.tell(.Collect(c.collect_stats())),
         .LoadLogs => app.tell(.Logs(c.log_tail(200))),
-        .StartProbe => {
-            app.probing = true
-            c.start_probe()
-        }
-        .StopProbe => {
-            app.probing = false
-            c.stop_probe()
-        }
+        .StartProbe => c.start_probe(),
+        .StopProbe => c.stop_probe(),
         .RestartProbe => {
             c.stop_probe()
             c.start_probe()

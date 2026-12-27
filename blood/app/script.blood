@@ -6,7 +6,7 @@
 /// `say f.wav`, `key record|dictate|pause|session|escape down|up|tap`,
 /// `talk open|close`, `toggle`, `page p`, `tab t`, `set clé valeur`, `open`,
 /// `close`, `second`, `tray id`, `drop fichier`, `pick`, `export`,
-/// `guide`, `welcome`, `point x y`, `shot dossier`, `windows`, `bench n`,
+/// `guide`, `welcome`, `intro look|begin|listen|step`, `point x y`, `shot dossier`, `windows`, `bench n`,
 /// `perf étiquette`, `quit`.
 namespace flash.app
 
@@ -60,7 +60,8 @@ pub fn App.feed(mut app: App, c: flash.engine.Controller)
     needs { std.sys.Clock, std.Log, std.sys.Env, flash.speech.Speech }
 {
     app.later(30, .Feed)
-    if c.state() != .Recording {
+    // Le micro de l'introduction et des réglages se nourrit aussi.
+    if c.state() != .Recording && !app.ui.probing {
         app.trial.feeding = false
         app.trial.tape = []
         app.trial.tape_at = 0
@@ -236,6 +237,18 @@ pub fn App.step_script(mut app: App, c: flash.engine.Controller, pilot: flash.pi
             app.collect()
             app.dirty = true
         }
+        "intro" => match first {
+            "look" => app.tell(.Welcome(.Looked)),
+            "begin" => app.tell(.Welcome(.Begin)),
+            "listen" => app.tell(.Welcome(.Listen)),
+            _ => {
+                let at = match app.ui.step() {
+                    .Some(step) => "$step"
+                    .None => "finie"
+                }
+                std.Log.info("introduction : $at")
+            }
+        },
         "point" => app.point((number(first).to_i64().to_f64(), number(second).to_i64().to_f64())),
         "shot" => app.trial.shot = .Some(first.clone()),
         "windows" => app.describe_windows(),

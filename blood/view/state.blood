@@ -570,6 +570,13 @@ pub fn Ui.open_tab(mut ui: Ui, tab: Tab) {
     }
 }
 
+/// Un micro est ouvert et sa voix se dessine : l'app fait battre `beat`. Lu
+/// ici et nulle part ailleurs. Quand l'app tenait son propre état, le micro de
+/// l'introduction s'ouvrait sans battement : la voix arrivait, rien ne bougeait.
+pub fn Ui.listens(ui: Ui) -> bool {
+    ui.state == .Recording || ui.state == .Session || ui.probing
+}
+
 pub fn Ui.leave_mic_test(mut ui: Ui) {
     if ui.probing {
         ui.probing = false
