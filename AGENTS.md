@@ -33,6 +33,16 @@ et n'utilisent pas de tiret cadratin.
     `FLASH_SCRIPT` (`app/script.blood`), toujours avec un `HOME` d'essai.
   - Restent à voir pour de vrai : micro, collage, raccourcis, icône de la barre,
     glisser l'app dans Accessibilité, pilotage des vraies apps.
+- **Mac, Windows et Linux** (Alade, 2026-12-27) : « This app should work on Mac, Window
+  and Linux ». Une seule app, la version Blood, pour les trois ; l'app Rust ne sert
+  Windows que jusque-là.
+  - Vérifié ce jour-là : `ui` ouvre des fenêtres sur les trois systèmes, et le code se
+    compile pour Linux et Windows. Il ne s'assemble pas depuis un Mac (il manque leurs
+    outils) : Linux se construit dans Docker, Windows demande une vraie machine.
+  - À refaire par système : `mac/` (micro, raccourcis, collage, frappe, lecture de
+    l'écran), `app/native`, et les bibliothèques de `speech/vendor`.
+  - Le site et le README ne promettent un système que le jour où sa version se
+    télécharge.
 - **Un accord dit quoi et où** (2026-12-27, version Blood) : « Envoyer » dans « Paul » :
   « Bonne nuit » ? Le modèle avait écrit à Maman chez Paul, et « Cliquer sur
   « Envoyer » ? » ne le montrait pas. Un refus arrête la demande, sans autre essai, et
