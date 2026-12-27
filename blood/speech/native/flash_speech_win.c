@@ -119,6 +119,8 @@ static void audio_free(struct flash_speech_audio *audio) {
 
 #define FIRST_AUDIO ((DWORD)MF_SOURCE_READER_FIRST_AUDIO_STREAM)
 
+static bool audio_more(struct flash_speech_audio *audio);
+
 // Codes : 0 ouvert, 1 fichier illisible (message rempli), 2 format inconnu,
 // 3 aucune piste, 4 décodeur.
 int flash_speech_audio_open(const char *path, uint64_t *out_handle, double *out_rate,
@@ -168,6 +170,9 @@ int flash_speech_audio_open(const char *path, uint64_t *out_handle, double *out_
     if (SUCCEEDED(r)) r = IMFMediaType_SetGUID(want, &MF_MT_MAJOR_TYPE, &MFMediaType_Audio);
     if (SUCCEEDED(r)) r = IMFMediaType_SetGUID(want, &MF_MT_SUBTYPE, &MFAudioFormat_Float);
     if (SUCCEEDED(r)) r = IMFSourceReader_SetCurrentMediaType(audio->reader, FIRST_AUDIO, NULL, want);
+    // Un AAC à bas débit s'annonce en stéréo au double du taux, puis le décodeur se
+    // corrige au premier morceau : on lit celui-ci avant de demander le format.
+    if (SUCCEEDED(r)) (void)audio_more(audio);
     if (SUCCEEDED(r)) r = IMFSourceReader_GetCurrentMediaType(audio->reader, FIRST_AUDIO, &got);
     if (SUCCEEDED(r)) r = IMFMediaType_GetUINT32(got, &MF_MT_AUDIO_SAMPLES_PER_SECOND, &rate);
     if (SUCCEEDED(r)) r = IMFMediaType_GetUINT32(got, &MF_MT_AUDIO_NUM_CHANNELS, &channels);

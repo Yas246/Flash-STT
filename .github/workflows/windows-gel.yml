@@ -1,0 +1,46 @@
+# Rejoue `blood/gel.ps1` sur une app déjà construite par windows.yml.
+name: Windows, ouvrir et fermer
+on:
+  workflow_dispatch:
+    inputs:
+      run:
+        description: Numéro du passage de windows.yml qui a construit l'app
+        required: true
+      fois:
+        default: '120'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  gel:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        essai: [1, 2, 3]
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: blood
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: Flash-STT-Windows
+          run-id: ${{ inputs.run }}
+          github-token: ${{ github.token }}
+          path: blood/build/app
+      - uses: actions/cache/restore@v4
+        with:
+          path: blood/build/modeles
+          key: dictee-turbo-small-base-nemotron
+      - run: |
+          Expand-Archive build/app/*.zip build/app/ouverte
+          ./gel.ps1 'build/app/ouverte/Flash STT' ${{ inputs.fois }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gel-${{ matrix.essai }}
+          path: blood/build/gel
+          retention-days: 7
