@@ -14,11 +14,11 @@ permissions:
 jobs:
   gel:
     runs-on: windows-latest
-    timeout-minutes: 25
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        essai: [1, 2, 3]
+        essai: [1, 2, 3, 4, 5, 6, 7, 8]
     defaults:
       run:
         shell: pwsh

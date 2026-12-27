@@ -16,10 +16,12 @@ foreach ($m in $light, $flow) { New-Item -ItemType HardLink -Path "$home_/models
 $script = @('wait ready 30', 'sleep 4000')
 # Le même fichier, fenêtre ouverte puis fermée : ce que coûte le dessin de la page.
 $script += "drop $voice", 'wait file 200', 'sleep 1500', 'close', 'wait closed 5', 'sleep 1500', "drop $voice", 'wait file 200', 'sleep 500', 'open', 'sleep 800'
-# Vécu : figée en fermant, juste après un fichier lu par un modèle qu'on venait de choisir.
+# Vécu : figée en fermant, après une dictée (sa bande, Échap pris puis rendu) et un
+# fichier lu par un modèle qu'on venait de choisir.
 for ($i = 0; $i -lt $Times; $i++) {
     $m = if ($i % 2) { $light } else { $flow }
-    $script += "set model_name $m", 'sleep 1500', "drop $voice", 'wait file 120', 'sleep 1000', 'close', 'wait closed 5', 'sleep 300', 'open', 'sleep 500'
+    $script += "say $voice", 'key dictate tap', 'sleep 1500', 'windows', 'sleep 1500', 'key dictate tap', 'wait done 120', 'sleep 500'
+    $script += "set model_name $m", 'sleep 800', "drop $voice", 'wait file 120', 'sleep 1000', 'close', 'wait closed 5', 'sleep 300', 'open', 'sleep 500'
 }
 $script += 'close', 'wait closed 5', 'quit'
 '{"welcomed":true,"log_level":"debug","model_name":"' + $light + '"}' | Set-Content "$home_/settings.json"

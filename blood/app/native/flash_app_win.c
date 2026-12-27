@@ -92,7 +92,9 @@ static BOOL CALLBACK titled(HWND window, LPARAM user) {
     DWORD pid = 0;
     wchar_t title[128];
     GetWindowThreadProcessId(window, &pid);
-    if (pid != GetCurrentProcessId() || GetWindowTextW(window, title, 128) == 0 || wcscmp(title, s->title) != 0) return TRUE;
+    // Pas GetWindowText : pour nos propres fenêtres il attend le fil qui les tient,
+    // sans limite, et des bibliothèques en ouvrent sur des fils qui n'écoutent pas.
+    if (pid != GetCurrentProcessId() || InternalGetWindowText(window, title, 128) == 0 || wcscmp(title, s->title) != 0) return TRUE;
     // Celle à l'écran d'abord : une fenêtre fermée reste un moment dans la liste.
     if (s->found == NULL || IsWindowVisible(window)) s->found = window;
     return IsWindowVisible(window) ? FALSE : TRUE;
