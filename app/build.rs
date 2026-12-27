@@ -27,6 +27,7 @@ fn main() {
     //   normalement en CPU, ggml ne charge CUDA qu'à l'usage.
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows") {
         emit_manifest();
+        emit_icon();
         let mut lib_dir: Option<std::path::PathBuf> = None;
         if let Ok(entries) = std::fs::read_dir(r"C:\Program Files\NVIDIA GPU Computing Toolkit\CUDA") {
             let mut dirs: Vec<_> = entries
@@ -84,4 +85,26 @@ fn emit_manifest() {
     println!("cargo:rustc-link-arg=/MANIFESTINPUT:windows.manifest");
     println!("cargo:rustc-link-lib=dylib=delayimp");
     println!("cargo:rustc-link-arg=/DELAYLOAD:comctl32.dll");
+}
+
+// L'icône du fichier .exe (Explorateur, raccourcis, installeur) : une
+// resource Win32 compilée par llvm-rc (livré avec LLVM, déjà requis pour
+// bindgen) et liée au binaire comme un .res MSVC. Sans elle, Windows
+// affiche l'icône générique sur flash-stt.exe.
+fn emit_icon() {
+    println!("cargo:rerun-if-changed=icons/icon.ico");
+    let out = std::path::Path::new(&std::env::var("OUT_DIR").unwrap()).to_path_buf();
+    let manifest = std::env::var("CARGO_MANIFEST_DIR").unwrap();
+    let ico = std::path::Path::new(&manifest).join("icons").join("icon.ico");
+    let rc = out.join("app.rc");
+    let res = out.join("app.res");
+    std::fs::write(&rc, format!("1 ICON \"{}\"\n", ico.display())).unwrap();
+    let llvm = std::env::var("LIBCLANG_PATH").map(std::path::PathBuf::from).ok().unwrap_or_else(|| std::path::PathBuf::from(r"C:\Program Files\LLVM\bin"));
+    let llvm_rc = llvm.join("llvm-rc.exe");
+    let done = std::process::Command::new(&llvm_rc).args(["/FO"]).arg(&res).arg(&rc).output();
+    match done {
+        Ok(o) if o.status.success() && res.exists() => println!("cargo:rustc-link-arg-bins={}", res.display()),
+        Ok(o) => panic!("llvm-rc a échoué sur {} :\n{}", rc.display(), String::from_utf8_lossy(&o.stderr)),
+        Err(e) => panic!("llvm-rc introuvable ({}): {e}", llvm_rc.display()),
+    }
 }

@@ -578,6 +578,11 @@ fn init() -> Ui {
 pub fn run() {
     let headless = rune::is_headless();
     rune::set_app_id(APP_ID);
+    // Le logo dans la barre des titres, la barre des tâches et Alt+Tab :
+    // les fenêtres ouvertes après l'appel le portent, d'où l'appel avant run.
+    if let Err(e) = rune::set_app_icon(include_bytes!("../icons/icon.png").to_vec()) {
+        log::warn!("icône d'app : {e}");
+    }
     if !headless && !(crate::platform::first_instance(APP_ID) && rune::single_instance(APP_ID)) {
         return;
     }
