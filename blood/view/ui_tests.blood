@@ -3,9 +3,16 @@
 namespace flash.view.tests
 
 /// Les scènes dont la page est portée. Les autres s'ajoutent avec leur page.
-priv const DONE: [str; 13] = [
+priv const DONE: [str; 60] = [
     "home", "fresh", "drop", "long", "recording", "preview", "meter", "writing", "paused", "first", "downloading",
-    "file", "file-failed",
+    "file", "file-failed", "history", "history-empty", "history-full", "history-open", "history-link",
+    "history-delete", "history-search", "history-none", "clear", "sessions", "session", "session-start",
+    "session-stopping", "session-voices", "session-unsaved", "session-done", "session-past", "sessions-empty",
+    "models", "models-search", "models-empty", "models-first", "models-gone",
+    "hotkeys", "mic", "insertion", "pilot", "sounds", "look", "system", "vad", "help",
+    "welcome-look", "welcome", "welcome-models", "welcome-mic", "welcome-hello", "welcome-deaf", "welcome-key",
+    "welcome-type", "welcome-drag", "welcome-wait", "welcome-say", "welcome-said", "welcome-order", "welcome-start",
+    "welcome-end",
 ]
 
 priv fn draw(s: flash.view.Ui, mut v: ui.View<flash.view.Msg>) {
@@ -21,7 +28,8 @@ priv fn demo(name: str, look: str, theme: str) -> flash.view.Ui {
 }
 
 priv fn open(name: str, look: str, theme: str, width: f32, height: f32) -> ui.Scene<flash.view.Msg> {
-    let sc = ui.Scene.open<flash.view.Msg>(4096u64, width, height)
+    // 300 dictées dans l'historique : des milliers de nœuds.
+    let sc = ui.Scene.open<flash.view.Msg>(8192u64, width, height)
     sc.prefer(.Instant)
     let sh = ui.FakeShell {}
     let _ = sc.step_with(demo(name, look, theme), mut sh, ui.OutlineText {}, draw)
@@ -45,7 +53,8 @@ priv fn shown(sc: ui.Scene<flash.view.Msg>) -> Vec<str> {
 }
 
 /// Ce que l'app d'origine coupe exprès par « … » : une dictée dans la liste,
-/// le nom d'un modèle sous l'état, le nom d'un fichier.
+/// le nom d'un modèle sous l'état, le nom d'un fichier, le nom d'un micro dans
+/// sa liste, les dictées de la miniature des apparences.
 priv fn cut_on_purpose(s: flash.view.Ui, text: str) -> bool {
     for d in s.history {
         if d.entry.text.replace("\n", " ") == text { return true }
@@ -53,7 +62,10 @@ priv fn cut_on_purpose(s: flash.view.Ui, text: str) -> bool {
     for m in s.catalog {
         if m.info.name == text { return true }
     }
-    false
+    for d in s.devices {
+        if d == text { return true }
+    }
+    text == "Livraison à 14 h." || text == "Rappeler Kossi."
 }
 
 /// Rien qui déborde ni de texte coupé, pas de tiret cadratin.
@@ -67,7 +79,10 @@ priv fn check(name: str, look: str, theme: str, width: f32, height: f32) -> u64 
     for i in 0..sc.slab.v.decl.len() {
         if sc.slab.v.decl.text_len[i] == 0u32 { continue }
         let r = sc.slab.shown.presented[i]
-        assert r.x + r.w <= width + 1.0
+        // Sauf sous un bord qui le coupe avant la fenêtre : la miniature
+        // d'une apparence est rognée exprès, comme dans l'app d'origine.
+        let c = sc.slab.shown.clip[i]
+        assert r.x + r.w <= width + 1.0 || c.x + c.w < width - 1.0
     }
     let found = ui.lint_layout(sc, ui.LayoutLintConfig {})
     let s = demo(name, look, theme)

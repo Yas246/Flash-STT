@@ -1,5 +1,5 @@
-/// Premier lancement : la logique des étapes (ui/welcome.rs). La page
-/// elle-même reste à écrire (`flash.view.welcome.view`).
+/// Premier lancement : la logique des étapes (ui/welcome.rs). La page est dans
+/// `welcome_page.blood` (`flash.view.welcome.view`).
 namespace flash.view
 
 /// Boucles écrites avant de croire qu'une voix, pas un clic, a parlé.
@@ -68,6 +68,10 @@ pub enum WelcomeMsg {
     /// « Passer l'introduction » ou « Commencer ».
     Close
     Open
+    /// « Ouvrir les réglages du micro ».
+    MicSettings
+    /// « Ouvrir les réglages » de l'accessibilité, après la demande.
+    TypingSettings
 }
 
 pub fn Ui.step(ui: Ui) -> Option<Step> {
@@ -201,16 +205,16 @@ pub fn Ui.on_voice(mut ui: Ui) {
 }
 
 pub fn Ui.on_said(mut ui: Ui, said: str) {
-    let said = said.trim()
+    let words = said.trim()
     let step = ui.step()
     ui.learn { mut w =>
         match step {
             .Some(.Say) => {
-                w.mute = said.is_empty()
-                if !w.mute { w.said = Option.Some(said.clone()) }
+                w.mute = words.is_empty()
+                if !w.mute { w.said = Option.Some(words.clone()) }
             }
             .Some(.Order) => {
-                if !said.is_empty() { w.misheard = Option.Some(said.clone()) }
+                if !words.is_empty() { w.misheard = Option.Some(words.clone()) }
             }
             _ => {}
         }
@@ -297,7 +301,6 @@ fn Ui.welcome_msg(mut ui: Ui, move m: WelcomeMsg) {
         .ChangeKey => {
             ui.learn { mut w => w.presses = 0 }
             ui.begin_capture(.Record)
-            ui.emit(Effect.Focus("capture"))
         }
         .NoKey => ui.learn { mut w => w.no_key = true },
         .Allow => {
@@ -324,5 +327,7 @@ fn Ui.welcome_msg(mut ui: Ui, move m: WelcomeMsg) {
         }
         .Close => ui.close_welcome(),
         .Open => ui.open_welcome(),
+        .MicSettings => ui.emit(Effect.OpenMicSettings),
+        .TypingSettings => ui.emit(Effect.OpenTypingSettings),
     }
 }

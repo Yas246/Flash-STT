@@ -457,7 +457,7 @@ fn landing(mut v: ui.View<flash.view.Msg>, l: flash.view.kit.Look) {
         v.col("target", ui.Box { h: .Fill, style: st, gap: 10.0, align: .Center, justify: .Center }) { mut v =>
             flash.view.kit.glyph(mut v, "g", flash.view.icons.FILE, 32.0, t.accent)
             let words = v.style(ui.Style { font: t.title(), color: .Some(t.ink), overlay: true, blocks_input: false })
-            v.text("t", "Lâche pour transcrire", words)
+            flash.view.kit.leaf(mut v, "t", "Lâche pour transcrire", t.title(), words, .Hug)
         }
     }
 }

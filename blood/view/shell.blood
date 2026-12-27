@@ -275,7 +275,8 @@ fn confirm(mut v: ui.View<flash.view.Msg>, l: flash.view.kit.Look, c: flash.view
         .ClearCollect => ("Supprimer les enregistrements ?", "L'audio et les textes collectés seront supprimés. C'est définitif.", "Tout supprimer")
         .Reset => ("Réinitialiser les réglages ?", "Tous les réglages reviennent à leur valeur de départ. Tes modèles et ton historique sont gardés.", "Réinitialiser")
     }
-    let black = ui.Color.from_rgb(0x000000u32, if t.dark { 0.55 } else { 0.35 })
+    // Un noir se mélange pareil en clair et en sombre : la formule « claire ».
+    let black = ui.Color.from_rgb(0x000000u32, flash.view.theme.linear_alpha(if t.dark { 0.55 } else { 0.35 }, false))
     let veil = v.style(ui.Style { bg: .Some(black), overlay: true })
     v.col("confirm-veil", ui.Box { h: .Fill, style: veil }) { mut _v => }
     v.on_click(.ConfirmNo)

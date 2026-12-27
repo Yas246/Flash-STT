@@ -22,21 +22,87 @@ pub fn Look.inner(l: Look) -> f32 {
     std.num.min<f32>(l.width - l.pad() * 2.0, MEASURE)
 }
 
-/// L'identité d'une commande à qui `Effect.Focus` rend le clavier.
+/// L'identité d'une commande posée à la racine. Une commande imbriquée a une
+/// identité qui dépend de sa place : pour `Effect.Focus`, voir `focus_inputs`.
 pub fn focus_id(key: str) -> ui.Id { ui.key(key) }
 
+/// La place, dans la dernière image, du nœud nommé `key`, où qu'il soit.
+pub fn node_of(sc: ui.Scene<flash.view.Msg>, key: str) -> Option<u64> {
+    let d = sc.slab.v.decl
+    for i in 0..d.len() {
+        let parent = d.parent[i]
+        if parent == ui.NO_NODE { continue }
+        if d.id[i] == d.id[parent.to_u64()].child(key) { return Option.Some(i) }
+    }
+    Option.None
+}
+
+/// Ce que l'app donne à la scène pour exécuter `Effect.Focus(key)`, une fois la
+/// page redessinée : de quoi amener la commande à l'écran (`ui` ne le fait pas
+/// tout seul), puis le clavier. À envoyer une par une, en redessinant entre les
+/// deux. Vide si rien ne porte ce nom.
+pub fn focus_inputs(sc: ui.Scene<flash.view.Msg>, key: str) -> Vec<ui.Input> {
+    let out: Vec<ui.Input> = []
+    let .Some(node) = node_of(sc, key) else { return out }
+    let at = sc.slab.shown.presented[node]
+    let parent = sc.slab.v.decl.parent[node]
+    while parent != ui.NO_NODE {
+        let p = parent.to_u64()
+        if sc.slab.v.decl.kind[p] is .Scroll {
+            let view = sc.slab.shown.presented[p]
+            // Un peu d'air : l'en-tête du jour reste lisible au-dessus.
+            let dy: f32 = if at.y < view.y {
+                at.y - view.y - 32.0
+            } else if at.y + at.h > view.y + view.h {
+                at.y + at.h - view.y - view.h + 8.0
+            } else {
+                0.0
+            }
+            if dy != 0.0 {
+                out.push(ui.Input.Wheel { x: view.x + view.w / 2.0, y: view.y + view.h / 2.0, dy, precise: true })
+            }
+            break
+        }
+        parent = sc.slab.v.decl.parent[p]
+    }
+    // Le clavier après le défilement : `ui` le refuse à une commande hors de vue.
+    out.push(ui.Input.Focus { id: sc.slab.v.decl.id[node] })
+    out
+}
+
 // ---------------------------------------------------------------- textes
+
+/// Une ligne de texte, haute de `font.line_height` points. La cursive monte
+/// haut et descend bas (2,157 fois son corps), et `ui` coupe un texte aux bords
+/// de sa boîte : la sienne est plus haute que sa ligne (2,18 fois le corps, sous
+/// les 2,2 où `ui` passe à la ligne) et centrée sur elle. La ligne de base ne
+/// bouge pas (`Theme.baseline`) et les jambages du j, du p, du g restent entiers.
+pub fn leaf(mut v: ui.View<flash.view.Msg>, key: str, s: str, font: ui.Font, st: ui.StyleId, w: ui.Sizing) {
+    // À 2,2 fois le corps, `ui` prend la boîte pour un paragraphe et pose le
+    // texte en haut : une ligne aussi haute se centre comme la cursive.
+    if font.face != flash.view.theme.FACE_CURSIVE && font.line_height < font.size_pt * 2.2 {
+        v.text_box(key, s, w, .Fixed { pt: font.line_height }, st)
+        return
+    }
+    v.col(key, ui.Box { w, h: .Fixed { pt: font.line_height }, justify: .Center }) { mut v =>
+        v.text_box("t", s, w, .Fixed { pt: font.size_pt * 2.18 }, st)
+    }
+}
 
 /// Un texte à sa taille naturelle.
 pub fn txt(mut v: ui.View<flash.view.Msg>, key: str, s: str, font: ui.Font, color: ui.Color) {
     let st = v.style(ui.Style { font, color: .Some(color) })
-    v.text(key, s, st)
+    if font.face == flash.view.theme.FACE_CURSIVE {
+        leaf(mut v, key, s, font, st, .Hug)
+    } else {
+        v.text(key, s, st)
+    }
 }
 
 /// Une seule ligne sur toute la largeur, coupée par « … » si elle dépasse.
 pub fn line(mut v: ui.View<flash.view.Msg>, key: str, s: str, font: ui.Font, color: ui.Color) {
     let st = v.style(ui.Style { font, color: .Some(color) })
-    v.text_box(key, s, .Fill, .Fixed { pt: font.line_height }, st)
+    leaf(mut v, key, s, font, st, .Fill)
 }
 
 /// Des lignes de `font.line_height` points, coupées à `width`, avec le style
@@ -46,7 +112,7 @@ pub fn wrapped(mut v: ui.View<flash.view.Msg>, key: str, s: str, font: ui.Font, 
     let all = lines_of(mut v, s, font, width)
     v.col(key, ui.Box { max_w: width }) { mut v =>
         for i in 0..all.len() {
-            v.row_ix(i, ui.Box {}) { mut v => v.text_box("t", all[i], .Fill, .Fixed { pt: font.line_height }, st) }
+            v.row_ix(i, ui.Box {}) { mut v => leaf(mut v, "t", all[i], font, st, .Fill) }
         }
     }
 }
@@ -124,9 +190,9 @@ pub fn clamp(mut v: ui.View<flash.view.Msg>, key: str, s: str, font: ui.Font, co
                 if i + 1u64 == shown && all.len() > shown {
                     // La coupure porte les « … » et tient dans la largeur.
                     let cut = "${all[i]}…"
-                    v.text_box("t", cut, .Fixed { pt: width }, .Fixed { pt: font.line_height }, st)
+                    leaf(mut v, "t", cut, font, st, .Fixed { pt: width })
                 } else {
-                    v.text_box("t", all[i], .Fixed { pt: width }, .Fixed { pt: font.line_height }, st)
+                    leaf(mut v, "t", all[i], font, st, .Fixed { pt: width })
                 }
             }
         }
@@ -206,11 +272,17 @@ pub fn button_width(mut v: ui.View<flash.view.Msg>, l: Look, label: str) -> f32 
     v.measure_text(label, l.t.ui_font(13.0, 18.0, 500u32)) + 24.0
 }
 
+/// Assez large pour la liste et le détail côte à côte ?
+pub fn is_wide(l: Look) -> bool { l.width >= 760.0 }
+
+/// La largeur de la liste de `split` quand les deux colonnes sont là.
+pub fn split_side(l: Look) -> f32 { std.num.min<f32>(std.num.max<f32>(l.width * 0.42, 280.0), 400.0) }
+
 /// Liste et détail. Fenêtre large : côte à côte ; étroite : le détail prend la
 /// place de la liste quand il y en a un (`has_detail`).
 pub fn split(mut v: ui.View<flash.view.Msg>, key: str, l: Look, has_detail: bool, list: |mut ui.View<flash.view.Msg>| -> (), detail: |mut ui.View<flash.view.Msg>| -> ()) {
-    let side = std.num.min<f32>(std.num.max<f32>(l.width * 0.42, 280.0), 400.0)
-    let wide = l.width >= 760.0
+    let side = split_side(l)
+    let wide = is_wide(l)
     let t = l.t
     v.row(key, ui.Box { h: .Fill }) { mut v =>
         if wide {
@@ -368,7 +440,7 @@ pub fn button_sized(mut v: ui.View<flash.view.Msg>, key: str, l: Look, label: st
     let t = l.t
     let (height, px, radius): (f32, f32, f32) = match size {
         .Regular => (24.0, 12.0, 6.0)
-        .Large => (28.0, 12.0, 6.0)
+        .Large => (28.0, 14.0, 6.0)
         .ExtraLarge => (36.0, 18.0, 10.0)
         .Flush => (24.0, 0.0, 6.0)
     }
@@ -420,6 +492,61 @@ pub fn ink_button(mut v: ui.View<flash.view.Msg>, key: str, l: Look, label: str,
         hover_bg: .Some(hover), pressed_bg: .Some(hover), radius: t.round, pad: ui.Insets.xy(14.0, 7.0),
     })
     v.button_box(key, label, .Hug, .Fixed { pt: 32.0 }, st, move msg)
+}
+
+/// Ce que les touches font dans un champ de recherche, et la croix qui le vide.
+pub struct SearchKeys {
+    pub enter: Option<flash.view.Msg> = Option.None
+    pub down: Option<flash.view.Msg> = Option.None
+    pub escape: Option<flash.view.Msg> = Option.None
+    pub clear: Option<flash.view.Msg> = Option.None
+}
+
+/// Un champ de recherche de `width` sur 36 points (32 si `small`) : loupe,
+/// exemple tant qu'il est vide (`ui` en fait aussi le nom du champ), et la croix
+/// si `keys.clear` est donné.
+pub fn search_field(mut v: ui.View<flash.view.Msg>, key: str, l: Look, hint: str, value: str, width: f32, small: bool, move keys: SearchKeys, send: |move str| -> flash.view.Msg) {
+    let t = l.t
+    let height: f32 = if small { 32.0 } else { 36.0 }
+    let font = t.body()
+    let right: f32 = if keys.clear.is_some() { 36.0 } else { 10.0 }
+    v.stack(key, ui.Box { w: .Fixed { pt: width }, h: .Fixed { pt: height } }) { mut v =>
+        let st = v.style(ui.Style {
+            font, color: .Some(if value.len() == 0u64 { flash.view.theme.over(t.page, t.faint, 0.72) } else { t.ink }),
+            bg: .Some(t.page), radius: 6.0, border_w: t.edge, border: .Some(t.line),
+            pad: ui.Insets { left: 30.0, top: (height - font.line_height) / 2.0, right, bottom: (height - font.line_height) / 2.0 },
+        })
+        v.field("field", hint, value, ui.FieldSpec { w: .Fixed { pt: width }, h: .Fixed { pt: height }, style: st }, send)
+        if keys.enter is .Some(m) { v.on_key(.Enter, ui.Mods {}, m.clone()) }
+        if keys.down is .Some(m) { v.on_key(.Down, ui.Mods {}, m.clone()) }
+        if keys.escape is .Some(m) { v.on_key(.Escape, ui.Mods {}, m.clone()) }
+        v.col("loupe", ui.Box { w: .Fixed { pt: 32.0 }, h: .Fixed { pt: height }, align: .Center, justify: .Center }) { mut v =>
+            glyph(mut v, "g", flash.view.icons.SEARCH, 16.0, t.muted)
+        }
+        if value.len() > 0u64 && keys.clear is .Some(m) {
+            v.row("end", ui.Box { w: .Fixed { pt: width }, h: .Fixed { pt: height }, align: .Center, justify: .End }) { mut v =>
+                icon_button(mut v, "clear", l, flash.view.icons.CLOSE, "Effacer la recherche", m.clone())
+            }
+        }
+    }
+}
+
+/// Pour `Effect.ScrollToEnd(key)`, une fois la page redessinée : la molette qui
+/// amène à la fin, si on n'en était pas loin (sinon on est en train de relire).
+pub fn follow_end(sc: ui.Scene<flash.view.Msg>, key: str) -> Option<ui.Input> {
+    let .Some(node) = node_of(sc, key) else { return Option.None }
+    let d = sc.slab.v.decl
+    let view = sc.slab.shown.presented[node]
+    let end = view.y
+    for i in 0..d.len() {
+        if d.parent[i] != ui.NO_NODE && d.parent[i].to_u64() == node {
+            let r = sc.slab.shown.presented[i]
+            end = std.num.max<f32>(end, r.y + r.h)
+        }
+    }
+    let dy = end - view.y - view.h
+    if dy <= 0.5 || dy > 240.0 { return Option.None }
+    Option.Some(ui.Input.Wheel { x: view.x + view.w / 2.0, y: view.y + view.h / 2.0, dy, precise: true })
 }
 
 /// Un bouton carré de 32 points qui ne montre qu'un pictogramme.
@@ -547,21 +674,32 @@ pub fn choice(mut v: ui.View<flash.view.Msg>, key: str, l: Look, on: bool, name:
     v.on_click(move msg)
 }
 
+/// La largeur d'une case de `segmented` : toutes pareilles, à la mesure du mot
+/// le plus long, comme dans l'app d'origine.
+pub fn segment_width(mut v: ui.View<flash.view.Msg>, t: flash.view.theme.Theme, labels: [str]) -> f32 {
+    let font = t.ui_font(13.0, 18.0, 500u32)
+    let w: f32 = 0.0
+    for i in 0..labels.len() { w = std.num.max<f32>(w, std.f32.ceil(v.measure_text(labels[i], font)) + 24.0) }
+    w
+}
+
 /// Le choix d'un parmi quelques mots, côte à côte.
 pub fn segmented(mut v: ui.View<flash.view.Msg>, key: str, l: Look, labels: [str], current: u64, pick: |u64| -> flash.view.Msg) {
     let t = l.t
     let font = ui.Font { align: .Center, ..t.ui_font(13.0, 18.0, 500u32) }
     let st = v.style(ui.Style { bg: .Some(t.groove), radius: 6.0, border_w: 0.5, border: .Some(t.ring) })
+    let width = segment_width(mut v, t, labels)
+    let chosen = flash.view.theme.over(t.page, t.ink, 0.28)
     v.row(key, ui.Box { w: .Hug, h: .Fixed { pt: 28.0 }, style: st }) { mut v =>
         for i in 0..labels.len() {
             let on = i == current
             let cell = v.style(ui.Style {
                 font, color: .Some(if on { t.ink } else { t.faint }), radius: 6.0,
                 bg: .Some(if on { t.page } else { t.groove }), hover_bg: .Some(if on { t.page } else { t.hovered(t.groove) }),
-                border_w: if on { 0.5 } else { 0.0 }, border: .Some(t.ring), pad: ui.Insets.xy(12.0, 5.0),
+                border_w: if on { 0.5 } else { 0.0 }, border: .Some(chosen), pad: ui.Insets.xy(12.0, 5.0),
             })
             v.row_ix(i, ui.Box { w: .Hug, h: .Fixed { pt: 28.0 } }) { mut v =>
-                v.button_box("b", labels[i], .Hug, .Fixed { pt: 28.0 }, cell, pick(i))
+                v.button_box("b", labels[i], .Fixed { pt: width }, .Fixed { pt: 28.0 }, cell, pick(i))
             }
         }
     }

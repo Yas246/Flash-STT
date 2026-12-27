@@ -387,6 +387,9 @@ pub struct Line {
     pub t: flash.view.theme.Theme
     /// Barre de niveau à la place des boucles (réglage « Barre »).
     pub meter_bar: bool = false
+    /// Sur une ligne : la place réelle, quand `width` annonce plus large (0 :
+    /// la même).
+    pub shown: f32 = 0.0
 }
 
 /// Ce qui est écrit, et si c'est du texte dicté (encre) ou un état (crayon).
@@ -560,9 +563,13 @@ pub fn write_on(mut v: ui.View<flash.view.Msg>, key: str, l: Line, wave: Wave, h
             continue(i + 1u64)
         }
         let text = join(all, first, all.len())
-        v.row(key, ui.Box { w: .Fixed { pt: l.width }, h: .Fixed { pt: height }, justify: if first > 0u64 { .End } else { .Start }, gap: space }) { mut v =>
+        // Trop long, ce qui est ancien sort par la gauche ; le plus récent reste.
+        let width = if l.shown > 0.0 { l.shown } else { l.width }
+        let over = first > 0u64 || v.measure_text(text, font) + space + after > width
+        let clip = v.style(ui.Style { clip_children: over })
+        v.row(key, ui.Box { w: .Fixed { pt: width }, h: .Fixed { pt: height }, style: clip, justify: if over { .End } else { .Start }, gap: space }) { mut v =>
             if text.len() > 0u64 {
-                v.text_box("said", text, .Hug, .Fixed { pt: height }, st)
+                flash.view.kit.leaf(mut v, "said", text, font, st, .Hug)
             }
             marks_row(mut v, "marks", l, marks, 0u64, marks.len(), base, height, level)
         }
@@ -611,7 +618,7 @@ pub fn write_on(mut v: ui.View<flash.view.Msg>, key: str, l: Line, wave: Wave, h
             let r = rows[first + n]
             v.row_ix(n, ui.Box { h: .Fixed { pt: height }, gap: space }) { mut v =>
                 if r.words.1 > r.words.0 {
-                    v.text_box("said", join(all, r.words.0, r.words.1), .Hug, .Fixed { pt: height }, st)
+                    flash.view.kit.leaf(mut v, "said", join(all, r.words.0, r.words.1), font, st, .Hug)
                 }
                 marks_row(mut v, "marks", l, marks, r.marks.0, r.marks.1, base, height, level)
             }

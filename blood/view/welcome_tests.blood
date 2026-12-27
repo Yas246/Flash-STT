@@ -1,0 +1,168 @@
+/// L'introduction conduite au clavier et à la souris, sans fenêtre.
+namespace flash.view.welcome.tests
+
+priv fn draw(s: flash.view.Ui, mut v: ui.View<flash.view.Msg>) {
+    flash.view.shell.view(mut v, s)
+}
+
+priv fn on(mut s: flash.view.Ui, move m: flash.view.Msg, move c: ui.Cmds<flash.view.Msg>) -> ui.Cmds<flash.view.Msg> {
+    let _ = flash.view.update(mut s, move m)
+    c
+}
+
+priv fn demo(name: str, look: str, theme: str) -> flash.view.Ui {
+    match flash.view.samples.scene(name, look, theme, "blue") {
+        .Some(state) => move state
+        // Scène inconnue : la page vide fait échouer le test.
+        .None => flash.view.Ui.new(flash.core.Settings {})
+    }
+}
+
+priv fn redraw(mut sc: ui.Scene<flash.view.Msg>, s: flash.view.Ui) {
+    let sh = ui.FakeShell {}
+    let _ = sc.step_with(s, mut sh, ui.OutlineText {}, draw)
+}
+
+priv fn open(s: flash.view.Ui, width: f32, height: f32) -> ui.Scene<flash.view.Msg> {
+    let sc = ui.Scene.open<flash.view.Msg>(4096u64, width, height)
+    sc.prefer(.Instant)
+    redraw(mut sc, s)
+    sc
+}
+
+priv fn key(mut sc: ui.Scene<flash.view.Msg>, mut s: flash.view.Ui, k: ui.KeyIn, mods: ui.Mods) {
+    sc.input_with(mut s, ui.Input.Key { key: k, mods }, draw, on)
+    redraw(mut sc, s)
+}
+
+/// Sans hôte, `ui` compte 0,6 fois le corps par signe : la phrase du
+/// démarrage passerait à trois lignes qu'elle n'a pas à l'écran. 0,46, c'est
+/// la mesure d'Andika.
+priv layer Narrow(): ui.engine.MeasureTextHost {
+    fn measure(handle: u64, text: [u8], size_pt: f32, face: u32) -> f32 {
+        let signs = 0u64
+        for b in text {
+            if b < 128u8 || b >= 192u8 { signs += 1u64 }
+        }
+        signs.to_f32() * size_pt * 0.46
+    }
+}
+
+/// La place du nœud nommé `name`.
+priv fn at(sc: ui.Scene<flash.view.Msg>, name: str) -> Option<ui.Rect> {
+    match flash.view.kit.node_of(sc, name) {
+        .Some(node) => Option.Some(sc.slab.shown.presented[node])
+        .None => Option.None
+    }
+}
+
+priv fn top(sc: ui.Scene<flash.view.Msg>, name: str) -> f32 {
+    match at(sc, name) {
+        .Some(r) => r.y
+        // Absent : une place qu'aucune page n'a.
+        .None => -1.0
+    }
+}
+
+/// La carte prise a-t-elle le clavier ?
+priv fn on_a_card(sc: ui.Scene<flash.view.Msg>) -> bool {
+    match flash.view.kit.node_of(sc, "on") {
+        .Some(node) => sc.focused() == sc.slab.v.decl.id[node]
+        .None => false
+    }
+}
+
+priv fn at_step(s: flash.view.Ui, want: flash.view.Step) -> bool {
+    match s.step() {
+        .Some(step) => step == want
+        .None => false
+    }
+}
+
+/// Essayer les apparences au clavier : le focus et les aperçus restent en
+/// place quand toute la page change autour d'eux.
+test "looks_are_tried_without_losing_ones_place" {
+    let s = demo("welcome-look", "cahier", "light")
+    let sc = open(s, 1040.0, 720.0)
+    let none = ui.Mods {}
+    let before = top(sc, "net")
+    assert before > 0.0
+    for _ in 0..6 {
+        if on_a_card(sc) { break }
+        key(mut sc, mut s, .Tab, none)
+    }
+    key(mut sc, mut s, .Right, none)
+    assert s.s.look == "net"
+    // La carte prise s'appelle « on » : c'est maintenant celle de Net.
+    let moved = top(sc, "on") - before
+    assert moved > -2.0 && moved < 2.0
+    key(mut sc, mut s, .Right, none)
+    // Le focus a suivi.
+    assert s.s.look == "contraste"
+    assert at_step(s, .Look)
+}
+
+/// Le 2026-12-26, la fin de l'introduction glissait et sautait d'une étape à
+/// l'autre.
+test "end_of_introduction_stays_still" {
+    let looks = ["cahier", "net", "contraste"]
+    let widths: [f32; 2] = [1040.0, 680.0]
+    let heights: [f32; 2] = [720.0, 520.0]
+    for look in looks {
+        for size in 0..2u64 {
+            let about: f32 = 0.0
+            let acts: f32 = 0.0
+            let first = true
+            for scene in ["welcome-say", "welcome-said", "welcome-order", "welcome-start", "welcome-end"] {
+                let s = demo(scene, look, "light")
+                if s.welcome is .Some(w) {
+                    // Une phrase courte : une longue a le droit de prendre sa place.
+                    let w = w.clone()
+                    let said = if w.said is .Some(_) { Option.Some("Bonjour à tous.") } else { Option<str>.None }
+                    s.welcome = Option.Some(flash.view.Welcome { said, ..move w })
+                }
+                let sc = ui.Scene.open<flash.view.Msg>(4096u64, widths[size], heights[size])
+                sc.prefer(.Instant)
+                let sh = ui.FakeShell {}
+                let ht = ui.engine.HostText { handle: 7u64, fallback_adv: 6.0, fontset_rev: 0u64 }
+                provide { ui.WindowHost, Narrow() } {
+                    let _ = sc.step_host_text_measured_with(s, mut sh, ht, draw)
+                }
+                let a = top(sc, "about")
+                let b = if look == "cahier" { top(sc, "acts") } else { 0.0 }
+                if first {
+                    about = a
+                    acts = b
+                    first = false
+                }
+                assert a > 0.0
+                assert a == about && b == acts
+            }
+        }
+    }
+}
+
+/// « Changer de raccourci » : la case prend la place du bouton et le clavier.
+test "the_introduction_takes_a_new_shortcut" {
+    let s = demo("welcome-key", "net", "dark")
+    let sc = open(s, 1040.0, 720.0)
+    let none = ui.Mods {}
+    for turn in 0..2u64 {
+        let .Some(r) = at(sc, "change") else { assert false; return }
+        let x = r.x + r.w / 2.0
+        let y = r.y + r.h / 2.0
+        sc.input_with(mut s, ui.Input.Move { x, y }, draw, on)
+        sc.input_with(mut s, ui.Input.Down { x, y }, draw, on)
+        sc.input_with(mut s, ui.Input.Up { x, y }, draw, on)
+        redraw(mut sc, s)
+        assert s.capture is .Some(_)
+        if turn == 0u64 {
+            key(mut sc, mut s, ui.KeyIn.F { n: 9u8 }, ui.Mods { opt: true })
+        } else {
+            // Échap garde les anciennes.
+            key(mut sc, mut s, .Escape, none)
+        }
+        assert s.capture is .None && s.s.hotkey == "alt+f9"
+    }
+    assert at_step(s, .Key)
+}

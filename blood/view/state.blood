@@ -125,6 +125,8 @@ pub struct Ui {
     pub devices: Vec<str>
     pub catalog: Vec<flash.core.CatalogEntry>
     pub diarize_ready: bool = false
+    /// Le modèle de pilotage est sur la machine.
+    pub pilot_ready: bool = false
     /// Triés par `id`.
     pub downloads: Vec<Download>
     /// La recherche Hugging Face est-elle dépliée ?
@@ -223,6 +225,9 @@ pub enum Msg {
     Query(str)
     ClearSearch
     Expand(i64)
+    /// Flèches dans la liste : la dictée `id` prend le clavier, et s'ouvre si
+    /// `open` (deux colonnes).
+    MoveTo { id: i64, open: bool }
     Collapse
     AskDelete(i64)
     KeepEntry
@@ -233,6 +238,14 @@ pub enum Msg {
     SessionStop
     OpenPast(str)
     ClosePast
+    /// Ferme le message de la page Sessions.
+    DismissNotice
+    /// « Fermer et oublier ce texte » (session qui n'a pas pu être enregistrée).
+    ForgetText
+    /// « Changer » de micro : Réglages, onglet Audio.
+    ChangeMic
+    /// Flèches d'une liste : la commande nommée prend le clavier.
+    FocusKey(str)
     OpenSessionFile(str)
     RevealSession(str)
     OpenFolder(Folder)
@@ -296,6 +309,8 @@ pub enum Msg {
     /// Un effet a échoué : le message s'affiche.
     Failed(str)
     Models { catalog: Vec<flash.core.CatalogEntry>, diarize_ready: bool }
+    /// Le modèle de pilotage est sur la machine (ou non).
+    PilotReady(bool)
     History(Vec<Dictation>)
     Sessions(Vec<flash.core.SessionEntry>)
     SessionsFailed(str)
@@ -376,6 +391,8 @@ pub enum Effect {
     /// Choisir où (nom proposé), puis `Msg.ExportStarted`, `Msg.Exported`.
     ExportCollect { file_name: str }
     OpenFolder(Folder)
+    /// Après le dessin : suivre la fin du défilement nommé (`kit.follow_end`).
+    ScrollToEnd(str)
     OpenSession(str)
     RevealSession(str)
     /// Copie la commande qui branche cet agent (bridge::command_for).
@@ -805,10 +822,16 @@ fn Ui.receive(mut ui: Ui, move msg: Msg) {
         .CancelDownload(id) => ui.cancel_download(id),
         .ShowHf(on) => ui.hf_shown = on,
         .HfQuery(q) => ui.hf_query = move q,
-        .SearchModels => ui.search_models(),
+        .SearchModels => {
+            // Après une panne, la même recherche doit pouvoir repartir.
+            ui.hf_error = Option.None
+            ui.search_models()
+        }
         .OpenRepo(repo) => ui.open_repo(repo),
         .Query(q) => {
             ui.query = move q
+            // Une nouvelle recherche montre son premier résultat.
+            ui.expanded = Option.None
             ui.refresh_history()
         }
         .ClearSearch => {
@@ -819,14 +842,30 @@ fn Ui.receive(mut ui: Ui, move msg: Msg) {
         .Expand(id) => {
             ui.expanded = Option.Some(id)
             ui.deleting = Option.None
+            // Fenêtre étroite : le retour prend le clavier (absent sinon).
+            ui.emit(Effect.Focus("back"))
+        }
+        .MoveTo { id, open } => {
+            if open {
+                ui.expanded = Option.Some(id)
+                ui.deleting = Option.None
+            }
+            ui.emit(Effect.Focus("row-$id"))
         }
         .Collapse => {
             if ui.expanded is .Some(id) { ui.emit(Effect.Focus("row-$id")) }
             ui.expanded = Option.None
             ui.deleting = Option.None
         }
-        .AskDelete(id) => ui.deleting = Option.Some(id),
-        .KeepEntry => ui.deleting = Option.None,
+        .AskDelete(id) => {
+            ui.deleting = Option.Some(id)
+            // « Annuler » prend le clavier : Entrée n'efface rien.
+            ui.emit(Effect.Focus("keep"))
+        }
+        .KeepEntry => {
+            ui.deleting = Option.None
+            ui.emit(Effect.Focus("delete"))
+        }
         .Delete { id, roomy } => ui.delete_entry(id, roomy),
         .SessionToggle => ui.emit(Effect.SessionToggle),
         .SessionStop => {
@@ -835,6 +874,16 @@ fn Ui.receive(mut ui: Ui, move msg: Msg) {
         }
         .OpenPast(name) => ui.emit(Effect.ReadSession(move name)),
         .ClosePast => ui.session_open = Option.None,
+        .DismissNotice => {
+            ui.session.error = Option.None
+            if !ui.session.running { ui.session.started = Option.None }
+        }
+        .ForgetText => ui.session.text = "",
+        .ChangeMic => {
+            ui.tab = Tab.Audio
+            ui.go(Page.Settings)
+        }
+        .FocusKey(key) => ui.emit(Effect.Focus(move key)),
         .OpenSessionFile(name) => ui.emit(Effect.OpenSession(move name)),
         .RevealSession(name) => ui.emit(Effect.RevealSession(move name)),
         .OpenFolder(f) => ui.emit(Effect.OpenFolder(f)),
@@ -847,10 +896,9 @@ fn Ui.receive(mut ui: Ui, move msg: Msg) {
             if ui.unsaved.is_none() { ui.unsaved = Option.Some(ui.s.clone()) }
             c.apply(mut ui.s)
         }
-        .BeginCapture(which) => {
-            ui.begin_capture(which)
-            ui.emit(Effect.Focus("capture"))
-        }
+        // La case de capture prend la place du bouton pressé, sous la même
+        // clé : elle a déjà le focus.
+        .BeginCapture(which) => ui.begin_capture(which),
         .CaptureKey(k) => ui.capture_key(k),
         .EndCapture => ui.end_capture(),
         .ToggleProbe => ui.toggle_mic_test(),
@@ -920,7 +968,11 @@ fn Ui.receive(mut ui: Ui, move msg: Msg) {
             ui.session.stopping = false
             if on { ui.session = SessionView { running: true, started: Option.Some(ui.now_ms) } }
         }
-        .SessionText(t) => ui.session.text = move t,
+        .SessionText(t) => {
+            ui.session.text = move t
+            // La page reste sur les derniers mots, comme l'app d'origine.
+            ui.emit(Effect.ScrollToEnd("live-scroll"))
+        }
         .SessionDiarizing => ui.session.diarizing = true,
         .SessionError(why) => {
             ui.session.stopping = false
@@ -985,6 +1037,7 @@ fn Ui.receive(mut ui: Ui, move msg: Msg) {
             ui.say_bad(why)
         }
         .Failed(why) => ui.say_bad(why),
+        .PilotReady(ready) => ui.pilot_ready = ready,
         .Models { catalog, diarize_ready } => {
             ui.catalog = move catalog
             ui.diarize_ready = diarize_ready
