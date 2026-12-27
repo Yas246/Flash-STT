@@ -1,0 +1,199 @@
+/// Modèles : celui qui écrit, le tableau pour en choisir un autre, puis la
+/// recherche sur Hugging Face, repliée. La page elle-même reste à porter ; les
+/// lignes de modèle servent déjà à l'accueil et à l'introduction.
+namespace flash.view.models
+
+/// Un repère grossier : un rang sur cinq et le mot qui va avec. Tiré des
+/// descriptions du catalogue, jamais d'une mesure ; rang 0 quand on ne
+/// sait pas.
+pub struct Level {
+    pub rank: u8
+    pub word: str
+}
+
+/// Ce qui permet de comparer un modèle aux autres.
+pub struct Facts {
+    pub speed: Level
+    pub precision: Level
+    pub languages: str
+    /// À qui ou à quelle machine il convient, en quelques mots.
+    pub fit: str
+}
+
+fn level_of(rank: u8, move word: str) -> Level { Level { rank, word } }
+
+fn f(move speed: Level, move precision: Level, move languages: str, move fit: str) -> Facts {
+    Facts { speed, precision, languages, fit }
+}
+
+pub fn facts(id: str) -> Facts {
+    let many = "Multilingue"
+    match id {
+        "ggml-large-v3-turbo-q5_0.bin" => f(level_of(3u8, "Rapide"), level_of(4u8, "Excellente"), many, "Pour dicter tous les jours."),
+        "nemotron-3.5-asr-streaming-0.6b-Q8_0.gguf" => f(level_of(5u8, "La plus rapide"), level_of(0u8, "Ponctuation moins sûre"), "40 langues", "Écrit pendant que tu parles."),
+        "ggml-small.bin" => f(level_of(3u8, "Rapide"), level_of(3u8, "Très bonne"), many, "Va bien sans carte graphique."),
+        "ggml-tiny.bin" => f(level_of(4u8, "Très rapide"), level_of(1u8, "Basique"), many, "Pour essayer l'app en une minute."),
+        "ggml-large-v3-turbo.bin" => f(level_of(3u8, "Rapide"), level_of(4u8, "Excellente"), many, "Carte graphique conseillée."),
+        "ggml-large-v3.bin" => f(level_of(1u8, "La plus lente"), level_of(5u8, "La meilleure"), many, "Lourd : carte graphique fortement conseillée."),
+        "ggml-medium.bin" => f(level_of(2u8, "Lente"), level_of(3u8, "Très bonne"), many, "Meilleur que Small, si rien ne presse."),
+        "ggml-base.bin" => f(level_of(3u8, "Rapide"), level_of(2u8, "Correcte"), many, "Pour un ordinateur modeste."),
+        "parakeet-unified-en-0.6b-Q8_0.gguf" => f(level_of(4u8, "Très rapide"), level_of(0u8, "Non classée"), "Anglais", "N'écrit pas le français. Va bien sans carte graphique."),
+        _ => f(level_of(0u8, "Inconnue"), level_of(0u8, "Inconnue"), "Inconnues", "Ajouté depuis Hugging Face."),
+    }
+}
+
+/// Ce que ça donne en dictant : mesuré quand on l'a fait, sinon ce qu'en dit
+/// le catalogue.
+pub fn in_use(m: flash.core.ModelInfo) -> str {
+    match m.id {
+        "ggml-large-v3-turbo-q5_0.bin" => "Il écrit quand tu as fini de parler : environ 0,6 s d'attente, ou aucune si tu marques une pause avant d'arrêter (mesuré sur un Mac M4 Pro).",
+        "nemotron-3.5-asr-streaming-0.6b-Q8_0.gguf" => "Il écrit pendant que tu parles. Le texte est prêt 0,1 à 0,3 s après ton dernier mot (mesuré sur un Mac M4 Pro). La ponctuation est un peu moins sûre qu'avec Whisper.",
+        _ => if m.description.len() == 0u64 { "Il vient de Hugging Face : à toi de juger s'il écrit bien." } else { m.description.clone() },
+    }
+}
+
+/// La page Modèles.
+pub fn view(mut v: ui.View<flash.view.Msg>, s: flash.view.Ui, l: flash.view.kit.Look) {
+    flash.view.kit.blank(mut v, "models", l, flash.view.icons.MODELS, "Page pas encore portée", "Modèles", { mut _v => })
+}
+
+/// Sans modèle prêt, le premier téléchargé devient l'actif : c'est lui qu'on
+/// montre en haut. Rend sa place dans `s.downloads`.
+pub fn arriving(s: flash.view.Ui) -> Option<u64> {
+    if s.model_ready() { return Option.None }
+    let best = Option<u64>.None
+    for i in 0..s.downloads.len() {
+        if !flash.view.catalog.writes_voice(s.downloads[i].id) { continue }
+        match best {
+            .None => best = .Some(i)
+            .Some(b) => if s.downloads[b].paused && !s.downloads[i].paused { best = .Some(i) }
+        }
+    }
+    best
+}
+
+fn active(s: flash.view.Ui, m: flash.core.CatalogEntry) -> bool {
+    m.installed && s.s.model_name == m.info.id
+}
+
+/// Nom (coupé s'il le faut), taille, et « Conseillé ».
+fn name(mut v: ui.View<flash.view.Msg>, l: flash.view.kit.Look, m: flash.core.CatalogEntry, width: f32) {
+    let t = l.t
+    let size = flash.view.kit.megabytes(m.info.size_mb)
+    let advised = m.info.id == flash.view.catalog.SUGGESTED[0]
+    let taken = v.measure_text(size, t.number()) + 8.0 + if advised { v.measure_text("Conseillé", t.small()) + 22.0 } else { 0.0 }
+    let want = v.measure_text(m.info.name, t.label()) + 1.0
+    let room = std.num.max<f32>(width - taken, 40.0)
+    v.row("title", ui.Box { gap: 8.0, align: .Center }) { mut v =>
+        let st = v.style(ui.Style { font: t.label(), color: .Some(t.ink) })
+        v.text_box("n", m.info.name, .Fixed { pt: std.num.min<f32>(want, room) }, .Fixed { pt: t.label().line_height }, st)
+        flash.view.kit.txt(mut v, "size", size, t.number(), t.muted)
+        if advised { flash.view.kit.badge(mut v, "advised", l, "Conseillé", false) }
+    }
+}
+
+/// La largeur que prend `control`.
+fn control_width(mut v: ui.View<flash.view.Msg>, s: flash.view.Ui, l: flash.view.kit.Look, m: flash.core.CatalogEntry) -> f32 {
+    let t = l.t
+    if active(s, m) { return 22.0 + v.measure_text("Actif", t.strong()) }
+    let font = t.ui_font(13.0, 18.0, 500u32)
+    if m.installed { return v.measure_text("Utiliser", font) + 24.0 }
+    if s.download_of(m.info.id).is_some() { return 0.0 }
+    v.measure_text("Télécharger", font) + 24.0
+}
+
+/// Actif, utiliser ou télécharger. Rien pendant un téléchargement : la barre
+/// dessous porte ses propres boutons.
+fn control(mut v: ui.View<flash.view.Msg>, s: flash.view.Ui, l: flash.view.kit.Look, m: flash.core.CatalogEntry) {
+    let t = l.t
+    if active(s, m) {
+        v.row("active", ui.Box { w: .Hug, h: .Fixed { pt: 28.0 }, gap: 6.0, align: .Center }) { mut v =>
+            flash.view.kit.glyph(mut v, "g", flash.view.icons.CHECK, 16.0, t.accent)
+            flash.view.kit.txt(mut v, "t", "Actif", t.strong(), t.accent)
+        }
+    } else if m.installed {
+        flash.view.kit.button(mut v, "use", l, "Utiliser", .Raised, flash.view.Msg.SetModel(m.info.id.clone()))
+        v.describe_click_label("Utiliser ${m.info.name}")
+    } else if s.download_of(m.info.id) is .Some(at) {
+        let on_top = arriving(s) is .Some(a) && s.downloads[a].id == m.info.id
+        if s.page == flash.view.Page.Models && on_top {
+            flash.view.kit.txt(mut v, "percent", percent(s.downloads[at]), t.number(), t.muted)
+        }
+    } else {
+        // Moins appuyé que « Utiliser » : il y en a un par ligne.
+        flash.view.kit.button(mut v, "get", l, "Télécharger", .Line, flash.view.Msg.Download { repo: m.info.repo.clone(), id: m.info.id.clone() })
+        v.describe_click_label("Télécharger ${m.info.name}")
+    }
+}
+
+/// Une ligne de modèle pour les listes courtes (accueil, introduction), large
+/// de `width` points.
+pub fn model(mut v: ui.View<flash.view.Msg>, key: str, s: flash.view.Ui, l: flash.view.kit.Look, m: flash.core.CatalogEntry, width: f32) {
+    stacked(mut v, key, s, l, m, width, false)
+}
+
+/// Nom, taille et phrase à gauche, le geste à droite. `compared` : la phrase du
+/// tableau (les repères dessous restent à porter avec la page).
+pub fn stacked(mut v: ui.View<flash.view.Msg>, key: str, s: flash.view.Ui, l: flash.view.kit.Look, m: flash.core.CatalogEntry, width: f32, compared: bool) {
+    let t = l.t
+    let about = if compared && active(s, m) {
+        in_use(m.info)
+    } else if compared || m.info.description.len() == 0u64 {
+        let known = facts(m.info.id)
+        known.fit.clone()
+    } else {
+        m.info.description.clone()
+    }
+    let inside = width - t.inset * 2.0
+    v.col(key, ui.Box { gap: 10.0, pad: ui.Insets.xy(t.inset, 13.0) }) { mut v =>
+        let side = control_width(mut v, s, l, m)
+        let text_w = inside - if side > 0.0 { side + 20.0 } else { 0.0 }
+        v.row("head", ui.Box { gap: 20.0, align: .Center }) { mut v =>
+            v.col("about", ui.Box { w: .Fixed { pt: text_w }, gap: 2.0 }) { mut v =>
+                name(mut v, l, m, text_w)
+                flash.view.kit.para(mut v, "desc", about, t.small(), t.muted, text_w)
+            }
+            if side > 0.0 {
+                v.row("control", ui.Box { w: .Fixed { pt: side }, align: .Center, justify: .End }) { mut v => control(mut v, s, l, m) }
+            }
+        }
+        // La barre de ce modèle, sauf si elle est déjà en haut de la page.
+        let on_top = s.page == flash.view.Page.Models && (arriving(s) is .Some(a) && s.downloads[a].id == m.info.id)
+        if s.download_of(m.info.id) is .Some(at) && !on_top {
+            progress(mut v, "progress", l, s.downloads[at], inside)
+        }
+    }
+}
+
+pub fn percent(d: flash.view.Download) -> str {
+    if d.total == 0u64 { "Connexion…" } else { "${d.done * 100u64 / d.total} %" }
+}
+
+pub fn progress(mut v: ui.View<flash.view.Msg>, key: str, l: flash.view.kit.Look, d: flash.view.Download, width: f32) {
+    let t = l.t
+    let ratio: f32 = if d.total > 0u64 { d.done.to_f32() / d.total.to_f32() } else { 0.0 }
+    v.col(key, ui.Box { gap: 8.0 }) { mut v =>
+        flash.view.kit.progress(mut v, "bar", l, Option.Some(ratio), width, 4.0, if d.paused { t.muted } else { t.accent })
+        download_line(mut v, "line", l, d)
+    }
+}
+
+/// « 120 Mo sur 574 Mo, 21 % », pause ou reprise, annulation.
+pub fn download_line(mut v: ui.View<flash.view.Msg>, key: str, l: flash.view.kit.Look, d: flash.view.Download) {
+    let t = l.t
+    let state = if d.total == 0u64 {
+        "Connexion…"
+    } else {
+        let at = "${flash.view.kit.bytes(d.done)} sur ${flash.view.kit.bytes(d.total)}, ${percent(d)}"
+        if d.paused { "En pause, $at" } else { at }
+    }
+    v.row(key, ui.Box { gap: 4.0, align: .Center }) { mut v =>
+        v.col("state", ui.Box {}) { mut v => flash.view.kit.line(mut v, "t", state, t.number(), t.muted) }
+        if d.paused {
+            flash.view.kit.button(mut v, "resume", l, "Reprendre", .Outline, flash.view.Msg.Download { repo: d.repo.clone(), id: d.id.clone() })
+        } else {
+            flash.view.kit.button(mut v, "pause", l, "Pause", .Ghost, flash.view.Msg.PauseDownload)
+        }
+        flash.view.kit.button(mut v, "cancel", l, "Annuler", .GhostMuted, flash.view.Msg.CancelDownload(d.id.clone()))
+    }
+}

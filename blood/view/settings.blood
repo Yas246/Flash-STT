@@ -1,0 +1,6 @@
+/// Réglages. La page reste à porter.
+namespace flash.view.settings
+
+pub fn view(mut v: ui.View<flash.view.Msg>, s: flash.view.Ui, l: flash.view.kit.Look) {
+    flash.view.kit.blank(mut v, "settings", l, flash.view.icons.SETTINGS, "Page pas encore portée", "Réglages", { mut _v => })
+}

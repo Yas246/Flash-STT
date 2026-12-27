@@ -1,0 +1,8 @@
+/// Les pages de l'introduction. Sa logique est dans `welcome.blood` ; le dessin
+/// reste à porter.
+namespace flash.view.welcome
+
+/// `height` : hauteur de la fenêtre.
+pub fn view(mut v: ui.View<flash.view.Msg>, s: flash.view.Ui, l: flash.view.kit.Look, height: f32) {
+    flash.view.kit.blank(mut v, "welcome", l, flash.view.icons.MIC, "Page pas encore portée", "Introduction", { mut _v => })
+}

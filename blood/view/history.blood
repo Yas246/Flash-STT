@@ -1,0 +1,6 @@
+/// Historique. La page reste à porter.
+namespace flash.view.history
+
+pub fn view(mut v: ui.View<flash.view.Msg>, s: flash.view.Ui, l: flash.view.kit.Look) {
+    flash.view.kit.blank(mut v, "history", l, flash.view.icons.HISTORY, "Page pas encore portée", "Historique", { mut _v => })
+}
