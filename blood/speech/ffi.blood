@@ -195,6 +195,7 @@ pub shareable extern service Speech {
     fn audio_read(handle: u64, mut out: [f32]) -> u32 = "flash_speech_audio_read";
     fn audio_close(handle: u64) = "flash_speech_audio_close";
     fn memory(@ptr mut footprint: [u64], @ptr mut peak: [u64]) = "flash_speech_memory";
+    fn threads() -> i32 = "flash_speech_threads";
 }
 
 /// Octets du moteur en texte. Comme `to_string_lossy` côté Rust : un octet

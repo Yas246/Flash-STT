@@ -78,6 +78,9 @@ et n'utilisent pas de tiret cadratin.
     - Il y reste toujours une fenêtre, cachée au besoin. Sans carte graphique, Windows
       se fige parfois (1 fois sur 180) quand la dernière emporte le dessin : pile dans
       `d3d10warp`. `blood/gel.ps1`, par `windows-gel.yml`, rejoue ce cas sur huit machines.
+    - Sans carte graphique, le même fichier prend 1,1 s fenêtre fermée et 4,3 s fenêtre
+      ouverte (144 mesures, seize machines, 0.4.6) : la page et la voix se disputent les
+      processeurs. D'où un processeur laissé à la page (`flash_speech_threads`).
     - 0.4.5 est la première à essayer sur Windows (2026-12-27) : une version d'essai sur
       GitHub (`--prerelease`), sans lien sur le site pour l'instant.
       Sans carte graphique, Turbo allégé met 54 s pour 5,6 s de voix sur 4 processeurs.

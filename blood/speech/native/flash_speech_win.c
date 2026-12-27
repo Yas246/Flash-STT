@@ -245,6 +245,17 @@ uint32_t flash_speech_audio_read(uint64_t handle, float *out, size_t cap) {
 
 void flash_speech_audio_close(uint64_t handle) { audio_free((struct flash_speech_audio *)(uintptr_t)handle); }
 
+// Zéro laisse le moteur prendre tous les processeurs, huit au plus. Sans carte
+// graphique, la page se dessine sur les mêmes : chacun attend l'autre, et le même
+// fichier prend quatre fois plus de temps. On en garde un pour elle.
+int32_t flash_speech_threads(void) {
+    DWORD_PTR ours = 0, all = 0;
+    if (!GetProcessAffinityMask(GetCurrentProcess(), &ours, &all)) return 0;
+    int32_t n = 0;
+    for (; ours != 0; ours &= ours - 1) n++;
+    return n >= 3 && n <= 8 ? n - 1 : 0;
+}
+
 // --- Aide aux tests ----------------------------------------------------------
 
 // Mémoire propre au processus et son maximum, en octets.

@@ -166,6 +166,9 @@ void flash_speech_audio_close(uint64_t handle) {
     free(audio);
 }
 
+// Zéro : le moteur choisit. Sur Mac la carte graphique dessine et transcrit.
+int32_t flash_speech_threads(void) { return 0; }
+
 // --- Aide aux tests ----------------------------------------------------------
 
 // Mémoire physique du processus (celle que montre le Moniteur d'activité) et

@@ -144,6 +144,7 @@ pub fn GgufTranscriber.new(model_file: str, force_cpu: bool, force_cuda: bool, m
     let model = load_model(model_file, backend) catch { e => fail load_error(e.message) }
     let sp = SessionParams {}
     Speech.session_params_init(mut sp)
+    sp.n_threads = Speech.threads()
     let out: [u64; 1] = [0]
     let status = Speech.session_init(model, sp, mut out)
     if status != OK {
