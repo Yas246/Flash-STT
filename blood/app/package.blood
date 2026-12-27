@@ -1,7 +1,7 @@
 /// Le programme : fenêtre, bande flottante, barre des menus, raccourcis.
 Package {
     name: "flash.app"
-    version: "0.4.3"
+    version: "0.4.4"
     entry: "flash.app.main"
     deps: [
         Dep { name: "flash.core", caps: [.Clock, .Env, .Fs, .Net, .Process, .Random, .Scheduler, .Stdio] }

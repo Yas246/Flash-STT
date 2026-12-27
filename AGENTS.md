@@ -58,6 +58,10 @@ et n'utilisent pas de tiret cadratin.
     l'écran), `app/native`, et les bibliothèques de `speech/vendor`.
   - Le site et le README ne promettent un système que le jour où sa version se
     télécharge.
+  - Windows passe d'abord (Alade, 2026-12-27 : « We need windows and mac »). Même app :
+    les fonctions `flash_*` de `mac/native`, `app/native` et `engine/native` se réécrivent
+    pour Windows, sous les mêmes noms. Blood 0.0.24 et `llama-server` b12359 existent
+    déjà pour Windows. La machine d'essai est celle que GitHub prête aux projets publics.
 - **Un accord dit quoi et où** (2026-12-27, version Blood) : « Envoyer » dans « Paul » :
   « Bonne nuit » ? Le modèle avait écrit à Maman chez Paul, et « Cliquer sur
   « Envoyer » ? » ne le montrait pas. Un refus arrête la demande, sans autre essai, et
