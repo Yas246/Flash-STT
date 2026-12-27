@@ -211,5 +211,10 @@ site : `npm run lint`, `npm run typecheck`, `npm run build` dans `website/`.
 
 ## Déployer le site
 
-Pousser sur `main` reconstruit flash-stt.bigwabi01.workers.dev. Pour
-flashstt.zecreator.com : `npm run deploy:zecreator` dans `website/`.
+L'adresse officielle est https://flashstt.zecreator.com (choix d'Alade, 27 décembre
+2026) : c'est la seule à donner, à partager et à écrire dans l'app, le README et le site.
+Elle se déploie avec `npm run deploy:zecreator` dans `website/`.
+
+Pousser sur `main` reconstruit aussi flash-stt.bigwabi01.workers.dev. Cette copie doit
+rester en ligne : son R2 garde l'installeur que l'adresse officielle sert. Ses pages
+désignent l'adresse officielle comme la bonne (`site` dans `astro.config.ts`).
