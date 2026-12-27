@@ -81,6 +81,10 @@ et n'utilisent pas de tiret cadratin.
     - Sans carte graphique, le même fichier prend 1,1 s fenêtre fermée et 4,3 s fenêtre
       ouverte (144 mesures, seize machines, 0.4.6) : la page et la voix se disputent les
       processeurs. D'où un processeur laissé à la page (`flash_speech_threads`).
+    - Un modèle lent sur le PC (`Links.slow` : processeur seul, ou une lecture de plus de
+      2 s) ne fait pas d'aperçu et ne lit qu'après 1,5 s de silence : une lecture commencée
+      met jusqu'à 30 s à s'arrêter, et le vrai texte attendait derrière. Pour comparer
+      deux versions : `windows-duel.yml`, tour à tour sur la même machine.
     - 0.4.5 est la première à essayer sur Windows (2026-12-27) : une version d'essai sur
       GitHub (`--prerelease`), sans lien sur le site pour l'instant.
       Sans carte graphique, Turbo allégé met 54 s pour 5,6 s de voix sur 4 processeurs.

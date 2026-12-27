@@ -83,6 +83,8 @@ pub struct Links {
     pub stop_a: std.sync.Atomic<bool>
     pub stop_b: std.sync.Atomic<bool>
     pub streaming_slot: std.sync.Atomic<u64>
+    /// Le modèle lit moins vite qu'un aperçu ne se redemande : voir `Voice.paced`.
+    pub slow: std.sync.Atomic<bool>
     /// Tâches de transcription abandonnées : toutes jusqu'à ce numéro.
     pub dead_upto: std.sync.Atomic<u64>
     pub cancel: std.sync.Atomic<bool>
@@ -116,6 +118,7 @@ pub fn Links.new(move settings: flash.core.Settings) -> Links needs { Pipe } {
         stop_a: std.sync.Atomic.new(false),
         stop_b: std.sync.Atomic.new(false),
         streaming_slot: std.sync.Atomic.new(0u64),
+        slow: std.sync.Atomic.new(false),
         dead_upto: std.sync.Atomic.new(0u64),
         cancel: std.sync.Atomic.new(false),
         pause: std.sync.Atomic.new(false),
@@ -136,7 +139,7 @@ pub fn Links.close(move links: Links) needs { Pipe } {
     links.wake.close()
     let Links {
         inbox, jobs, hands, chores, web, downloads, events, wake: _, tape, feed_a, feed_b,
-        stop_a: _, stop_b: _, streaming_slot: _, dead_upto: _, cancel: _, pause: _, downloading: _,
+        stop_a: _, stop_b: _, streaming_slot: _, slow: _, dead_upto: _, cancel: _, pause: _, downloading: _,
         settings, state: _, rehearsing: _, asking: _, piloted: _, pressing: _, session_running: _,
         obeyed_at: _, phrase_began: _,
     } = move links

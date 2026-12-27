@@ -725,14 +725,21 @@ priv fn DictationEngine.ordered(e: DictationEngine, links: Links, rec: ActiveSes
     !(!all.is_empty() && all[all.len() - 1].open_ended())
 }
 
+/// Une seconde et demie de silence, à 16 kHz.
+priv const LONG_PAUSE: u64 = 24_000
+
 /// Transcrit ce qui est déjà dit, sans attendre l'arrêt.
 pub fn DictationEngine.read_along(mut e: DictationEngine, links: Links, mut rec: ActiveSession) {
     let settings = links.settings()
     let preview = settings.partial_preview
     let limit = flash.core.ahead.hush(settings.vad_threshold)
     let n = rec.heard.len()
-    let pause = rec.ahead.due(rec.heard.view_of(), limit)
-    let late = preview && rec.saw_speech && std.perf.now_ns() - rec.partial_ns > 2_000_000_000 && n > rec.ahead.from() + 48_000
+    // Un modèle lent ne lit qu'une fois la phrase finie, pas à chaque souffle : sa
+    // lecture ferait attendre celle qui compte.
+    let slow = links.slow.load(std.sync.Ordering.Acquire)
+    let over = !slow || (n > LONG_PAUSE && flash.core.ahead.quiet(rec.heard[n - LONG_PAUSE..n], limit))
+    let pause = over && rec.ahead.due(rec.heard.view_of(), limit)
+    let late = preview && !slow && rec.saw_speech && std.perf.now_ns() - rec.partial_ns > PREVIEW_NS && n > rec.ahead.from() + 48_000
     if !pause && !late { return }
     // Le modèle est pris (aperçu précédent, chargement) : au prochain tour.
     if e.outstanding > 0 { return }

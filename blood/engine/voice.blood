@@ -131,7 +131,10 @@ priv fn Voice.ensure_loaded(mut v: Voice, spec: ModelSpec, links: Links)
             v.unload()
             let token = t.cancel_token()
             let streaming = t.supports_native_streaming()
-            std.Log.info("modèle ${spec.model_name} chargé en ${(std.perf.now_ns() - started) / 1_000_000} ms")
+            let on = t.backend()
+            std.Log.info("modèle ${spec.model_name} chargé en ${(std.perf.now_ns() - started) / 1_000_000} ms sur $on")
+            // Sans carte graphique, lent jusqu'à preuve du contraire.
+            links.slow.store(on.starts_with("CPU"), std.sync.Ordering.Release)
             v.hold(move t)
             v.loaded = spec.model_name.clone()
             reply(links, VoiceReply.Loaded { model: spec.model_name.clone(), token, streaming })
@@ -160,6 +163,27 @@ priv fn fake_read(fake: FakeVoice, samples: u64, links: Links, id: u64) -> str
     }
     if !fake.fails.is_empty() { fail Refused { why: fake.fails.clone() } }
     if fake.says.is_empty() { "ECHO $samples echantillons" } else { fake.says.clone() }
+}
+
+/// Ce qui sépare deux aperçus.
+pub const PREVIEW_NS: u64 = 2_000_000_000
+
+/// Une lecture chronométrée. Une lecture commencée ne s'arrête pas sur le champ : sur
+/// un PC lent, celle d'un aperçu retardait de trente secondes le texte demandé.
+priv fn Voice.paced(mut v: Voice, audio: [f32], links: Links, id: u64) -> str
+    needs { flash.speech.Speech, std.Log, std.sys.Clock }
+    fails { Refused }
+{
+    let started = std.perf.now_ns()
+    let out: Result<str, Refused> = try { .Ok(v.read(audio, links, id)?) } catch { e => .Err(e) }
+    // Whisper lit par fenêtres de trente secondes.
+    let slow = std.perf.now_ns() - started > PREVIEW_NS * (audio.len() / 480_000 + 1)
+    // Une lecture interrompue tôt ne prouve rien.
+    if slow || out is .Ok(_) { links.slow.store(slow, std.sync.Ordering.Release) }
+    match move out {
+        .Ok(text) => text,
+        .Err(e) => fail e,
+    }
 }
 
 /// Une lecture annulable du modèle chargé.
@@ -275,7 +299,7 @@ pub fn Voice.handle(mut v: Voice, move job: VoiceJob, links: Links) -> bool
                 try {
                     v.ensure_loaded(spec, links)?
                     let voiced = flash.core.ahead.voiced(clip.view_of(), spec.threshold)
-                    .Some(v.read(voiced, links, id)?)
+                    .Some(v.paced(voiced, links, id)?)
                 } catch {
                     Refused { why } => {
                         std.Log.warn("aperçu : $why")
@@ -290,9 +314,9 @@ pub fn Voice.handle(mut v: Voice, move job: VoiceJob, links: Links) -> bool
                 v.ensure_loaded(spec, links)?
                 if trim {
                     let voiced = flash.core.ahead.voiced(audio.view_of(), spec.threshold)
-                    .Ok(v.read(voiced, links, id)?)
+                    .Ok(v.paced(voiced, links, id)?)
                 } else {
-                    .Ok(v.read(audio.view_of(), links, id)?)
+                    .Ok(v.paced(audio.view_of(), links, id)?)
                 }
             } catch {
                 Refused { why } => .Err(why.clone())
