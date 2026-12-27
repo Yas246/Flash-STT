@@ -83,10 +83,14 @@ test "stop_halts_the_work" {
     }
 }
 
-test "speech_during_work_is_ignored_unless_it_says_then" {
+test "an_order_said_during_work_waits_and_the_rest_is_answered" {
     provide { std.sys.Clock.Test } {
         let c = opened()
-        assert told(c.asked("Ouvre Telegram", 140, busy())) == ["efface"]
+        assert told(c.asked("200 plus 100", 140, busy())) == ["dit Ensuite : « 200 plus 100 »", "air true false", "efface"]
+        assert told(c.next(idle())) == ["lance 200 plus 100"]
+        // Le reste ne se fait pas, mais on dit l'avoir entendu.
+        assert told(c.asked("Mais qu'est-ce qu'il fait là", 140, busy())) == ["dit Je finis d'abord. J'ai entendu « Mais qu'est-ce qu'il fait là » : redis-le après.", "air true false", "efface"]
+        assert told(c.asked("Voilà.", 140, busy())) == ["efface"]
         let acts = told(c.asked("Ensuite, ouvre l'app Notes.", 150, busy()))
         assert acts == ["dit Ensuite : « ouvre l'app Notes. »", "air true false", "efface"]
         assert told(c.next(busy())) == []

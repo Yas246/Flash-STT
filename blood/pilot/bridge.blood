@@ -246,7 +246,7 @@ pub fn tools() -> str {
         tool("double_click", "Double-click a numbered element, to open a file or folder. Returns the new screen.", "{\"id\":$id}", "[\"id\"]"),
         tool("drag", "Drag a numbered element onto another one. Dropping on the Trash waits for the user's approval. Returns the new screen.", "{\"id\":$id,\"onto\":$id}", "[\"id\",\"onto\"]"),
         tool("menu", "Choose a command from the front app's menu bar by its exact name, as shown to the user (e.g. Export as PDF…). Returns the new screen.", "{\"name\":$string}", "[\"name\"]"),
-        tool("write", "Type text into a field. Does not press Enter. Returns the new screen.", "{\"id\":$id,\"text\":$string}", "[\"text\"]"),
+        tool("write", "Type text into a field. Does not press Enter. On a calculator, give the whole sum without an id (e.g. 12*7): it is keyed in and the result comes back. Returns the new screen.", "{\"id\":$id,\"text\":$string}", "[\"text\"]"),
         tool("press", "Press a key or shortcut (French names; entree = Enter). Enter outside a search field waits for the user's approval. Returns the new screen.", "{\"key\":{\"enum\":$keys,\"type\":\"string\"}}", "[\"key\"]"),
     ]
     let inside = std.text.join(all, ",")

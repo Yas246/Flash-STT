@@ -39,6 +39,8 @@ pub struct View {
     pub text: str = ""
     pub clicks: Vec<u64> = []
     pub fields: Vec<u64> = []
+    /// Une calculatrice est devant : une opération s'y tape en entier.
+    pub sums: bool = false
 }
 
 /// Ce que voit et touche celui qui pilote. Les essais ont le leur.
@@ -339,14 +341,44 @@ priv fn front() -> (i32, str) needs { Desk } fails { flash.mac.Failed } {
     (pid, stem(path))
 }
 
+/// Le nom que la personne donne à l'app, comme dans la liste des apps : le
+/// fichier de « Calculatrice » s'appelle Calculator, et le modèle la rouvrait
+/// sans voir qu'elle était déjà devant.
+priv fn called(h: Hands, path: str) -> str {
+    let known = std.sync.Shared.with_mutex(h.state) { mut s =>
+        let name: Option<str> = .None
+        for a in s.apps {
+            if a.target == path { name = .Some(a.shown()) }
+        }
+        name
+    }
+    known ?? stem(path)
+}
+
+priv fn here(h: Hands) -> (i32, str) needs { Desk } fails { flash.mac.Failed } {
+    let (pid, _) = front()?
+    let path = match Desk.front() {
+        .Some(found) => found.1.clone(),
+        .None => "",
+    }
+    (pid, called(h, path))
+}
+
 /// La fenêtre lue, en texte.
 pub fn describe(seen: Shown) -> View {
     let clicks: Vec<u64> = []
     let fields: Vec<u64> = []
     let out: str = "App : ${seen.app}\nFenêtre : ${seen.title}\n"
+    let pad = flash.pilot.pad.found(seen)
+    let sums = pad.is_some() || flash.pilot.pad.named(seen.app)
+    if sums { out.push("(calculatrice : donne l'opération entière, comme 12*7, elle est tapée d'un coup)\n") }
     for line in seen.lines {
         match line {
             .Item(i) => {
+                // Touche par touche, un modèle s'y perd.
+                if pad is .Some(p) {
+                    if p.holds(i) { continue }
+                }
                 let kind = seen.items[i].kind.clone()
                 let label = seen.items[i].label.clone()
                 out.push("[$i] $kind « $label »")
@@ -363,11 +395,11 @@ pub fn describe(seen: Shown) -> View {
         out.push("\n")
     }
     if seen.lines.is_empty() { out.push("(rien de lisible dans cette fenêtre)\n") }
-    View { text: move out, clicks: move clicks, fields: move fields }
+    View { text: move out, clicks: move clicks, fields: move fields, sums }
 }
 
 pub fn Hands.look(h: Hands) -> View needs { Desk, std.sys.Clock } fails { flash.mac.Failed } {
-    let (pid, app) = front()?
+    let (pid, app) = here(h)?
     let now = std.sys.Clock.now()
     // `calm_screen` vient de la lire : inutile de recommencer.
     let ready = std.sync.Shared.with_mutex(h.state) { mut s =>
@@ -403,7 +435,7 @@ priv fn calm_screen(h: Hands, before: str) needs { Desk, std.sys.Clock } {
         let (pid, path) = found
         if pid == Desk.own_pid() { return }
         let from = std.sys.Clock.now()
-        let view = glance(h, pid, stem(path))
+        let view = glance(h, pid, called(h, path))
         let now = std.sys.Clock.now()
         let text = view.text.clone()
         let spent = now - start
@@ -460,10 +492,10 @@ priv fn press(h: Hands, name: str) -> str needs { Desk, std.sys.Clock } fails { 
     let searching = searches(field)
     // Entrée envoie, Effacer jette, Espace appuie sur le bouton choisi.
     let ask: Option<str> = if name == "entree" && !searching {
-        let (_, app) = front()?
+        let (_, app) = here(h)?
         .Some(question(h, "Entrée", app))
     } else if (name == "effacer" || name == "espace") && field.is_none() {
-        let (_, app) = front()?
+        let (_, app) = here(h)?
         .Some("Appuyer sur $name dans « $app » ?")
     } else {
         .None
@@ -514,7 +546,7 @@ priv fn press(h: Hands, name: str) -> str needs { Desk, std.sys.Clock } fails { 
 
 priv fn open(h: Hands, name: str) -> str needs { Desk } fails { flash.mac.Failed } {
     let .Some(app) = found_app(h, name) else { fail flash.mac.Failed { why: "Aucune app installée ne s'appelle « $name »" } }
-    let called = app.name.clone()
+    let called = app.shown()
     step(h, "J'ouvre $called")
     Desk.open_app(app.target)?
     Desk.wait_for(app)?
@@ -524,7 +556,7 @@ priv fn open(h: Hands, name: str) -> str needs { Desk } fails { flash.mac.Failed
 /// Un nom qui envoie, paie ou supprime attend l'accord de la personne.
 priv fn allowed(h: Hands, label: str) needs { Desk, std.sys.Clock } fails { flash.mac.Failed } {
     if !flash.core.command.risky(label) { return }
-    let (pid, app) = front()?
+    let (pid, app) = here(h)?
     let short = cut(label, 16)
     h.confirm(question(h, "« $short »", app))?
     // Répondre ne prend pas le focus, mais la personne a pu bouger.
@@ -546,7 +578,7 @@ priv fn twice(h: Hands, id: u64) -> str needs { Desk, std.sys.Clock } fails { fl
     let (label, kind) = item(id)?
     reach(h, id)
     if runs(label) {
-        let (pid, app) = front()?
+        let (pid, app) = here(h)?
         h.confirm("Lancer « ${cut(label, 30)} » depuis « ${cut(app, 18)} » ?")?
         let (now, _) = front()?
         if now != pid { fail flash.mac.Failed { why: MOVED } }
@@ -573,7 +605,7 @@ priv fn drag(h: Hands, id: u64, onto: u64) -> str needs { Desk, std.sys.Clock } 
 }
 
 priv fn menu(h: Hands, name: str) -> str needs { Desk, std.sys.Clock } fails { flash.mac.Failed } {
-    let (pid, app) = front()?
+    let (pid, app) = here(h)?
     let .Some(label) = Desk.menu(pid, name, false) else { fail flash.mac.Failed { why: "Aucun menu de $app ne s'appelle « $name »" } }
     allowed(h, label)?
     step(h, "Je choisis « $label » dans les menus")
@@ -599,8 +631,137 @@ priv fn click(h: Hands, id: u64) -> str needs { Desk, std.sys.Clock } fails { fl
     "Cliqué sur « $label »"
 }
 
+/// Une touche de la calculatrice après l'autre (ms) : l'œil suit.
+priv const BETWEEN: u64 = 45
+/// L'affichage suit la dernière touche en moins de temps que ça (ns).
+priv const ANSWERS: u64 = 1_200_000_000
+
+/// Comment taper une opération. Deux chemins : si le premier ne donne rien à
+/// l'écran, l'autre recommence du début.
+@derive(Copy, Eq)
+priv enum Way {
+    /// Ses boutons, un par un.
+    Buttons,
+    /// Le pavé numérique.
+    Numbers,
+}
+
+priv fn still_there(h: Hands, pid: i32) needs { Desk, std.sys.Clock } fails { flash.mac.Failed } {
+    unless_stopped(h)?
+    let (now, _) = front()?
+    if now != pid { fail flash.mac.Failed { why: MOVED } }
+}
+
+/// Tape l'opération. Faux : ce chemin ne connaît pas toutes les touches.
+priv fn punch(h: Hands, pid: i32, app: str, op: str, way: Way) -> bool needs { Desk, std.sys.Clock } fails { flash.mac.Failed } {
+    let pad = flash.pilot.pad.found(Desk.read(pid, app))
+    let fresh = !flash.core.sum.goes_on(op)
+    let whole: str = "$op="
+    let ids: Vec<u64> = []
+    if way == .Buttons {
+        let .Some(p) = pad else { return false }
+        for k in std.bytes.of_str(whole) {
+            let .Some(id) = p.at(k) else { return false }
+            ids.push(id)
+        }
+    } else {
+        for k in std.bytes.of_str(whole) {
+            if flash.mac.screen.number_key(k).is_none() { return false }
+        }
+    }
+    // Une nouvelle opération n'ajoute rien à celle d'avant.
+    if fresh {
+        still_there(h, pid)?
+        let clear: Option<u64> = match pad {
+            .Some(p) => p.at(flash.pilot.pad.CLEAR),
+            .None => .None,
+        }
+        match clear {
+            .Some(id) => Desk.click(id)?,
+            .None => Desk.press(.Escape)?,
+        }
+        std.sys.Clock.sleep(std.time.millis(BETWEEN.to_i64()))
+    }
+    for i in 0..whole.len() {
+        still_there(h, pid)?
+        if way == .Buttons {
+            if Desk.middle(ids[i]) is .Some(at) { h.tell(.Point(at.0, at.1)) }
+            Desk.click(ids[i])?
+        } else {
+            Desk.number(pid, whole.byte(i))?
+        }
+        std.sys.Clock.sleep(std.time.millis(BETWEEN.to_i64()))
+    }
+    true
+}
+
+/// Tape l'opération dans la calculatrice, et ne dit le résultat que s'il s'y
+/// lit : « c'est fait » sans rien à l'écran est pire qu'un refus.
+priv fn reckon(h: Hands, op: str) -> str needs { Desk, std.sys.Clock } fails { flash.mac.Failed } {
+    let (pid, app) = here(h)?
+    let said = flash.core.sum.spelled(op)
+    step(h, "Je calcule $said")
+    let wanted = flash.core.sum.worked_out(op)
+    let tried_one = false
+    for way in [Way.Buttons, Way.Numbers] {
+        let before = flash.pilot.pad.readings(Desk.read(pid, app))
+        if !punch(h, pid, app, op, way)? { continue }
+        tried_one = true
+        let end = std.sys.Clock.now() + ANSWERS
+        while std.sys.Clock.now() < end {
+            let lines = flash.pilot.pad.readings(Desk.read(pid, app))
+            if wanted is .Some(x) {
+                let figure = flash.core.sum.figure(x)
+                for line in lines {
+                    if flash.core.sum.shows(line, x) { return "$said = $figure" }
+                }
+            } else if !lines.is_empty() && lines != before {
+                // Le dernier nombre affiché : l'opération est au-dessus.
+                return "$said = ${flash.core.sum.last_figure(lines[lines.len() - 1]) ?? "?"}"
+            }
+            std.sys.Clock.sleep(std.time.nanos(GLANCE))
+        }
+        // Tapée, mais cette calculatrice ne laisse pas lire son affichage :
+        // recommencer n'apprendrait rien.
+        if flash.pilot.pad.readings(Desk.read(pid, app)).is_empty() {
+            if wanted is .Some(x) { return "$said = ${flash.core.sum.figure(x)}, mais je n'arrive pas à lire la calculatrice pour vérifier" }
+            return "J'ai tapé $said, mais je n'arrive pas à lire la calculatrice"
+        }
+    }
+    if !tried_one { fail flash.mac.Failed { why: "Je ne trouve pas les touches de cette calculatrice" } }
+    let missing = match wanted {
+        .Some(x) => " ${flash.core.sum.figure(x)}",
+        .None => " de résultat",
+    }
+    fail flash.mac.Failed { why: "J'ai tapé $said, mais la calculatrice n'affiche pas$missing" }
+}
+
+/// Une opération se fait sans modèle : sur la calculatrice si elle est devant
+/// ou nommée, sinon la réponse suffit. `.None` : c'est autre chose.
+pub fn sums(request: str) -> Option<str> needs { World } fails { flash.mac.Failed } {
+    let .Some(ask) = flash.core.sum.asked(request) else { return .None }
+    let view = try { World.look()? } catch { flash.mac.Failed { .. } => View {} }
+    if !view.sums {
+        if !ask.on_calculator {
+            let .Some(x) = flash.core.sum.worked_out(ask.op) else { return .None }
+            return .Some("${flash.core.sum.spelled(ask.op)} = ${flash.core.sum.figure(x)}")
+        }
+        let calculator: Option<str> = .None
+        for name in World.apps() {
+            if calculator.is_none() && flash.pilot.pad.named(name) { calculator = .Some(name.clone()) }
+        }
+        let .Some(name) = calculator else { return .None }
+        let _ = World.act(.Open(name))?
+    }
+    .Some(World.act(.Write(ask.op, .None))?)
+}
+
 priv fn write(h: Hands, text: str, id: Option<u64>) -> str needs { Desk, std.sys.Clock } fails { flash.mac.Failed } {
-    let _ = front()?
+    let (pid, app) = here(h)?
+    if flash.core.sum.written(text) is .Some(op) {
+        // Une calculatrice n'a pas de champ où écrire, seulement des touches.
+        if flash.pilot.pad.found(Desk.read(pid, app)).is_some() || flash.pilot.pad.named(app) { return reckon(h, op)? }
+    }
     if id is .Some(field) {
         let (_, kind) = item(field)?
         if kind != "champ" { fail flash.mac.Failed { why: "[$field] n'est pas un champ où écrire" } }
@@ -1005,6 +1166,18 @@ priv fn run_request(p: Pilot, move slot: Option<flash.pilot.local.Server>, asked
     let started = std.sys.Clock.now()
     let before = p.before()
     let request = asked.clone()
+    // Ce qui est sûr se fait tout de suite, sans attendre un modèle.
+    let sure: Option<std.Result<str, str>> = provide { Real(p.hands) } {
+        match try sums(request) {
+            .Ok(.Some(said)) => .Some(.Ok(said.clone())),
+            .Ok(.None) => .None,
+            .Err(e) => .Some(.Err(e.why.clone())),
+        }
+    }
+    if move sure is .Some(done) {
+        finish(p, brain, request, done, started)
+        return move slot
+    }
     match brain {
         .Local => match loaded(p, move slot) {
             .Ok(server) => {

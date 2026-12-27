@@ -132,6 +132,17 @@ uint32_t flash_post_key(uint32_t key, uint32_t down, uint64_t flags, const uint1
     return 1;
 }
 
+// Droit dans une app, sans passer par les raccourcis globaux : Échap, tenu par
+// Flash STT pour « stop », l'arrêterait lui-même.
+uint32_t flash_post_key_in(int32_t pid, uint32_t key, uint32_t down, uint64_t flags) {
+    CGEventRef event = CGEventCreateKeyboardEvent(NULL, (CGKeyCode)key, down != 0);
+    if (event == NULL) return 0;
+    CGEventSetFlags(event, (CGEventFlags)flags);
+    CGEventPostToPid(pid, event);
+    CFRelease(event);
+    return 1;
+}
+
 uint32_t flash_click_at(double x, double y) {
     // Aller, bouton gauche enfoncé, relâché.
     const CGEventType kinds[3] = { kCGEventMouseMoved, kCGEventLeftMouseDown, kCGEventLeftMouseUp };

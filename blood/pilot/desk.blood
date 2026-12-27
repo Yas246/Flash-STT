@@ -47,6 +47,8 @@ pub shareable service Desk {
     fn focused() -> Option<(str, bool)>;
     fn insert(text: str) fails { flash.mac.Failed };
     fn press(key: flash.core.command.Key) fails { flash.mac.Failed };
+    /// Un chiffre ou un signe, du pavé numérique, dans l'app `pid` seulement.
+    fn number(pid: i32, key: u8) fails { flash.mac.Failed };
     fn shortcut(what: flash.core.command.Shortcut) fails { flash.mac.Failed };
     fn open_app(target: str) fails { flash.mac.Failed };
     fn wait_for(app: flash.core.command.App) fails { flash.mac.Failed };
@@ -135,6 +137,7 @@ pub layer MacDesk(last: std.sync.Shared<std.sync.Mutex<LastSeen>>, home: str): D
     fn focused() -> Option<(str, bool)> { flash.mac.screen.focused() }
     fn insert(text: str) fails { flash.mac.Failed } { flash.mac.platform.insert_direct(text)? }
     fn press(key: flash.core.command.Key) fails { flash.mac.Failed } { flash.mac.screen.press(key)? }
+    fn number(pid: i32, key: u8) fails { flash.mac.Failed } { flash.mac.screen.number(pid, key)? }
     fn shortcut(what: flash.core.command.Shortcut) fails { flash.mac.Failed } { flash.mac.screen.shortcut(what)? }
     fn open_app(target: str) fails { flash.mac.Failed } { flash.mac.platform.open_app(target)? }
     fn wait_for(app: flash.core.command.App) fails { flash.mac.Failed } { flash.mac.screen.wait_for(app)? }

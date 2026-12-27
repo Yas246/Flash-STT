@@ -384,7 +384,12 @@ pub fn grammar(apps: [str], view: flash.pilot.View) -> str {
         acts.push(form("ecrire", "\\\"numero\\\": \" champ \", \\\"texte\\\": \" long \""))
         rules.push("champ ::= ${numbers(view.fields)}")
     }
-    acts.push(form("touche", "\\\"nom\\\": \" nom \""))
+    if view.sums {
+        acts.push(form("calculer", "\\\"operation\\\": \" calcul \""))
+        rules.push("calcul ::= \"\\\"\" [0-9(] [0-9+*/().%-]{1,58} \"\\\"\"")
+    }
+    // Devant une calculatrice, il cherchait les touches une à une et s'y perdait.
+    if !view.sums { acts.push(form("touche", "\\\"nom\\\": \" nom \"")) }
     acts.push(form("fini", "\\\"reponse\\\": \" phrase \""))
     acts.push(form("impossible", "\\\"raison\\\": \" phrase \""))
     let act = std.text.join(acts, " | ")
@@ -466,6 +471,8 @@ pub fn chosen(answer: str) -> Option<Choice> {
             .Some(n) => .Some(.Do(.Click(n))),
             .None => .None,
         },
+        // Sans numéro : une calculatrice n'a pas de champ.
+        "calculer" => .Some(.Do(.Write(said(action, "operation"), .None))),
         "ecrire" => if at.is_some() { .Some(.Do(.Write(said(action, "texte"), at))) } else { .None },
         _ => .None,
     }
@@ -719,6 +726,10 @@ priv fn did_it(move done: std.Result<str, flash.mac.Failed>) -> str fails { flas
     }
 }
 
+/// Dit seulement devant une calculatrice : les règles, elles, sont les mêmes
+/// partout et restent lues d'avance.
+priv const SUMS: str = "Geste en plus, ici : calculer. « operation » est toute l'opération, en chiffres et en signes, comme 12*7+3. Elle est tapée d'un coup, et tu lis le résultat dans « Déjà fait ».\n\n"
+
 /// Le début de chaque tour, pareil d'une demande à l'autre.
 priv fn opening(names: str) -> str { "Apps installées : $names\n\nDemande : " }
 
@@ -781,7 +792,8 @@ pub fn run(server: Server, request: str) -> str needs { flash.pilot.World, std.s
             }
         }
         let done = if did.is_empty() { "rien" } else { std.text.join(did, "\n") }
-        let user: str = "${opening(names)}$request\n\nDéjà fait :\n$done\n\nÀ l'écran maintenant :\n<ecran>\n${lighter(screen)}</ecran>\n\nDemande à finir : $request"
+        let more = if view.sums { SUMS } else { "" }
+        let user: str = "${opening(names)}$request\n\nDéjà fait :\n$done\n\n${more}À l'écran maintenant :\n<ecran>\n${lighter(screen)}</ecran>\n\nDemande à finir : $request"
         let started = std.sys.Clock.now()
         let answer = choose(server, RULES, user, grammar(if stuck { nowhere.view_of() } else { apps.view_of() }, view), 400)?
         std.Log.debug(answer)

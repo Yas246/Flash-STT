@@ -410,3 +410,108 @@ test "a_correction_replaces_our_own_text_and_no_other" {
     }
     b.close()
 }
+
+// ── La calculatrice ──
+
+priv fn calculator() -> Mac { Mac.new("Calculatrice") }
+
+/// L'opération, puis ce que la calculatrice affiche et les touches reçues du
+/// pavé numérique.
+priv fn reckoned(move start: Mac, op: str) -> (str, str, u64) needs { std.sys.Clock } {
+    let b = bench(move start)
+    let said = provide { FakeDesk(b.mac) } {
+        b.hands.learn_apps()
+        b.hands.begin()
+        tried(b.hands, .Write(op.clone(), .None))
+    }
+    let (calc, numbers) = std.sync.Shared.with_mutex(b.mac) { mut m => (m.calc.clone(), m.numbers) }
+    b.close()
+    (said, calc, numbers)
+}
+
+test "a_whole_sum_is_keyed_in_and_read_back" {
+    provide { std.sys.Clock.Live } {
+        let (said, calc, numbers) = reckoned(calculator(), "200+100")
+        assert said == "200 + 100 = 300" && calc == "300" && numbers == 0
+        // Un Mac en anglais.
+        let english = calculator()
+        english.english = true
+        let (said, _, numbers) = reckoned(move english, "12 × 7 =")
+        assert said == "12 × 7 = 84" && numbers == 0
+        // Une saisie restée en route ne se mélange pas.
+        let halfway = calculator()
+        halfway.calc = "12+"
+        let (said, _, _) = reckoned(move halfway, "200+100")
+        assert said == "200 + 100 = 300"
+        // « plus 50 » continue avec le résultat.
+        let going = calculator()
+        going.calc = "300"
+        going.typed_sum = "200+100"
+        let (said, calc, _) = reckoned(move going, "+50")
+        assert said == "+ 50 = 350" && calc == "350"
+    }
+}
+
+test "a_calculator_that_does_not_answer_is_said" {
+    provide { std.sys.Clock.Live } {
+        // Ses boutons ne font rien : les touches prennent le relais.
+        let deaf = calculator()
+        deaf.deaf = true
+        let (said, calc, numbers) = reckoned(move deaf, "200+100")
+        assert said == "200 + 100 = 300" && calc == "300" && numbers == 8
+        // Rien ne répond : on le dit, jamais « c'est fait ».
+        let mute = calculator()
+        mute.mute = true
+        let (said, _, _) = reckoned(move mute, "200+100")
+        assert said == "NON J'ai tapé 200 + 100, mais la calculatrice n'affiche pas 300"
+        let blank = calculator()
+        blank.blank = true
+        let (said, calc, _) = reckoned(move blank, "200+100")
+        assert said.contains("300, mais je n'arrive pas à lire") && calc == "300"
+        // Ailleurs, des chiffres restent un texte à écrire dans un champ.
+        let (said, _, _) = reckoned(Mac.new("Telegram"), "200+100")
+        assert said.starts_with("NON Le curseur n'est dans aucun champ")
+    }
+}
+
+priv fn summed(b: Bench, request: str) -> str needs { Desk, std.sys.Clock } {
+    provide { Real(b.hands) } {
+        match try sums(request) {
+            .Ok(.Some(said)) => said.clone(),
+            .Ok(.None) => "au modèle",
+            .Err(e) => "NON ${e.why}",
+        }
+    }
+}
+
+test "a_sum_needs_no_model" {
+    let b = bench(Mac.new("Telegram"))
+    provide { FakeDesk(b.mac), std.sys.Clock.Live } {
+        b.hands.learn_apps()
+        b.hands.begin()
+        // Rien à ouvrir pour répondre.
+        assert summed(b, "Combien font 12 fois 7 ?") == "12 × 7 = 84" && b.effects().is_empty()
+        assert summed(b, "Dis à Paul que j'arrive") == "au modèle" && summed(b, "plus 50") == "au modèle"
+        assert summed(b, "Make the operation 200 plus 100 on the calculator") == "200 + 100 = 300"
+        assert std.sync.Shared.with_mutex(b.mac) { mut m => m.app == "Calculatrice" && m.calc == "300" }
+        // Déjà devant : inutile de la nommer.
+        assert summed(b, "plus 50") == "+ 50 = 350" && summed(b, "10 moins 4") == "10 − 4 = 6"
+        // Un « stop » vaut aussi au milieu d'une opération.
+        b.hands.halt()
+        assert summed(b, "200 plus 100") == "NON $HALTED"
+    }
+    b.close()
+}
+
+test "the_app_in_front_has_the_name_the_person_knows" {
+    let b = bench(calculator())
+    provide { FakeDesk(b.mac), std.sys.Clock.Live } {
+        b.hands.learn_apps()
+        b.hands.begin()
+        let view = try { b.hands.look()? } catch { flash.mac.Failed { why } => View { text: why.clone() } }
+        assert view.text.starts_with("App : Calculatrice\n") && view.sums
+        // Ses touches ne sont pas proposées une par une.
+        assert !view.text.contains("Ajouter") && !view.text.contains("« 7 »") && view.clicks.is_empty()
+    }
+    b.close()
+}

@@ -658,7 +658,53 @@ pub fn key_code(key: flash.core.command.Key) -> u32 {
 }
 
 pub fn press(key: flash.core.command.Key) needs { flash.mac.Mac } fails { flash.mac.Failed } {
+    if key == .Escape && front() is .Some(found) {
+        let (pid, _) = found
+        tap_in(pid, key_code(key), 0)?
+        return
+    }
     tap(key_code(key), 0)?
+}
+
+/// Une touche pour l'app `pid` seulement. Les raccourcis globaux ne la voient
+/// pas : Échap est le « stop » de Flash STT, qui s'arrêterait lui-même.
+priv fn tap_in(pid: i32, key: u32, flags: u64) needs { flash.mac.Mac } fails { flash.mac.Failed } {
+    if flash.mac.Mac.post_key_in(pid, key, 1u32, flags) == 0u32 { fail flash.mac.Failed { why: "macOS a refusé l'événement clavier" } }
+    flash.mac.Mac.sleep_ms(20)
+    if flash.mac.Mac.post_key_in(pid, key, 0u32, flags) == 0u32 { fail flash.mac.Failed { why: "macOS a refusé l'événement clavier" } }
+}
+
+/// Le pavé numérique : ses touches ne changent pas d'un clavier à l'autre,
+/// alors qu'un chiffre demande Maj en AZERTY.
+pub fn number_key(key: u8) -> Option<u32> {
+    let code: u32 = match key {
+        '0' => 82,
+        '1' => 83,
+        '2' => 84,
+        '3' => 85,
+        '4' => 86,
+        '5' => 87,
+        '6' => 88,
+        '7' => 89,
+        '8' => 91,
+        '9' => 92,
+        '.' => 65,
+        '+' => 69,
+        '-' => 78,
+        '*' => 67,
+        '/' => 75,
+        '=' => 81,
+        _ => return .None,
+    }
+    .Some(code)
+}
+
+/// `kCGEventFlagMaskNumericPad`.
+priv const NUMBER_PAD: u64 = 0x200000
+
+pub fn number(pid: i32, key: u8) needs { flash.mac.Mac } fails { flash.mac.Failed } {
+    let .Some(code) = number_key(key) else { fail flash.mac.Failed { why: "Cette touche n'existe pas sur le pavé numérique" } }
+    tap_in(pid, code, NUMBER_PAD)?
 }
 
 priv fn close_window() needs { flash.mac.Mac } fails { flash.mac.Failed } {

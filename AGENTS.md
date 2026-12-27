@@ -110,12 +110,27 @@ et n'utilisent pas de tiret cadratin.
 - **Une phrase n'est pas un ordre tant qu'on ne l'a pas décidé** (2026-12-26).
   Le micro entend tout. Sans tri, « Non, pas ça » renvoyait le message d'avant.
   `local::meant` tranche avant tout geste, et dans le doute ne fait rien ; un
-  agent reçoit la même consigne. Pendant qu'il travaille, seul « ensuite, … »
-  attend son tour : le reste n'est jamais mis en file.
+  agent reçoit la même consigne. Pendant qu'il travaille, seuls « ensuite, … », un
+  ordre clair (`local::plainly`) et une opération attendent leur tour ; le reste
+  n'est jamais mis en file, mais la bande dit l'avoir entendu. (2026-12-27 : la
+  calculatrice s'ouvrait, l'opération dite aussitôt était perdue sans un mot.)
 - **On mesure aussi ce qui est fait en trop**, pas seulement ce qui réussit :
-  `does_what_is_asked_and_nothing_else` (`pilot/trial.rs`), 24 cas dans un faux Mac,
+  `does_what_is_asked_and_nothing_else` (`pilot/trial.rs`), 29 cas dans un faux Mac,
   avec le modèle local ou un vrai agent (`FLASHSTT_EVAL=local|claude|codex`). Toute
   retouche d'une consigne ou d'un modèle repasse par là.
+- **Du plus sûr au moins sûr** (2026-12-27), pour tout ce qu'on demande au Mac :
+  1. ce qui est certain se fait sans modèle (ordres connus, opérations) ;
+  2. sinon le modèle choisit un geste entier, jamais une touche à la fois : il
+     mettait trois secondes par chiffre et s'y perdait ;
+  3. le code vérifie à l'écran avant de dire « fait », essaie un autre chemin si
+     rien n'a bougé, et sinon dit pourquoi.
+- **Une opération n'a pas besoin de modèle** (`core/sum.blood`, `pilot/pad.blood`,
+  2026-12-27). La calculatrice devant ou nommée : ses boutons, sinon le pavé
+  numérique, puis le résultat relu à l'écran. Ni devant ni nommée : la réponse seule.
+  Les touches d'une calculatrice ne sont jamais proposées une à une au modèle.
+- **Échap de l'app ne passe pas par le clavier du système** (`post_key_in`,
+  2026-12-27) : pendant le pilotage Échap est « stop », et l'app s'arrêtait
+  elle-même en l'appuyant.
 - **On voit sa main** : un curseur à lui va sur ce qu'il touche avant de le
   toucher. Une réponse longue se pose à droite de l'écran jusqu'à la suite.
 - **Le garde-fou est dans les mains, pas dans la tête** : envoyer, payer,

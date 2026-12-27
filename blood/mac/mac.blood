@@ -26,6 +26,7 @@ pub shareable extern service Mac {
 
     // ---- Clavier et souris ----
     fn post_key(key: u32, down: u32, flags: u64, text: [u16]) -> u32 = "flash_post_key"
+    fn post_key_in(pid: i32, key: u32, down: u32, flags: u64) -> u32 = "flash_post_key_in"
     fn click_at(x: f64, y: f64) -> u32 = "flash_click_at"
     fn key_for(letter: u32) -> i32 = "flash_key_for"
     fn mouse_at(mut out: [f64]) -> u32 = "flash_mouse_at"

@@ -32,11 +32,16 @@ pub layer SafeDesk(board: std.sync.Shared<std.sync.Mutex<Option<str>>>): flash.e
         told
     }
     fn list_apps(_home: str) -> Vec<flash.core.command.App> {
-        let none: Vec<str> = []
         let all: Vec<flash.core.command.App> = []
-        for name in SAFE_APPS { all.push(flash.core.command.App.new(name, none.view_of(), name)) }
+        for name in SAFE_APPS { all.push(safe_app(name)) }
         all
     }
+}
+
+/// Comme sur un vrai Mac : le fichier de Calculatrice s'appelle Calculator.
+priv fn safe_app(name: str) -> flash.core.command.App {
+    let others: Vec<str> = if name == "Calculatrice" { ["Calculatrice"] } else { [] }
+    flash.core.command.App.new(if name == "Calculatrice" { "Calculator" } else { name }, others.view_of(), name)
 }
 
 priv fn sound_name(kind: flash.mac.sounds.SoundKind) -> str {
@@ -50,9 +55,9 @@ priv fn sound_name(kind: flash.mac.sounds.SoundKind) -> str {
     }
 }
 
-pub const SAFE_APPS: [str; 3] = ["Telegram", "Notes", "Finder"]
+pub const SAFE_APPS: [str; 4] = ["Telegram", "Notes", "Finder", "Calculatrice"]
 
-/// Le faux Mac : une messagerie, des notes, le Finder.
+/// Le faux Mac : une messagerie, des notes, une calculatrice, le Finder.
 pub struct SafeMac {
     pub app: str = "Finder"
     /// Discussion ouverte.
@@ -63,6 +68,27 @@ pub struct SafeMac {
     pub sent: Vec<(str, str)> = []
     pub notes: Vec<str> = ["Courses, lait et oeufs", "Idées de vacances, Lisbonne"]
     pub open_note: Option<u64> = .None
+    /// Ce que la calculatrice affiche ; vrai si c'est un résultat.
+    pub calc: str = "0"
+    pub counted: bool = false
+}
+
+/// Les touches de la calculatrice, dans l'ordre des boutons.
+priv const SAFE_KEYS: [(str, str); 16] = [
+    ("Tout effacer", "C"), ("7", "7"), ("8", "8"), ("9", "9"), ("Multiplier", "*"), ("4", "4"), ("5", "5"), ("6", "6"), ("Soustraire", "-"), ("1", "1"), ("2", "2"), ("3", "3"), ("Ajouter", "+"), ("0", "0"),
+    ("Diviser", "/"), ("Égale", "="),
+]
+
+priv fn SafeMac.key(mut m: SafeMac, what: str) {
+    let digit = what >= "0" && what <= "9"
+    if what == "C" || (digit && (m.counted || m.calc == "0")) { m.calc = "" }
+    m.counted = what == "="
+    if what == "=" {
+        if flash.core.sum.worked_out(m.calc) is .Some(x) { m.calc = flash.core.sum.figure(x) }
+    } else if what != "C" {
+        m.calc.push(what)
+    }
+    if m.calc.is_empty() { m.calc = "0" }
 }
 
 /// Une ligne de la fenêtre : type, nom, et ce que le clic fait.
@@ -106,6 +132,12 @@ priv fn SafeMac.rows(m: SafeMac) -> Vec<SafeRow> {
             if m.open_note.is_some() { v.push(row("champ", "Texte de la note", "f1")) }
             v
         }
+        "Calculatrice" => {
+            let v: Vec<SafeRow> = []
+            for k in SAFE_KEYS { v.push(row("bouton", k.0, k.1)) }
+            v.push(row("texte", m.calc, ""))
+            v
+        }
         _ => [row("bouton", "Corbeille", ""), row("bouton", "Documents", "")],
     }
 }
@@ -138,7 +170,9 @@ pub fn SafeMac.click(mut m: SafeMac, what: str) {
         m.cursor = true
         return
     }
-    if m.app == "Telegram" && what == "send" {
+    if m.app == "Calculatrice" {
+        m.key(what)
+    } else if m.app == "Telegram" && what == "send" {
         m.send()
     } else if m.app == "Telegram" && !what.is_empty() {
         m.page = what.clone()
@@ -182,9 +216,8 @@ pub fn SafeMac.typed(mut m: SafeMac, text: str) {
 pub layer SafeHands(mac: std.sync.Shared<std.sync.Mutex<SafeMac>>): flash.pilot.Desk needs { std.Log } {
     fn can_type() -> bool { true }
     fn apps() -> Vec<flash.core.command.App> {
-        let none: Vec<str> = []
         let all: Vec<flash.core.command.App> = []
-        for name in SAFE_APPS { all.push(flash.core.command.App.new(name, none.view_of(), name)) }
+        for name in SAFE_APPS { all.push(safe_app(name)) }
         all
     }
     fn front() -> Option<(i32, str)> {
@@ -253,6 +286,7 @@ pub layer SafeHands(mac: std.sync.Shared<std.sync.Mutex<SafeMac>>): flash.pilot.
         }
         std.Log.info(if sent { "safe: entrée, message envoyé" } else { "safe: touche" })
     }
+    fn number(_pid: i32, key: u8) fails { flash.mac.Failed } { std.Log.info("safe: pavé numérique $key") }
     fn shortcut(what: flash.core.command.Shortcut) fails { flash.mac.Failed } {
         std.sync.Shared.with_mutex(mac) { mut m =>
             if what is .NewWindow && m.app == "Notes" { m.click("new") }

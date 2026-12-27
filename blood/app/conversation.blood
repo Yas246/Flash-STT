@@ -208,6 +208,10 @@ pub fn Conversation.asked(mut c: Conversation, request: str, began: u64, around:
                 "J'ai entendu « $trimmed », je n'ai rien fait. Dis-moi quoi faire en une phrase."
             }
             out.push(.Show { what: "", how: move why, bad: true, ms: 4000 })
+        } else if busy && !around.waiting && flash.core.text.words(request).len() > 1 {
+            // Sans rien dire, on croirait qu'il n'a pas entendu.
+            out.push(.Show { what: "", how: "Je finis d'abord. J'ai entendu « ${flash.core.text.trim(request)} » : redis-le après.", bad: true, ms: WORKING_MS })
+            out.push(.Mood { calm: true, done: false })
         }
         _ => {}
     }
