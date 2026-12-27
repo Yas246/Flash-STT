@@ -1,6 +1,7 @@
 #!/bin/bash
-# Construit « Flash STT.app » en release, le signe, le zippe dans
-# build/Flash-STT-<version>-mac.zip puis efface le .app : aucune copie nue de
+# Construit « Flash STT.app » en release, le signe, le range dans
+# build/Flash-STT-<version>-mac.zip (à essayer) et build/Flash-STT-<version>-Mac.dmg
+# (à publier) puis efface le .app : aucune copie nue de
 # l'app ne doit rester sur le disque (le Mac la montrerait en double).
 #
 #   ./bundle.sh                               signature ad hoc
@@ -77,6 +78,14 @@ mkdir -p "$root/build"
 zip="$root/build/Flash-STT-$version-mac.zip"
 rm -f "$zip"
 ditto -c -k --norsrc --keepParent "$app" "$zip"
-rm -rf "$app"
+
+# Le fichier que les gens téléchargent : l'app, à glisser dans Applications.
+dmg="$root/build/Flash-STT-$version-Mac.dmg"
+mkdir "$stage/dmg"
+mv "$app" "$stage/dmg/"
+ln -s /Applications "$stage/dmg/Applications"
+hdiutil create -quiet -ov -volname "Flash STT" -srcfolder "$stage/dmg" -format UDZO "$dmg"
+rm -rf "$stage/dmg"
 
 echo "$zip"
+echo "$dmg"

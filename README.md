@@ -1,31 +1,33 @@
-# Flash STT 0.3.1
+# Flash STT 0.4.4
 
 Pilote ton ordinateur à la voix : tu dis ce que tu veux, Flash STT ouvre l'app,
 clique et écrit à ta place. Il attend ton accord avant d'envoyer, payer ou
-supprimer. Gratuit et open source. Le pilotage marche sur Mac (puce Apple) ;
-sous Windows, l'app dicte et ouvre des apps.
+supprimer. Gratuit et open source. Le pilotage marche sur Mac (puce Apple,
+macOS 15 ou plus) ; sous Windows, l'app dicte.
 
 Site : https://flashstt.zecreator.com
 
-Tout est en Rust : interface native avec [Rune](https://github.com/anomalyco/rune)
-(ni navigateur embarqué, ni JavaScript), moteur transcribe.cpp (ggml, CUDA sous
-Windows, Metal sur Mac).
+L'app Mac est écrite en [Blood](https://blood-lang.org), dans `blood/` : interface
+native (ni navigateur embarqué, ni JavaScript), moteur transcribe.cpp (ggml, Metal).
+L'app Windows en ligne est encore l'ancienne ; `app/` garde la version Rust qui la suit.
 
 ## Fonctionnalités
 
-- **Demander quelque chose** (`Ctrl+Maj+A`, Mac) : « Réponds à Paul que
-  j'arrive ». L'app lit le nom des boutons et des champs à l'écran, sans image,
-  et avance geste par geste. Le même raccourci accepte ou arrête.
-- **Choisir qui réfléchit** : un modèle sur ton Mac (Qwen 3.5 4B, avec
-  `brew install llama.cpp`), Claude Code, Codex ou OpenCode.
+- **Demander quelque chose** (`Maj+Cmd+Espace`, Mac) : « Réponds à Paul que
+  j'arrive », « Fais 200 plus 100 sur la calculatrice ». Le micro reste ouvert et
+  l'app enchaîne. Elle lit le nom des boutons et des champs à l'écran, sans image,
+  et avance geste par geste. « C'est d'accord » accepte, « stop » arrête.
+- **Un clic installe tout** : « Commencer » télécharge ce qu'il faut (3,3 Go), pendant
+  que l'introduction règle le micro, le raccourci et l'autorisation.
+- **Choisir qui réfléchit** : un modèle sur ton Mac (Qwen 3.5 4B, son moteur est livré
+  dans l'app), Claude Code, Codex ou OpenCode.
 - **Ordres courts** : « Clique sur Nouveau message », « Ferme l'onglet »,
   « Baisse le son ». Aucun modèle ne les interprète.
-- **Dicter un texte** dans l'app ouverte, transcrit sur ton ordinateur.
-- **Hotkey globale** `Ctrl+Espace` sous Windows, `Maj+Cmd+Espace` sur Mac (configurable), modes manuel (défaut :
-  second appui pour arrêter), VAD (arrêt auto après 1,5 s de silence) ou
-  push-to-talk. `Échap` annule
-  l'enregistrement. `Ctrl+Shift+P` met en pause : modèle déchargé, hotkey
-  désactivée.
+- **Dicter un texte** dans l'app ouverte, transcrit sur ton ordinateur :
+  `Ctrl+Maj+A` sur Mac, `Ctrl+Espace` sous Windows (configurable), modes manuel
+  (défaut : second appui pour arrêter), VAD (arrêt auto après 1,5 s de silence) ou
+  push-to-talk. `Échap` annule l'enregistrement. `Ctrl+Shift+P` met en pause :
+  modèle déchargé, hotkey désactivée.
 - **Ouvrir une app à la voix** : dis seulement « Ouvre Spotify », l'app s'ouvre
   dès que tu te tais et rien n'est écrit. Désactivable dans Réglages > Texte.
 - **3 modes d'insertion** : collage via presse-papier (défaut ; le texte reste
@@ -49,20 +51,21 @@ Windows, Metal sur Mac).
 
 ## Compiler
 
-L'app est dans `app/`, le site dans `website/`. Il faut Rust et CMake.
+Le site est dans `website/`.
 
-**Mac** (Apple silicon) :
+**Mac** (Apple silicon) : il faut [Blood](https://blood-lang.org) 0.0.24, Xcode et CMake.
 
 ```bash
-cd app
-cargo run --release
+cd blood
+blood test view   # ou core, mac, speech, engine, pilot, app
+./bundle.sh       # build/Flash-STT-<version>-Mac.dmg
 ```
 
 Pour écrire dans les autres apps, macOS demande d'autoriser Flash STT dans
 Réglages Système > Confidentialité et sécurité > Accessibilité. « Autoriser »
 ouvre cette liste et montre Flash STT juste en dessous : il suffit de l'y glisser.
 
-**Windows** (toolchain MSVC) :
+**Windows** (version Rust, toolchain MSVC) :
 
 - **CUDA Toolkit 12.x** dans `C:\Program Files\NVIDIA GPU Computing Toolkit\CUDA\`
 - **LLVM** dans `C:\Program Files\LLVM` (libclang pour bindgen)
@@ -91,7 +94,7 @@ elles ne sont pas versionnées. Les modèles, eux, ne sont jamais dans le paquet
 Support/Flash STT/` sur Mac : `models`, réglages, historique, logs. Le
 format n'a pas changé depuis la v3 : les réglages et l'historique sont repris.
 
-## Tests
+## Tests de la version Rust
 
 ```bash
 cd app

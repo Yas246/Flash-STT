@@ -120,9 +120,9 @@ et n'utilisent pas de tiret cadratin.
   phrase doit être exactement un accord, et le micro s'être ouvert après la question.
   Aucun modèle n'en décide. Pendant le pilotage, aucun ordre direct ne
   s'exécute : « entrée » passerait à côté du garde-fou.
-- **Le site et le README donnent encore la 0.3.1** : elle n'a pas la conversation et
-  demande `brew install llama.cpp` pour agir. Le lien dans `site.ts` et le README
-  changent en publiant une 0.4, pas avant.
+- **La 0.4.4 est publiée** (Alade, 2026-12-27 : « yes, publish 0.4.4 and make it the Mac
+  download »). Publier une version : `./bundle.sh`, commit, `gh release create` avec le
+  `.dmg`, puis le lien dans `site.ts` et le README, puis le site. Elle demande macOS 15.
 - **Une phrase n'est pas un ordre tant qu'on ne l'a pas décidé** (2026-12-26).
   Le micro entend tout. Sans tri, « Non, pas ça » renvoyait le message d'avant.
   `local::meant` tranche avant tout geste, et dans le doute ne fait rien ; un
