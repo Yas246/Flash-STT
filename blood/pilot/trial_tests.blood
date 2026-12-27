@@ -599,7 +599,10 @@ priv fn scratch() -> str needs { std.sys.Env } {
 priv fn try_server(model: str) -> flash.pilot.local.Server needs { std.sys.Fs, std.sys.Net, std.sys.Process, std.sys.Random, std.sys.Clock, std.sys.Env } fails { flash.mac.Failed } {
     let quit = std.sync.Shared.new_atomic<bool>(false)
     defer std.sync.Shared.release_atomic(move quit)
-    flash.pilot.local.Server.start(model, Places.here(), quit)?
+    let places = Places.here()
+    // `FLASHSTT_APP` : l'app construite, dont le modèle et le veilleur servent.
+    if var("FLASHSTT_APP") is .Some(exe) { places.exe = exe.clone() }
+    flash.pilot.local.Server.start(model, places, quit)?
 }
 
 priv fn attempt(server: flash.pilot.local.Server, mac: std.sync.Shared<std.sync.Mutex<Mac>>, log: std.sync.Shared<std.sync.Mutex<Vec<str>>>, ask: str) -> std.Result<str, str> needs { std.sys.Net, std.sys.Clock, std.Log } {

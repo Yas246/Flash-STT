@@ -12,7 +12,8 @@ pub struct Pad {
     pub keys: Vec<(u8, u64)>
 }
 
-/// macOS les nomme en toutes lettres (« Ajouter »), d'autres par leur signe.
+/// macOS et Windows les nomment en toutes lettres (« Ajouter », « Est égal à »),
+/// d'autres par leur signe.
 priv fn key_of(label: str) -> Option<u8> {
     let name = flash.core.text.trim(label)
     let k: u8 = match name {
@@ -41,12 +42,12 @@ priv fn key_of(label: str) -> Option<u8> {
         "9" | "neuf" | "nine" => '9',
         "ajouter" | "add" | "plus" | "addition" => '+',
         "soustraire" | "subtract" | "moins" | "minus" | "soustraction" => '-',
-        "multiplier" | "multiply" | "fois" | "times" | "x" | "multiplication" => '*',
-        "diviser" | "divide" | "division" => '/',
-        "egale" | "egal" | "equals" | "equal" => '=',
+        "multiplier" | "multiply" | "multiplier par" | "multiply by" | "fois" | "times" | "x" | "multiplication" => '*',
+        "diviser" | "divide" | "diviser par" | "divide by" | "division" => '/',
+        "egale" | "egal" | "est egal a" | "equals" | "equal" => '=',
         "point" | "virgule" | "decimal" | "separateur decimal" | "decimal point" | "decimal separator" => '.',
-        "changer de signe" | "signe oppose" | "change sign" | "negate" | "plus minus" => SIGN,
-        "pour cent" | "pourcentage" | "percent" => '%',
+        "changer de signe" | "signe oppose" | "change sign" | "negate" | "plus minus" | "positif negatif" | "positive negative" => SIGN,
+        "pour cent" | "pourcentage" | "percent" | "percentage" => '%',
         "tout effacer" | "effacer" | "effacer tout" | "all clear" | "clear" | "clear all" | "ac" | "c" => CLEAR,
         _ => return .None,
     }

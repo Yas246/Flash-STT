@@ -71,6 +71,10 @@ et n'utilisent pas de tiret cadratin.
       un message (`flash_win_wake_ui`), jamais par une attente en boucle.
     - La voix passe par Vulkan (toutes les cartes graphiques), sinon par le processeur.
     - `flash-stt.exe head …` veille sur `llama-server` et l'emporte avec l'app.
+    - Pour défaire un chemin venu du système, `std.path.…_in(std.path.host_flavor(), p)` :
+      `parent_view` et `file_name_view` ne connaissent que `/`, même sur Windows.
+    - Brancher Claude Code, Codex ou OpenCode ne s'y propose pas (`flash.view.AGENTS`) :
+      Blood n'y ouvre pas la prise dont ils ont besoin. Le modèle du PC, lui, y est.
     - Une version à essayer sort de `blood/bundle.ps1`, lancé par `.github/workflows/
       windows.yml`, qui ouvre aussi l'app et la photographie (`blood/essai.ps1`).
 - **Un accord dit quoi et où** (2026-12-27, version Blood) : « Envoyer » dans « Paul » :

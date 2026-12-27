@@ -35,7 +35,8 @@ function Save-Log($name) {
 
 Write-Output '== 1. La vraie app, comme au premier lancement'
 Use-Folder 'vraie'
-$real = Start-Process $exe -PassThru -RedirectStandardError (Join-Path $out 'vraie-erreurs.txt')
+# Lancée d'ailleurs, comme depuis le menu Démarrer : elle doit trouver ses fichiers.
+$real = Start-Process $exe -PassThru -WorkingDirectory $env:SystemRoot -RedirectStandardError (Join-Path $out 'vraie-erreurs.txt')
 Start-Sleep 12
 Save-Screen 'vraie-1'
 if ($real.HasExited) {
@@ -88,7 +89,9 @@ $heard = Test-Path $kept
 if ($heard) { New-Item -ItemType HardLink -Path (Join-Path $models $model) -Target $kept | Out-Null }
 $shots = (Join-Path $out 'pages').Replace('\', '/')
 $voice = (Resolve-Path ../test-assets/test_dictation.wav).Path.Replace('\', '/')
-$script = @("wait ready 30", 'windows', "shot $shots/accueil", 'sleep 600', 'set welcomed true', 'sleep 300')
+# Déjà passée par l'introduction, que la première partie a montrée.
+'{"welcomed":true,"log_level":"debug","model_name":"' + $model + '"}' | Set-Content (Join-Path $env:APPDATA 'Flash STT/settings.json')
+$script = @('wait ready 30', 'windows')
 foreach ($p in 'home', 'history', 'sessions', 'models', 'settings') { $script += "page $p", 'sleep 700', "shot $shots/$p", 'sleep 500' }
 if ($heard) {
     $script += 'page home', "drop $voice", 'wait file 240', 'sleep 800', "shot $shots/fichier", 'sleep 400'
@@ -98,7 +101,7 @@ $script += 'close', 'wait closed 5', 'quit'
 $env:FLASH_SAFE = '1'
 $env:FLASH_SCRIPT = Join-Path $out 'scenario.txt'
 $script | Set-Content $env:FLASH_SCRIPT
-$trial = Start-Process $exe -PassThru -RedirectStandardError (Join-Path $out 'essai-erreurs.txt')
+$trial = Start-Process $exe -PassThru -WorkingDirectory $env:SystemRoot -RedirectStandardError (Join-Path $out 'essai-erreurs.txt')
 Start-Sleep 8
 Save-Screen 'essai-1'
 if (-not $trial.WaitForExit(600000)) { $failures += 'le scénario ne finit pas'; Save-Screen 'essai-bloque'; $trial.Kill() }

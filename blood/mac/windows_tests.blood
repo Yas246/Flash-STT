@@ -1,6 +1,7 @@
 /// Les vraies mains sur un vrai Windows : menu Démarrer, frappe, lecture de
-/// l'écran, clic. Prend le clavier et la souris : seulement sur la machine prêtée
-/// par GitHub, avec `FLASH_VRAIES_MAINS=1`.
+/// l'écran, copie. Prend le clavier et la souris : seulement sur la machine prêtée
+/// par GitHub, avec `FLASH_VRAIES_MAINS=1`. Un seul essai : deux se disputeraient
+/// la fenêtre de devant.
 namespace flash.mac.windows
 
 priv fn say(line: str) needs { std.sys.Stdio } { std.sys.Stdio.eprintln(line) }
@@ -9,77 +10,63 @@ priv fn allowed() -> bool needs { std.sys.Env } {
     std.os.windows() && std.sys.Env.var("FLASH_VRAIES_MAINS") == .Some("1")
 }
 
-/// L'app qui répond à l'un de ces ordres, dans la langue du système.
-priv fn one_of(orders: [str], apps: [flash.core.command.App]) -> Option<flash.core.command.App> {
-    for o in orders {
-        if flash.core.command.find(o, apps) is .Some(a) { return .Some(a.clone()) }
+/// Ouvre l'app demandée et attend qu'elle soit devant.
+priv fn opened(order: str, apps: [flash.core.command.App]) -> Option<flash.core.command.App> needs { flash.mac.Mac, std.sys.Process, std.sys.Stdio } fails { flash.mac.Failed } {
+    let .Some(app) = flash.core.command.find(order, apps) else {
+        say("rien pour « $order »")
+        return .None
     }
-    .None
-}
-
-/// Ouvre l'app, attend qu'elle soit devant et rend ce qu'on y lit.
-priv fn opened(app: flash.core.command.App) -> flash.mac.screen.Seen needs { flash.mac.Mac, std.sys.Process, std.sys.Stdio } fails { flash.mac.Failed } {
     say("ouvre ${app.name} (${app.target})")
     flash.mac.platform.open_app(app.target)?
     flash.mac.screen.wait_for(app)?
-    look()
+    .Some(app.clone())
 }
 
-priv fn look() -> flash.mac.screen.Seen needs { flash.mac.Mac, std.sys.Stdio } {
+/// Tout ce qui se lit à l'écran, une ligne par élément.
+priv fn look() -> str needs { flash.mac.Mac, std.sys.Stdio } {
     let (pid, path) = flash.mac.screen.front() ?? (0i32, "")
     let from = flash.mac.Mac.monotonic_ms()
     let seen = flash.mac.screen.read(pid, path)
     say("devant : $path, « ${seen.title} », ${seen.items.len()} éléments, ${seen.lines.len()} lignes, lu en ${flash.mac.Mac.monotonic_ms() - from} ms")
-    for i in seen.items { say("  ${i.kind} « ${i.label} » = ${i.value}") }
-    seen
-}
-
-priv fn shows(seen: flash.mac.screen.Seen, text: str) -> bool { seen.items.any { i => i.value.contains(text) || i.label.contains(text) } }
-
-test "Windows : écrire dans le Bloc-notes, le relire et le copier" {
-    provide { std.sys.Host, flash.mac.Mac } {
-        if allowed() {
-            let apps = flash.mac.platform.list_apps("")
-            say("${apps.len()} apps")
-            for a in apps { say("  ${a.name} : ${a.target}") }
-            assert apps.len() > 3
-            let pad = one_of(["ouvre notepad", "ouvre bloc-notes"], apps)
-            assert pad.is_some()
-            if pad is .Some(app) {
-                let _ = opened(app)?
-                flash.mac.platform.insert_direct("Un été 😀\nDeux")?
-                flash.mac.Mac.sleep_ms(600)
-                assert shows(look(), "été")
-                flash.mac.screen.shortcut(.SelectAll)?
-                flash.mac.screen.shortcut(.Copy)?
-                flash.mac.Mac.sleep_ms(300)
-                let copied = flash.mac.clipboard.get()?
-                say("copié : $copied")
-                assert copied.contains("Un été 😀") && copied.contains("Deux")
-                flash.mac.clipboard.copy("collé")?
-                flash.mac.platform.paste_clipboard()?
-                flash.mac.Mac.sleep_ms(400)
-                assert shows(look(), "collé")
-                flash.mac.screen.quit(app)?
-            }
+    let out: str = ""
+    for line in seen.lines {
+        let one = match line {
+            .Text(t) => "texte « $t »",
+            .Item(i) => "${seen.items[i].kind} « ${seen.items[i].label} » = ${seen.items[i].value}",
         }
+        say("  $one")
+        out.push(one)
+        out.push("\n")
     }
+    out
 }
 
-test "Windows : 200 + 100 dans la calculatrice" {
+test "Windows : ouvrir, écrire, relire, copier, coller, fermer" {
     provide { std.sys.Host, flash.mac.Mac } {
-        if allowed() {
-            let apps = flash.mac.platform.list_apps("")
-            if one_of(["ouvre calculator", "ouvre calculatrice"], apps) is .Some(app) {
-                let _ = opened(app)?
-                let (pid, _) = flash.mac.screen.front() ?? (0i32, "")
-                for key in [50u8, 48, 48, 43, 49, 48, 48, 61] { flash.mac.screen.number(pid, key)? }
-                flash.mac.Mac.sleep_ms(800)
-                assert shows(look(), "300")
-                flash.mac.screen.quit(app)?
-            } else {
-                say("pas de calculatrice sur cette machine")
-            }
+        if !allowed() { return }
+        let apps = flash.mac.platform.list_apps("")
+        say("${apps.len()} apps")
+        assert apps.len() > 3
+        let pad = opened("ouvre notepad", apps)?
+        assert pad.is_some()
+        flash.mac.platform.insert_direct("Un été 😀\nDeux")?
+        flash.mac.Mac.sleep_ms(600)
+        assert look().contains("été")
+        flash.mac.screen.shortcut(.SelectAll)?
+        flash.mac.screen.shortcut(.Copy)?
+        flash.mac.Mac.sleep_ms(300)
+        let copied = flash.mac.clipboard.get()?
+        say("copié : $copied")
+        assert copied.contains("Un été 😀") && copied.contains("Deux")
+        flash.mac.clipboard.copy("collé")?
+        flash.mac.platform.paste_clipboard()?
+        flash.mac.Mac.sleep_ms(400)
+        assert look().contains("collé")
+        // Faite comme la Calculatrice de Windows 11, qui manque ici.
+        if opened("ouvre settings", apps)? is .Some(app) {
+            flash.mac.Mac.sleep_ms(1500)
+            assert look().contains("System")
+            flash.mac.screen.quit(app)?
         }
     }
 }

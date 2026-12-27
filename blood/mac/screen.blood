@@ -669,9 +669,9 @@ pub fn press(key: flash.core.command.Key) needs { flash.mac.Mac } fails { flash.
 /// Une touche pour l'app `pid` seulement. Les raccourcis globaux ne la voient
 /// pas : Échap est le « stop » de Flash STT, qui s'arrêterait lui-même.
 priv fn tap_in(pid: i32, key: u32, flags: u64) needs { flash.mac.Mac } fails { flash.mac.Failed } {
-    if flash.mac.Mac.post_key_in(pid, key, 1u32, flags) == 0u32 { fail flash.mac.Failed { why: "macOS a refusé l'événement clavier" } }
+    if flash.mac.Mac.post_key_in(pid, key, 1u32, flags) == 0u32 { fail flash.mac.Failed { why: "Le système a refusé la touche" } }
     flash.mac.Mac.sleep_ms(20)
-    if flash.mac.Mac.post_key_in(pid, key, 0u32, flags) == 0u32 { fail flash.mac.Failed { why: "macOS a refusé l'événement clavier" } }
+    if flash.mac.Mac.post_key_in(pid, key, 0u32, flags) == 0u32 { fail flash.mac.Failed { why: "Le système a refusé la touche" } }
 }
 
 /// Le pavé numérique : ses touches ne changent pas d'un clavier à l'autre,

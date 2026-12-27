@@ -36,7 +36,7 @@ pub fn program(name: str, places: flash.pilot.Places) -> Option<str> needs { std
 /// rien à installer. À défaut, celui de la personne.
 pub fn own_server(places: flash.pilot.Places) -> Option<str> needs { std.sys.Fs } {
     if std.os.windows() {
-        let dir: str = match std.path.parent_view(places.exe) {
+        let dir: str = match std.path.parent_view_in(std.path.host_flavor(), places.exe) {
             .Some(d) => d.to_owned(),
             .None => ".",
         }

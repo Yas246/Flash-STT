@@ -164,5 +164,7 @@ priv const RUST_DEFAULT: str = r#"{
 }"#
 
 test "shipped_values_are_written_like_serde_writes_them" {
-    std.test.assert_eq("fichier livré", Settings {}.to_json(), RUST_DEFAULT.clone())
+    // Sur Windows, seuls les deux premiers raccourcis changent.
+    let shipped = RUST_DEFAULT.replace("shift+super+space", HOTKEY).replace("ctrl+shift+s\"", "$HOTKEY_SESSION\"")
+    std.test.assert_eq("fichier livré", Settings {}.to_json(), shipped)
 }

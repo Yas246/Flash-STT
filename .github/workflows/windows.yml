@@ -76,10 +76,10 @@ jobs:
         run: blood test ${{ matrix.paquet }}
       # Ouvre, tape, lit et clique dans de vraies apps : personne n'est devant.
       - name: Vraies mains
-        if: matrix.paquet == 'mac' && !cancelled()
+        if: (matrix.paquet == 'mac' || matrix.paquet == 'app') && !cancelled()
         env:
           FLASH_VRAIES_MAINS: '1'
-        run: blood test flash.mac.windows --show-output
+        run: blood test ${{ matrix.paquet }} -k 'Windows :' --show-output
 
   app:
     name: L'app
@@ -121,3 +121,25 @@ jobs:
           name: captures
           path: blood/build/essai
           retention-days: 14
+      # Le modèle qui agit, sur une machine sans carte graphique : le pire des cas.
+      - uses: actions/cache@v4
+        if: always()
+        id: tete
+        with:
+          path: blood/build/tete
+          key: qwen3.5-4b-q4_k_m
+      - name: Modèle qui agit
+        if: always() && steps.tete.outputs.cache-hit != 'true'
+        run: |
+          New-Item -ItemType Directory -Force build/tete | Out-Null
+          curl.exe -fsSL -o build/tete/Qwen3.5-4B-Q4_K_M.gguf https://huggingface.co/unsloth/Qwen3.5-4B-GGUF/resolve/main/Qwen3.5-4B-Q4_K_M.gguf
+      - name: Lui demander d'agir
+        if: always()
+        continue-on-error: true
+        env:
+          FLASHSTT_EVAL: local
+          FLASHSTT_ONLY: '10,13,1'
+        run: |
+          $env:FLASHSTT_APP = "$PWD/build/windows/Flash STT/flash-stt.exe".Replace('\', '/')
+          $env:FLASHSTT_PILOT_MODEL = "$PWD/build/tete/Qwen3.5-4B-Q4_K_M.gguf".Replace('\', '/')
+          blood test pilot -k does_what_is_asked --show-output --timeout 1200

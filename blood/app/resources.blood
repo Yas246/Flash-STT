@@ -18,7 +18,7 @@ pub fn Resources.bundle(contents: str) -> Resources {
 /// Sur Windows, tout est à côté du programme : `Flash STT/flash-stt.exe` et
 /// `Flash STT/Resources`.
 priv fn beside(exe: str) -> Option<str> needs { std.sys.Fs } {
-    let dir: str = match std.path.parent_view(exe) {
+    let dir: str = match std.path.parent_view_in(std.path.host_flavor(), exe) {
         .Some(d) => d.to_owned(),
         .None => return .None,
     }
@@ -37,10 +37,10 @@ pub fn Resources.workspace(root: str) -> Resources {
 
 /// `…/Contents` si l'exécutable est celui d'un bundle.
 pub fn bundle_contents(exe: str) -> Option<str> {
-    let dir = std.path.parent_view(exe)?
-    if std.path.file_name_view(dir) != .Some("MacOS") { return .None }
-    let contents = std.path.parent_view(dir)?
-    if std.path.file_name_view(contents) != .Some("Contents") { return .None }
+    let dir = std.path.parent_view_in(std.path.host_flavor(), exe)?
+    if std.path.file_name_view_in(std.path.host_flavor(), dir) != .Some("MacOS") { return .None }
+    let contents = std.path.parent_view_in(std.path.host_flavor(), dir)?
+    if std.path.file_name_view_in(std.path.host_flavor(), contents) != .Some("Contents") { return .None }
     .Some(contents.to_owned())
 }
 
@@ -54,7 +54,7 @@ priv fn above(from: str) -> Option<str> needs { std.sys.Fs } {
     let here: str = from.clone()
     for _ in 0..12u64 {
         if holds_fonts(here) { return .Some(move here) }
-        let up = std.path.parent_view(here)
+        let up = std.path.parent_view_in(std.path.host_flavor(), here)
         let .Some(parent) = up else { break }
         if parent.is_empty() { break }
         here = parent.to_owned()

@@ -452,7 +452,7 @@ priv fn App.on_session(mut app: App, move e: flash.engine.SessionEvent) needs { 
         .Done { text, path } => {
             if app.safe { std.Log.info("session finie : ${path ?? ""}") }
             let name: Option<str> = match path {
-                .Some(p) => std.path.file_name_view(p).map { move n => n.clone() },
+                .Some(p) => std.path.file_name_view_in(std.path.host_flavor(), p).map { move n => n.clone() },
                 .None => .None,
             }
             app.tell(.SessionDone { text: move text, name: move name, path: move path })
