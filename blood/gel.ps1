@@ -1,8 +1,7 @@
-# Ouvre et ferme la fenêtre bien des fois, puis transcrit un fichier fenêtre
-# ouverte et fermée. Si l'app se fige, dit où chaque fil attend.
+# Transcrit un fichier puis ferme la fenêtre, bien des fois, en changeant de modèle. Si l'app se fige, dit où chaque fil attend.
 #
 #   pwsh gel.ps1 <dossier de l'app> [fois]
-param([Parameter(Mandatory)][string]$App, [int]$Times = 120)
+param([Parameter(Mandatory)][string]$App, [int]$Times = 25)
 $ErrorActionPreference = 'Stop'
 $exe = (Resolve-Path (Join-Path $App 'flash-stt.exe')).Path
 $out = Join-Path $PSScriptRoot 'build/gel'
@@ -12,17 +11,18 @@ $home_ = Join-Path $env:APPDATA 'Flash STT'
 New-Item -ItemType Directory -Force "$home_/models" | Out-Null
 
 $voice = (Resolve-Path "$PSScriptRoot/../test-assets/test_dictation.wav").Path.Replace('\', '/')
-$script = @('wait ready 30', 'sleep 1500')
-$model = 'ggml-small.bin'
-$kept = Join-Path $PSScriptRoot "build/modeles/$model"
-if (Test-Path $kept) {
-    New-Item -ItemType HardLink -Path "$home_/models/$model" -Target $kept | Out-Null
-    $script += 'sleep 3000', "drop $voice", 'wait file 200', 'sleep 1500', 'close', 'wait closed 5', 'sleep 1500', "drop $voice", 'wait file 200', 'sleep 500', 'open', 'sleep 800'
+$light = 'ggml-base.bin'; $flow = 'nemotron-3.5-asr-streaming-0.6b-Q8_0.gguf'
+foreach ($m in $light, $flow) { New-Item -ItemType HardLink -Path "$home_/models/$m" -Target (Join-Path $PSScriptRoot "build/modeles/$m") | Out-Null }
+$script = @('wait ready 30', 'sleep 4000')
+# Le même fichier, fenêtre ouverte puis fermée : ce que coûte le dessin de la page.
+$script += "drop $voice", 'wait file 200', 'sleep 1500', 'close', 'wait closed 5', 'sleep 1500', "drop $voice", 'wait file 200', 'sleep 500', 'open', 'sleep 800'
+# Vécu : figée en fermant, juste après un fichier lu par un modèle qu'on venait de choisir.
+for ($i = 0; $i -lt $Times; $i++) {
+    $m = if ($i % 2) { $light } else { $flow }
+    $script += "set model_name $m", 'sleep 1500', "drop $voice", 'wait file 120', 'sleep 1000', 'close', 'wait closed 5', 'sleep 300', 'open', 'sleep 500'
 }
-$pages = 'home', 'history', 'sessions', 'models', 'settings'
-for ($i = 0; $i -lt $Times; $i++) { $script += "page $($pages[$i % 5])", 'sleep 250', 'close', 'wait closed 5', 'sleep 200', 'open', 'sleep 300' }
 $script += 'close', 'wait closed 5', 'quit'
-'{"welcomed":true,"log_level":"debug","model_name":"' + $model + '"}' | Set-Content "$home_/settings.json"
+'{"welcomed":true,"log_level":"debug","model_name":"' + $light + '"}' | Set-Content "$home_/settings.json"
 $env:FLASH_SAFE = '1'
 $env:FLASH_SCRIPT = Join-Path $out 'scenario.txt'
 $script | Set-Content $env:FLASH_SCRIPT
