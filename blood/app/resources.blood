@@ -1,0 +1,82 @@
+/// Les polices et les images : dans le bundle, ou dans le dépôt quand on lance
+/// le programme construit à part.
+namespace flash.app
+
+pub struct Resources {
+    pub fonts: str
+    /// Les polices propres à `view` (`FontFace.local`).
+    pub local_fonts: str
+    pub icons: str
+}
+
+pub fn Resources.bundle(contents: str) -> Resources {
+    let base = std.path.join(contents, "Resources")
+    let fonts = std.path.join(base, "fonts")
+    Resources { fonts: fonts.clone(), local_fonts: move fonts, icons: std.path.join(base, "icons") }
+}
+
+/// `root` : le dossier de l'espace de travail Blood.
+pub fn Resources.workspace(root: str) -> Resources {
+    Resources {
+        fonts: std.path.join(root, "app/assets/fonts"),
+        local_fonts: std.path.join(root, "view/fonts"),
+        icons: std.path.join(root, "app/assets/icons"),
+    }
+}
+
+/// `…/Contents` si l'exécutable est celui d'un bundle.
+pub fn bundle_contents(exe: str) -> Option<str> {
+    let dir = std.path.parent_view(exe)?
+    if std.path.file_name_view(dir) != .Some("MacOS") { return .None }
+    let contents = std.path.parent_view(dir)?
+    if std.path.file_name_view(contents) != .Some("Contents") { return .None }
+    .Some(contents.to_owned())
+}
+
+priv fn holds_fonts(root: str) -> bool needs { std.sys.Fs } {
+    let found: Option<bool> = try { std.sys.Fs.exists(std.path.join(root, "app/assets/fonts"))? }
+    found ?? false
+}
+
+/// Remonte depuis `from` jusqu'au dossier qui porte les polices.
+priv fn above(from: str) -> Option<str> needs { std.sys.Fs } {
+    let here: str = from.clone()
+    for _ in 0..12u64 {
+        if holds_fonts(here) { return .Some(move here) }
+        let up = std.path.parent_view(here)
+        let .Some(parent) = up else { break }
+        if parent.is_empty() { break }
+        here = parent.to_owned()
+    }
+    .None
+}
+
+/// `FLASH_ROOT` désigne l'espace de travail quand le binaire est construit
+/// ailleurs ; sinon on le cherche au-dessus de l'exécutable puis du dossier
+/// courant.
+pub fn Resources.find() -> Resources needs { std.sys.Fs, std.sys.Env, std.sys.Process } {
+    let found: Option<str> = try { std.sys.Process.self_path()? }
+    let exe = found ?? ""
+    if bundle_contents(exe) is .Some(contents) { return Resources.bundle(contents) }
+    if std.sys.Env.var("FLASH_ROOT") is .Some(root) { return Resources.workspace(root) }
+    if above(exe) is .Some(root) { return Resources.workspace(root) }
+    if std.sys.Env.var("PWD") is .Some(pwd) {
+        if above(pwd) is .Some(root) { return Resources.workspace(root) }
+    }
+    Resources.workspace(".")
+}
+
+pub fn Resources.font(r: Resources, face: flash.view.theme.FontFace) -> str {
+    std.path.join(if face.local { r.local_fonts } else { r.fonts }, face.file)
+}
+
+pub fn Resources.icon(r: Resources, state: flash.core.SystemState) -> str {
+    let name = match state {
+        .Paused => "tray-pause.png",
+        .Recording => "tray-rec.png",
+        .Session => "tray-rec.png",
+        .Idle => "tray-normal.png",
+        .Transcribing => "tray-normal.png",
+    }
+    std.path.join(r.icons, name)
+}

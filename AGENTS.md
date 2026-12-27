@@ -20,6 +20,17 @@ et n'utilisent pas de tiret cadratin.
   validée par la personne : mêmes réglages, même historique, mêmes phrases. Blood est
   encore en pré-alpha : on ne change de compilateur qu'exprès. Le moteur de voix reste
   transcribe.cpp, et le peu d'Objective-C tient dans `native/`.
+  - Vérifier, depuis `blood/` : `blood check`, `blood test <paquet>`, `blood lint <paquet>`.
+    Le zip : `./bundle.sh`, qui ne laisse jamais de `.app` nu sur le disque.
+  - Essayer le programme entier sans toucher au Mac : `FLASH_SAFE=1` (faux bureau,
+    faux Mac, ni raccourci ni son), `FLASH_SAFE_HEADLESS=1` (aucune fenêtre) et
+    `FLASH_SCRIPT` (`app/script.blood`), toujours avec un `HOME` d'essai.
+  - Restent à voir pour de vrai : micro, collage, raccourcis, icône de la barre,
+    glisser l'app dans Accessibilité, pilotage des vraies apps.
+- **Un accord dit quoi et où** (2026-12-27, version Blood) : « Envoyer » dans « Paul » :
+  « Bonne nuit » ? Le modèle avait écrit à Maman chez Paul, et « Cliquer sur
+  « Envoyer » ? » ne le montrait pas. Un refus arrête la demande, sans autre essai, et
+  un texte déjà dans le champ n'y est pas réécrit.
 - **Rune, pas Tauri** (2026-12-26). L'interface est native, sans webview ni
   JavaScript. La révision de Rune est fixée dans `app/Cargo.toml`.
 - **Aucun modèle dans le binaire ni dans l'installeur** (2026-12-26). La

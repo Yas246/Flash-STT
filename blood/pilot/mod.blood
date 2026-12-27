@@ -73,6 +73,8 @@ priv struct HandsState {
     apps: Vec<flash.core.command.App> = []
     /// Dernier texte écrit : ce qu'Entrée enverrait.
     written: str = ""
+    /// La fenêtre lue en dernier : où le geste va tomber.
+    title: str = ""
     ask: Option<Answer> = .None
     asked_at: Option<u64> = .None
     stop: bool = false
@@ -107,7 +109,29 @@ pub fn Hands.begin(h: Hands) {
         s.stop = false
         s.stopped_at = .None
         s.written = ""
+        s.title = ""
     }
+}
+
+/// `text`, coupé à `most` caractères.
+priv fn cut(text: str, most: u64) -> str {
+    if flash.core.text.count(text) <= most { return text.clone() }
+    let start = flash.core.text.trim(flash.core.text.take(text, most - 1))
+    "$start…"
+}
+
+/// Ce à quoi la personne dit oui : le geste, la fenêtre où il tombe et le texte
+/// qui part. « Envoyer ? » seul laissait partir un message chez quelqu'un
+/// d'autre. Tient dans la bande, qui couperait sinon le début.
+priv fn question(h: Hands, what: str, app: str) -> str {
+    let (title, written) = std.sync.Shared.with_mutex(h.state) { mut s => (s.title.clone(), s.written.clone()) }
+    let place = cut(if title.is_empty() { app.clone() } else { move title }, 18)
+    let base = "$what dans « $place »"
+    if written.is_empty() { return "$base ?" }
+    let used = flash.core.text.count(base)
+    let left: u64 = if used + 12 < 58 { 58 - used } else { 12 }
+    let text = cut(written, left)
+    "$base : « $text » ?"
 }
 
 pub fn Hands.waiting(h: Hands) -> bool {
@@ -273,7 +297,9 @@ pub fn describe(seen: Shown) -> View {
 
 pub fn Hands.look(h: Hands) -> View needs { Desk } fails { flash.mac.Failed } {
     let (pid, app) = front()?
-    describe(Desk.read(pid, app))
+    let shown = Desk.read(pid, app)
+    std.sync.Shared.with_mutex(h.state) { mut s => s.title = shown.title.clone() }
+    describe(shown)
 }
 
 priv fn item(id: u64) -> (str, str) needs { Desk } fails { flash.mac.Failed } {
@@ -312,10 +338,11 @@ priv fn press(h: Hands, name: str) -> str needs { Desk, std.sys.Clock } fails { 
     let searching = searches(field)
     // Entrée envoie, Effacer jette, Espace appuie sur le bouton choisi.
     let ask: Option<str> = if name == "entree" && !searching {
-        let text = std.sync.Shared.with_mutex(h.state) { mut s => s.written.clone() }
-        .Some(if text.is_empty() { "Appuyer sur Entrée ?" } else { "Valider « $text » ?" })
+        let (_, app) = front()?
+        .Some(question(h, "Entrée", app))
     } else if (name == "effacer" || name == "espace") && field.is_none() {
-        .Some("Appuyer sur $name ?")
+        let (_, app) = front()?
+        .Some("Appuyer sur $name dans « $app » ?")
     } else {
         .None
     }
@@ -329,7 +356,10 @@ priv fn press(h: Hands, name: str) -> str needs { Desk, std.sys.Clock } fails { 
     step(h, "J'appuie sur $spoken")
     unless_stopped(h)?
     match name {
-        "entree" => Desk.press(.Enter)?,
+        "entree" => {
+            Desk.press(.Enter)?
+            std.sync.Shared.with_mutex(h.state) { mut s => s.written = "" }
+        }
         "tab" => Desk.press(.Tab)?,
         "espace" => Desk.press(.Space)?,
         "effacer" => Desk.press(.Delete)?,
@@ -361,11 +391,12 @@ priv fn open(h: Hands, name: str) -> str needs { Desk } fails { flash.mac.Failed
 }
 
 priv fn click(h: Hands, id: u64) -> str needs { Desk, std.sys.Clock } fails { flash.mac.Failed } {
-    let (pid, _) = front()?
+    let (pid, app) = front()?
     let (label, kind) = item(id)?
     reach(h, id)
     if flash.core.command.risky(label) && kind != "ligne" {
-        h.confirm("Cliquer sur « $label » ?")?
+        let short = cut(label, 16)
+        h.confirm(question(h, "« $short »", app))?
         // Répondre ne prend pas le focus, mais la personne a pu bouger.
         let (now, _) = front()?
         if now != pid { fail flash.mac.Failed { why: MOVED } }
@@ -373,6 +404,7 @@ priv fn click(h: Hands, id: u64) -> str needs { Desk, std.sys.Clock } fails { fl
     step(h, "Je clique sur « $label »")
     unless_stopped(h)?
     Desk.click(id)?
+    if flash.core.command.risky(label) { std.sync.Shared.with_mutex(h.state) { mut s => s.written = "" } }
     "Cliqué sur « $label »"
 }
 

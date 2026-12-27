@@ -94,7 +94,7 @@ test "sending_waits_for_the_person_and_no_means_no" {
         assert answered(b, .Click(7), false) == "NON $REFUSED"
         assert b.effects().is_empty()
         let events = b.said()
-        assert events.len() == 2 && events[0] == "main" && events[1] == "accord Cliquer sur « Envoyer » ?"
+        assert events.len() == 2 && events[0] == "main" && events[1] == "accord « Envoyer » dans « Telegram » ?"
         assert answered(b, .Click(7), true) == "Cliqué sur « Envoyer »"
         let done = b.effects()
         assert done.len() == 1 && done[0] == "envoi:Paul"
@@ -138,7 +138,7 @@ test "enter_outside_a_search_waits" {
         let _ = b.said()
         assert answered(b, .Press("entree"), false) == "NON $REFUSED"
         let events = b.said()
-        assert events.len() == 1 && events[0] == "accord Valider « j'arrive bientôt » ?"
+        assert events.len() == 1 && events[0] == "accord Entrée dans « Telegram » : « j'arrive bientôt » ?"
         let effects = b.effects()
         assert effects.len() == 1 && effects[0] == "texte:Telegram"
         assert answered(b, .Press("entree"), true) == "Appuyé sur entree"
@@ -167,7 +167,7 @@ test "delete_and_space_without_a_field_wait" {
             assert tried(b.hands, .Press(key.clone())) == "NON $REFUSED"
         }
         let events = b.said()
-        assert events.len() == 3 && events[0] == "accord Appuyer sur effacer ?" && events[2] == "accord Appuyer sur Entrée ?"
+        assert events.len() == 3 && events[0] == "accord Appuyer sur effacer dans « Finder » ?" && events[2] == "accord Entrée dans « Finder » ?"
         assert tried(b.hands, .Press("bas")) == "Appuyé sur bas"
         assert tried(b.hands, .Press("f13")) == "NON Touche inconnue : f13"
     }
@@ -280,4 +280,34 @@ test "the_screen_is_described_as_before" {
     assert view.clicks.len() == 5 && view.fields.len() == 2
     let empty = describe(Shown { app: "X", title: "Y", items: [], lines: [] })
     assert empty.text == "App : X\nFenêtre : Y\n(rien de lisible dans cette fenêtre)\n"
+}
+
+test "the_question_says_where_and_what" {
+    let b = bench(Mac.new("Telegram"))
+    provide { FakeDesk(b.mac), std.sys.Clock.Live, std.tasks.PoolTasks } {
+        b.hands.begin()
+        std.sync.Shared.with_mutex(b.mac) { mut m => m.click("Paul") }
+        match try b.hands.look() {
+            .Ok(_) => {}
+            .Err(_) => assert false,
+        }
+        assert tried(b.hands, .Write("bonne nuit", .Some(6))) == "Écrit « bonne nuit »"
+        let _ = b.said()
+        assert answered(b, .Click(7), true) == "Cliqué sur « Envoyer »"
+        let events = b.said()
+        assert events.contains("accord « Envoyer » dans « Paul » : « bonne nuit » ?")
+        // Le message parti ajoute une ligne : les numéros avancent d'un.
+        // Parti : la question d'après ne parle plus de ce texte.
+        assert answered(b, .Click(9), false) == "NON $REFUSED"
+        let after = b.said()
+        assert after.contains("accord « Supprimer le co… » dans « Paul » ?")
+        // Un long texte garde la question entière dans la bande.
+        assert tried(b.hands, .Write("mot ".repeat(60), .Some(7))).starts_with("Écrit")
+        let _ = b.said()
+        assert answered(b, .Click(8), false) == "NON $REFUSED"
+        let long = b.said()
+        let asked = long[long.len() - 1].clone()
+        assert asked.starts_with("accord « Envoyer » dans « Paul » : « mot") && flash.core.text.count(asked) < 76
+    }
+    b.close()
 }

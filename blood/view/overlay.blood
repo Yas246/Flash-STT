@@ -383,13 +383,14 @@ pub fn talk(look: flash.view.theme.Style) -> Vec<Named> {
         shot("écoute", look, .Recording, 0u64, ""),
         shot("entend", look, .Recording, 8u64, "Réponds à Paul que"),
         said("fait", look, .Recording, "", "J'ai compris : « Can you please open Telegram and write to Paul that I am coming? »", true),
-        said("demande", look, .Recording, "", "Cliquer sur « Envoyer » ? Dis « c'est d'accord », ou non.", true),
+        said("demande", look, .Recording, "", "« Envoyer » dans « Paul Mensah » : « J'arrive dans dix minutes » ? Dis « c'est d'accord », ou non.", true),
+        said("demande longue", look, .Recording, "", "« Envoyer mainten… » dans « Équipe Produit, C… » : « Bonjour à t… » ? Dis « c'est d'accord », ou non.", true),
         said("dit", look, .Recording, "", "Le message est envoyé à Paul.", true),
     ]
     for i in 0..all.len() {
         all[i].hud.talk = true
-        all[i].hud.calm = i != 3u64
-        all[i].hud.done = i == 4u64
+        all[i].hud.calm = i != 3u64 && i != 4u64
+        all[i].hud.done = i == 5u64
     }
     all
 }

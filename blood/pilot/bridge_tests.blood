@@ -193,7 +193,7 @@ test "a_handed_over_request_goes_through_the_guarded_hands" {
                 say(std.text.join(seen, "\n"))
                 assert seen[0] == "étape J'ai compris : « Dis à Paul bonne nuit »"
                 assert seen[1] == "étape J'ouvre Telegram"
-                assert seen[seen.len() - 2] == "accord Cliquer sur « Envoyer » ?"
+                assert seen[seen.len() - 2] == "accord « Envoyer » dans « Paul » : « bonne nuit » ?"
                 assert seen[seen.len() - 1] == "fait C'est fait."
                 // La porte se referme ; la main reste « occupée » 5 s après le dernier geste.
                 assert pilot.running() && !pilot.door_open()
