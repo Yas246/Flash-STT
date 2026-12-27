@@ -95,7 +95,7 @@ test "a_real_agent_gets_our_tools" {
         let cmd = launch(brain, bin, dir, ask, "", flash.pilot.Places.here())?
         std.sys.in_dir(mut cmd, dir)
         cmd.timeout_ns = 600_000_000_000
-        let out: Option<std.sys.Output> = try std.sys.Process.run(cmd)
+        let out: Option<std.sys.Output> = try std.sys.Process.run_status(cmd)
         let .Some(done) = out else { return }
         say("réponse : ${flash.core.text.trim(done.stdout)}")
         let _ = try std.sys.Fs.remove_tree(dir)
@@ -222,7 +222,7 @@ priv fn alive(pid: str) -> bool needs { std.sys.Process } {
     let kill = std.sys.command("/bin/kill")
     std.sys.arg(mut kill, "-0")
     std.sys.arg(mut kill, pid)
-    let out: Option<std.sys.Output> = try std.sys.Process.run(kill)
+    let out: Option<std.sys.Output> = try std.sys.Process.run_status(kill)
     match out {
         .Some(o) => o.status is .Code { code: 0 },
         .None => false,

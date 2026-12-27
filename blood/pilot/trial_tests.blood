@@ -826,7 +826,7 @@ priv fn ask_agent(brain: Brain, mac: std.sync.Shared<std.sync.Mutex<Mac>>, log: 
     provide { FakeWorld(mac, log) } {
         scope {
             let serving = fork { serve_fake(door, over) }
-            let out: Option<std.sys.Output> = try std.sys.Process.run(cmd)
+            let out: Option<std.sys.Output> = try std.sys.Process.run_status(cmd)
             over.with { x => x.store(true, .Relaxed) }
             serving.join_ok()
             match out {
@@ -1066,7 +1066,7 @@ priv fn servers_running(model: str) -> u64 needs { std.sys.Process } {
     let pgrep = std.sys.command("/usr/bin/pgrep")
     std.sys.arg(mut pgrep, "-f")
     std.sys.arg(mut pgrep, "llama-server -m $model")
-    let out: Option<std.sys.Output> = try std.sys.Process.run(pgrep)
+    let out: Option<std.sys.Output> = try std.sys.Process.run_status(pgrep)
     match out {
         .Some(done) => flash.core.text.words(done.stdout).len(),
         .None => 99,

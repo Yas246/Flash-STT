@@ -540,6 +540,20 @@ priv fn number(action: view std.json.Value) -> u64 fails { flash.mac.Failed } {
     n
 }
 
+/// Ce champ montre déjà ce texte. Chaque écriture change l'écran : sans cela,
+/// un modèle perdu réécrit la même chose dans une note jusqu'à la dernière étape.
+priv fn already_there(screen: str, act: flash.pilot.Act) -> bool {
+    let .Write(text, .Some(id)) = act else { return false }
+    let wanted = std.text.join(flash.core.text.words(text), " ")
+    if wanted.is_empty() { return false }
+    for line in screen.split("\n") {
+        if !line.starts_with("[$id] champ ") { continue }
+        let parts = line.split(" contient « ")
+        return parts.len() > 1 && line[parts[0].len()..line.len()].contains(wanted)
+    }
+    false
+}
+
 /// Regarder, choisir, agir, jusqu'à ce que ce soit fait.
 pub fn run(server: Server, request: str) -> str needs { flash.pilot.World, std.sys.Net, std.sys.Clock, std.Log } fails { flash.mac.Failed } {
     let did: Vec<str> = []
@@ -592,7 +606,8 @@ pub fn run(server: Server, request: str) -> str needs { flash.pilot.World, std.s
             if times > 2 { fail failed("Je ne trouve pas comment faire, je m'arrête") }
         }
         // Le même geste sur le même écran ne donnera rien de plus.
-        let again = if last is .Some(l) { l.0 == act && l.1 == screen } else { false }
+        let written = already_there(screen, act)
+        let again = written || (if last is .Some(l) { l.0 == act && l.1 == screen } else { false })
         if again {
             let useless: u64 = 0
             for d in did {
@@ -600,12 +615,18 @@ pub fn run(server: Server, request: str) -> str needs { flash.pilot.World, std.s
             }
             if useless >= 2 { fail failed("Je tourne en rond, je m'arrête") }
         }
-        let result = if again {
+        let result = if written {
+            "Raté : sans effet, ce texte est déjà dans le champ"
+        } else if again {
             "Raté : sans effet la dernière fois, essaie autre chose"
         } else {
             match try flash.pilot.World.act(act) {
                 .Ok(done_text) => done_text,
-                .Err(e) => "Raté : ${e.why}",
+                .Err(e) => {
+                    // Non, c'est non : il ne cherche pas un autre chemin.
+                    if e.why == flash.pilot.REFUSED { fail failed(flash.pilot.REFUSED) }
+                    "Raté : ${e.why}"
+                }
             }
         }
         did.push("${step + 1}. $result")
