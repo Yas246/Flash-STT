@@ -1,77 +1,97 @@
 ---
-// Un Mac piloté à la voix, et la bande de l'app posée dessus. Tout l'écran est
-// écrit ici ; demo.ts montre ou cache ce qui change à chaque geste.
-import { REPLY, SCENES } from "../scenes";
+// Une phrase, un Mac qui obéit, et la bande de l'app posée dessus. L'écran est
+// écrit ici tel qu'il est quand l'app pose sa question ; demo.ts le rejoue
+// depuis le début et montre ou cache ce qui change à chaque geste.
+import { HOW, REPLY, SCENES } from "../scenes";
 import Loops from "./Loops.astro";
 ---
 
 <div class="demo" data-demo>
-  <div class="mac" tabindex="-1" role="group" aria-label="Démonstration : un Mac piloté à la voix">
+  <div class="dis">
+    <p class="dis__qui">Tu dis</p>
+    <p class="dis__quoi"><span data-ask>{SCENES[0].ask}</span></p>
+  </div>
+
+  <div class="mac agit" tabindex="-1" role="group" aria-label="Démonstration : ce que fait le Mac">
     <div class="mac__menu" aria-hidden="true">
-      <b data-app>Notes</b>
+      <b data-app>Telegram</b>
       <span>Fichier</span>
       <span>Édition</span>
       <span>Fenêtre</span>
       <time>14:07</time>
     </div>
 
-    <div class="fen fen--telegram" data-window="telegram" aria-hidden="true">
+    <div class="fen fen--telegram devant" data-window="telegram" aria-hidden="true">
       <div class="fen__liste">
-        <p class="fen__titre">Telegram</p>
-        <p data-spot="paul"><b>Paul</b><span>Tu es où ?</span></p>
+        <p data-spot="paul" data-ici="chat" class="ici"><b>Paul</b><span>Tu es où ?</span></p>
         <p><b>Maman</b><span>Bonne nuit</span></p>
-        <p><b>Chantier Akpakpa</b><span>Photo</span></p>
+        <p><b>Chantier</b><span>Photo</span></p>
       </div>
       <div class="fen__page">
-        <p class="vide" data-view="none">Choisis une discussion</p>
-        <p class="fen__titre" data-view="chat" hidden>Paul</p>
-        <p class="bulle" data-view="chat" hidden>On est tous là. Tu es où ?</p>
-        <p class="bulle bulle--moi" data-sent hidden>{REPLY}</p>
-        <div class="saisie" data-view="chat" hidden>
-          <span class="saisie__champ" data-spot="champ"><em data-empty>Message</em><span class="tape" data-draft hidden></span></span>
-          <span class="saisie__va" data-spot="envoyer">Envoyer</span>
+        <p class="vide" data-if="nochat" hidden>Choisis une discussion</p>
+        <p class="fen__titre" data-if="chat">Paul</p>
+        <p class="bulle" data-if="chat">On est tous là. Tu es où ?</p>
+        <p class="bulle bulle--moi" data-if="sent" hidden>{REPLY}</p>
+        <div class="saisie" data-if="chat">
+          <span class="saisie__champ" data-spot="champ"><em data-if="nodraft" hidden>Message</em><span data-if="draft"><span data-draft>{REPLY}</span></span></span>
+          <span class="saisie__va" data-spot="envoyer">Envoyer<i class="rond"></i></span>
         </div>
       </div>
     </div>
 
-    <div class="fen fen--notes devant" data-window="notes" aria-hidden="true">
+    <div class="fen fen--notes derriere" data-window="notes" aria-hidden="true">
       <div class="fen__liste">
-        <p class="fen__outil" data-spot="nouvelle">Nouvelle note</p>
-        <p class="ici" data-new hidden><b>Nouvelle note</b></p>
-        <p class="ici" data-meeting><b>Réunion de jeudi</b></p>
-        <p data-spot="brouillon"><b>Brouillon</b></p>
+        <p class="ici" data-ici="meeting"><b>Réunion de jeudi</b></p>
+        <p data-spot="brouillon" data-ici="brouillon" data-if="kept"><b>Brouillon</b></p>
+        <p><b>Courses</b></p>
       </div>
       <div class="fen__page">
-        <p class="feuille" data-spot="feuille" data-note="neuve" hidden><span class="tape" data-text></span><i class="curseur"></i></p>
-        <p class="fen__outil fen__outil--droite" data-spot="supprimer" data-note="brouillon" hidden>Supprimer</p>
-        <p class="fen__titre" data-note="brouillon" hidden>Brouillon</p>
-        <p data-note="brouillon" hidden>Idées en vrac, à trier.</p>
-        <p class="fen__titre" data-note="reunion">Réunion de jeudi</p>
-        <p data-note="reunion">Valider la maquette.</p>
-        <p data-note="reunion">Demander le devis à Paul.</p>
+        <p class="fen__outil" data-spot="supprimer" data-if="brouillon" hidden>Supprimer</p>
+        <p class="fen__titre" data-if="brouillon" hidden>Brouillon</p>
+        <p data-if="brouillon" hidden>Idées en vrac, à trier.</p>
+        <p class="fen__titre" data-if="meeting">Réunion de jeudi</p>
+        <p data-if="meeting">Valider la maquette.</p>
+        <p data-if="meeting">Demander le devis à Paul.</p>
       </div>
     </div>
 
-    <div class="bandeau">
-      <div data-live aria-live="off">
-        {SCENES.map((s, i) => <p class="dit" data-voice hidden={i !== 0} aria-hidden="true"><Loops levels={s.voice} /></p>)}
-        <p class="dit" data-heard hidden></p>
-        <p class="fait" data-said hidden></p>
+    <div class="fen fen--reglages" data-window="reglages" aria-hidden="true">
+      <div class="fen__liste">
+        <p><b>Général</b></p>
+        <p data-spot="apparence" data-ici="looks"><b>Apparence</b></p>
+        <p><b>Son</b></p>
+        <p><b>Batterie</b></p>
       </div>
-      <div class="bandeau__choix" data-choice hidden>
-        <button type="button" class="oui" data-yes>Accepter</button>
-        <button type="button" data-no>Refuser</button>
+      <div class="fen__page">
+        <p class="vide" data-if="nolooks">Réglages Système</p>
+        <p class="fen__titre" data-if="looks" hidden>Apparence</p>
+        <div class="modes" data-if="looks" hidden>
+          <span data-ici="clair" class="ici">Clair</span>
+          <span data-ici="sombre" data-spot="sombre">Sombre</span>
+        </div>
       </div>
+    </div>
+
+    <div class="bande">
+      <span class="bande__marge" aria-hidden="true">
+        <span class="bande__voix"><Loops levels={[0.5, 0.9, 0.3, 0.7]} /></span>
+        <span class="bande__points"><i></i><i></i><i></i></span>
+      </span>
+      <p data-live aria-live="off"><span data-said>Cliquer sur « Envoyer » ? {HOW}</span></p>
     </div>
   </div>
 
-  <div class="demandes">
-    <p>Demande-lui :</p>
+  <div class="reponse">
+    <p data-note>L'app attend ta réponse.</p>
+    <div class="reponse__choix" data-choice>
+      <button type="button" data-yes>Accepter</button>
+      <button type="button" data-no>Refuser</button>
+    </div>
+  </div>
+
+  <div class="phrases" role="group" aria-label="Phrases à essayer">
     {SCENES.map((s, i) => <button type="button" data-play aria-pressed={i === 0 ? "true" : "false"}>{s.ask}</button>)}
   </div>
-  <p class="fine">
-    Démonstration, plus rapide qu'en vrai. Le rond rouge montre où l'app agit ; dans l'app, tu acceptes avec Ctrl + Maj + A.
-  </p>
 </div>
 
 <script>

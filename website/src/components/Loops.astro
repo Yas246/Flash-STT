@@ -1,18 +1,15 @@
 ---
 // La voix à l'encre. La taille suit l'interligne `--u` de la réglure.
-import { LOOP_BOX, loopPath, loopWidth, loopWords } from "../loops";
+import { LOOP_BOX, loopPath, loopWidth } from "../loops";
 
 interface Props {
   levels: ReadonlyArray<number>;
 }
 
-const words = loopWords(Astro.props.levels).map((word) => ({ wide: loopWidth(word), path: loopPath(word) }));
+const { levels } = Astro.props;
+const wide = loopWidth(levels);
 ---
 
-{
-  words.map(({ wide, path }) => (
-    <svg class="loops" viewBox={`0 0 ${wide} ${LOOP_BOX}`} style={`width: calc(var(--u) * ${wide})`} aria-hidden="true">
-      <path d={path} />
-    </svg>
-  ))
-}
+<svg class="loops" viewBox={`0 0 ${wide} ${LOOP_BOX}`} style={`width: calc(var(--u) * ${wide})`} aria-hidden="true">
+  <path d={loopPath(levels)} />
+</svg>

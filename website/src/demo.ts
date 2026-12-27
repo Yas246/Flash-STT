@@ -1,9 +1,10 @@
 import type { Step } from "./scenes";
 import { SCENES } from "./scenes";
 
-/** Avant les gestes, on parle : des boucles, puis les mots. */
-const SPOKEN = -2;
-const HEARD = -1;
+/** Avant les gestes, on parle : la phrase s'écrit. */
+const SPOKEN = -1;
+const TITLES = { telegram: "Telegram", notes: "Notes", reglages: "Réglages Système" };
+const PLAIN = "Démonstration, plus rapide qu'en vrai. Essaie une autre phrase :";
 
 /** Écrit `text` et ne rejoue l'écriture que s'il a changé. */
 function type(slot: HTMLElement, text: string): void {
@@ -30,55 +31,60 @@ export function startDemo(root: HTMLElement): void {
   const plays = all("[data-play]");
   const calm = window.matchMedia("(prefers-reduced-motion: reduce)");
 
-  let scene = 0;
   let play = SCENES[0];
   let at = SPOKEN;
   let refused = false;
   let seen = false;
   let timer: number | undefined;
 
-  const steps = () => play.steps;
-  const step = (): Step | undefined => (refused ? undefined : steps()[at]);
+  const step = (): Step | undefined => (refused ? undefined : play.steps[at]);
   const waiting = () => step()?.ask === true;
-  const over = () => refused || at >= steps().length;
+  const over = () => refused || at >= play.steps.length;
 
   function drawApps(): void {
     // L'écran est la somme des gestes déjà faits. Un geste qui attend l'accord
     // entoure son bouton mais n'a encore rien changé.
-    const mac: Partial<Step> = { front: scene === 0 ? "notes" : "telegram" };
-    for (const done of steps().slice(0, Math.max(0, at + 1))) {
+    const mac: Partial<Step> = { front: play.from };
+    for (const done of play.steps.slice(0, Math.max(0, at + 1))) {
       Object.assign(mac, done);
     }
-    const note = mac.gone === true ? "reunion" : (mac.note ?? "reunion");
-    const chat = mac.chat === "paul";
+    const front = mac.front ?? play.from;
     const draft = mac.draft ?? "";
-    const text = mac.text ?? "";
+    const flags = {
+      chat: mac.chat === true,
+      nochat: mac.chat !== true,
+      draft: draft !== "",
+      nodraft: draft === "",
+      sent: mac.sent === true,
+      meeting: mac.draftNote !== true || mac.gone === true,
+      brouillon: mac.draftNote === true && mac.gone !== true,
+      kept: mac.gone !== true,
+      looks: mac.looks === true,
+      nolooks: mac.looks !== true,
+    };
 
-    one("[data-app]").textContent = mac.front === "notes" ? "Notes" : "Telegram";
+    one("[data-app]").textContent = TITLES[front];
     for (const w of all("[data-window]")) {
-      w.classList.toggle("devant", w.dataset.window === mac.front);
+      w.classList.toggle("devant", w.dataset.window === front);
+      w.classList.toggle("derriere", w.dataset.window === play.from && front !== play.from);
     }
-    for (const el of all("[data-view]")) {
-      el.hidden = (el.dataset.view === "chat") !== chat;
+    for (const [name, on] of Object.entries(flags)) {
+      for (const el of all(`[data-if=${name}]`)) {
+        el.hidden = !on;
+      }
+      for (const el of all(`[data-ici=${name}]`)) {
+        el.classList.toggle("ici", on);
+      }
     }
-    for (const el of all("[data-note]")) {
-      el.hidden = el.dataset.note !== note;
-    }
-    one("[data-spot=paul]").classList.toggle("ici", chat);
-    one("[data-sent]").hidden = mac.sent !== true;
-    one("[data-empty]").hidden = draft !== "";
-    one("[data-draft]").hidden = draft === "";
     type(one("[data-draft]"), draft);
-
-    one("[data-new]").hidden = note !== "neuve";
-    one("[data-new] b").textContent = text || "Nouvelle note";
-    type(one("[data-text]"), text);
-    one("[data-meeting]").classList.toggle("ici", note === "reunion");
-    one("[data-spot=brouillon]").classList.toggle("ici", note === "brouillon");
-    one("[data-spot=brouillon]").hidden = mac.gone === true;
+    // « Passe le Mac en mode sombre » part toujours d'un Mac en mode clair.
+    const flips = play.steps.some((s) => s.dark === true);
+    stage.style.colorScheme = mac.dark === true ? "dark" : flips ? "light" : "";
+    one("[data-ici=clair]").classList.toggle("ici", mac.dark !== true);
+    one("[data-ici=sombre]").classList.toggle("ici", mac.dark === true);
   }
 
-  /** Le rond rouge, là où l'app agit. */
+  /** Le rond, là où l'app agit. */
   function drawRing(): void {
     root.querySelector(".rond")?.remove();
     const spot = step()?.spot;
@@ -89,21 +95,14 @@ export function startDemo(root: HTMLElement): void {
     }
   }
 
-  function drawBand(): void {
-    for (const [i, voice] of all("[data-voice]").entries()) {
-      voice.hidden = at !== SPOKEN || i !== scene;
-    }
-    const heard = one("[data-heard]");
-    heard.hidden = at !== HEARD;
-    heard.textContent = play.ask;
-    const said = one("[data-said]");
-    said.hidden = at < 0;
-    if (refused) {
-      said.textContent = "Arrêté. Rien n'est parti, rien n'est supprimé.";
-    } else {
-      said.textContent = step()?.say ?? play.done;
-    }
+  function drawWords(): void {
+    type(one("[data-ask]"), play.ask);
+    stage.classList.toggle("ecoute", at === SPOKEN);
+    stage.classList.toggle("agit", at !== SPOKEN && !over());
+    const now = at === SPOKEN ? "Je t'écoute." : (step()?.say ?? play.done);
+    one("[data-said]").textContent = refused ? "Arrêté" : now;
     one("[data-choice]").hidden = !waiting();
+    one("[data-note]").textContent = refused && play.kept !== undefined ? play.kept : waiting() ? "L'app attend ta réponse." : PLAIN;
   }
 
   function schedule(): void {
@@ -121,17 +120,13 @@ export function startDemo(root: HTMLElement): void {
     if (calm.matches) {
       return 0;
     }
-    if (at < 0) {
-      return at === SPOKEN ? 1300 : 1500;
-    }
-    const now = step();
-    return now?.draft || now?.text ? 1700 : 1250;
+    return at === SPOKEN ? 1700 : 1150;
   }
 
   function draw(): void {
     drawApps();
     drawRing();
-    drawBand();
+    drawWords();
     schedule();
   }
 
@@ -151,10 +146,10 @@ export function startDemo(root: HTMLElement): void {
   for (const [i, button] of plays.entries()) {
     button.addEventListener("click", () => {
       live.ariaLive = "polite";
-      scene = i;
       play = SCENES[i] ?? SCENES[0];
       at = SPOKEN;
       refused = false;
+      one("[data-ask]").textContent = "";
       for (const other of plays) {
         other.ariaPressed = String(other === button);
       }
@@ -163,11 +158,16 @@ export function startDemo(root: HTMLElement): void {
   }
   one("[data-yes]").addEventListener("click", () => answer(true));
   one("[data-no]").addEventListener("click", () => answer(false));
-  stage.addEventListener("keydown", (e) => {
+  root.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && waiting()) {
       answer(false);
     }
   });
+
+  // La page arrive avec la question déjà posée, pour qui n'a pas de script.
+  // Ici, on reprend au début.
+  one("[data-ask]").textContent = "";
+  draw();
 
   new IntersectionObserver(
     (entries) => {

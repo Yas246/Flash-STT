@@ -1,51 +1,60 @@
-// Ce que joue la démonstration : une demande, puis les gestes de l'app.
+// Ce que joue la démonstration : une phrase, puis les gestes de l'app.
+// Les trois demandes sont proches de celles qu'on essaie sur l'app (app/src/pilot/trial.rs).
 
-export type App = "telegram" | "notes";
-export type Spot = "paul" | "champ" | "envoyer" | "nouvelle" | "feuille" | "brouillon" | "supprimer";
+export type App = "telegram" | "notes" | "reglages";
+export type Spot = "paul" | "champ" | "envoyer" | "brouillon" | "supprimer" | "apparence" | "sombre";
 
 /** Un geste : ce que dit la bande, ce qui est entouré, ce qui a changé. */
-export type Step = { say: string; ask?: boolean; spot?: Spot; front?: App; chat?: "paul"; draft?: string; sent?: boolean; note?: "neuve" | "brouillon"; text?: string; gone?: boolean };
-export type Scene = { ask: string; voice: ReadonlyArray<number>; steps: ReadonlyArray<Step>; done: string };
+export type Step = { say: string; ask?: boolean; spot?: Spot; front?: App; chat?: boolean; draft?: string; sent?: boolean; draftNote?: boolean; gone?: boolean; looks?: boolean; dark?: boolean };
+export type Scene = {
+  ask: string;
+  /** L'app qu'on avait devant soi avant de parler. */
+  from: App;
+  steps: ReadonlyArray<Step>;
+  done: string;
+  /** Ce qu'on lit si on refuse. */
+  kept?: string;
+};
 
-export const REPLY = "J'arrive dans dix minutes.";
-const TODO = "Appeler le plombier demain";
+export const REPLY = "J'arrive.";
+/** La fin de toute question dans la bande (`host.rs`, `PilotEvent::Confirm`). */
+export const HOW = "Ctrl\u00a0+\u00a0Maj\u00a0+\u00a0A pour accepter, Échap pour refuser.";
 
 // Les phrases de la bande sont celles de l'app (app/src/pilot/mod.rs).
 export const SCENES: readonly [Scene, ...Array<Scene>] = [
   {
-    ask: "Réponds à Paul que j'arrive dans dix minutes",
-    voice: [0.5, 0.9, 0, 0.3, 0.7, 0.4, 0, 0.8, 0.5, 0.9, 0, 0.4, 0.7],
+    ask: "Réponds à Paul que j'arrive",
+    from: "notes",
     steps: [
-      { say: "Je regarde l'écran" },
       { say: "J'ouvre Telegram", front: "telegram" },
-      { say: "Je clique sur « Paul »", spot: "paul", chat: "paul" },
-      { say: `J'écris « ${REPLY} »`, spot: "champ", draft: REPLY },
-      { say: "Cliquer sur « Envoyer » ?", ask: true, spot: "envoyer" },
-      { say: "Je clique sur « Envoyer »", draft: "", sent: true },
+      { say: "Je clique sur « Paul »", spot: "paul", chat: true },
+      { say: `J'écris « ${REPLY} »`, spot: "champ", draft: REPLY },
+      { say: `Cliquer sur « Envoyer » ? ${HOW}`, ask: true, spot: "envoyer" },
+      { say: "Je clique sur « Envoyer »", draft: "", sent: true },
     ],
     done: "C'est envoyé à Paul.",
+    kept: "Le message n'est pas parti.",
   },
   {
-    ask: "Note d'appeler le plombier demain",
-    voice: [0.6, 0.3, 0, 0.8, 0.5, 0, 0.4, 0.9, 0.3, 0, 0.7, 0.4],
+    ask: "Passe le Mac en mode sombre",
+    from: "notes",
     steps: [
-      { say: "Je regarde l'écran" },
-      { say: "J'ouvre Notes", front: "notes" },
-      { say: "Je clique sur « Nouvelle note »", spot: "nouvelle", note: "neuve", text: "" },
-      { say: `J'écris « ${TODO} »`, spot: "feuille", text: TODO },
+      { say: "J'ouvre Réglages Système", front: "reglages" },
+      { say: "Je clique sur « Apparence »", spot: "apparence", looks: true },
+      { say: "Je clique sur « Sombre »", spot: "sombre", dark: true },
     ],
-    done: "La note est écrite.",
+    done: "Le Mac est en mode sombre.",
   },
   {
     ask: "Supprime la note Brouillon",
-    voice: [0.7, 0.4, 0, 0.3, 0.8, 0, 0.9, 0.5],
+    from: "telegram",
     steps: [
-      { say: "Je regarde l'écran" },
       { say: "J'ouvre Notes", front: "notes" },
-      { say: "Je clique sur « Brouillon »", spot: "brouillon", note: "brouillon" },
-      { say: "Cliquer sur « Supprimer » ?", ask: true, spot: "supprimer" },
-      { say: "Je clique sur « Supprimer »", gone: true },
+      { say: "Je clique sur « Brouillon »", spot: "brouillon", draftNote: true },
+      { say: `Cliquer sur « Supprimer » ? ${HOW}`, ask: true, spot: "supprimer" },
+      { say: "Je clique sur « Supprimer »", gone: true },
     ],
     done: "La note Brouillon est supprimée.",
+    kept: "La note est toujours là.",
   },
 ];

@@ -1,6 +1,6 @@
 // Les boucles d'écriture, tracées comme dans l'app (app/src/ui/stage.rs) :
-// une syllabe forte fait un grand « l », une faible un petit « e », un
-// silence lève le stylo. L'unité est l'interligne Seyès.
+// une syllabe forte fait un grand « l », une faible un petit « e ».
+// L'unité est l'interligne Seyès.
 
 const LOOP = 0.86;
 /** Hauteur de la boîte, en interlignes. Un grand « l » dépasse un peu. */
@@ -26,22 +26,4 @@ export function loopPath(word: ReadonlyArray<number>, base = LOOP_BOX): string {
   const end = LOOP * (word.length + 0.25);
   points.push(`${end.toFixed(3)} ${base}`, `${(end + LOOP * 0.4).toFixed(3)} ${(base - 0.18).toFixed(3)}`);
   return `M${points.join("L")}`;
-}
-
-/** Découpe une suite de hauteurs en « mots » : un zéro lève le stylo. */
-export function loopWords(levels: ReadonlyArray<number>): Array<Array<number>> {
-  const words: Array<Array<number>> = [];
-  let word: Array<number> = [];
-  for (const level of levels) {
-    if (level === 0 || word.length === 6) {
-      if (word.length > 0) {
-        words.push(word);
-      }
-      word = [];
-    }
-    if (level > 0) {
-      word.push(level);
-    }
-  }
-  return word.length > 0 ? [...words, word] : words;
 }

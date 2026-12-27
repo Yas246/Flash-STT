@@ -12,7 +12,7 @@ interface Props {
 
 const { title } = Astro.props;
 const description =
-  "Pilote ton Mac à la voix : tu dis ce que tu veux, Flash STT ouvre l'app, clique et écrit, et attend ton accord avant d'envoyer, payer ou supprimer. Gratuit et open source.";
+  "Une app gratuite pour Mac. Tu parles, elle ouvre tes apps, clique et écrit à ta place. Elle te demande avant d'envoyer, de payer ou de supprimer.";
 const card = new URL("/partage.png", Astro.site).href;
 ---
 
@@ -23,20 +23,23 @@ const card = new URL("/partage.png", Astro.site).href;
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{title}</title>
     <meta name="description" content={description} />
-    <meta name="theme-color" content="#fdfdfe" />
-    <meta name="color-scheme" content="light" />
+    <meta name="theme-color" content="#fdfdfe" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#272c30" media="(prefers-color-scheme: dark)" />
+    <meta name="color-scheme" content="light dark" />
     <link rel="canonical" href={new URL(Astro.url.pathname, Astro.site).href} />
     <link rel="icon" href="/favicon.ico" sizes="32x32" />
     <link rel="icon" href="/mark.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/logo.png" />
     <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Flash STT" />
     <meta property="og:locale" content="fr_FR" />
+    <meta property="og:url" content={new URL(Astro.url.pathname, Astro.site).href} />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     <meta property="og:image" content={card} />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="Dis-le, ton Mac le fait : une fenêtre pilotée à la voix" />
+    <meta property="og:image:alt" content="Tu dis « Réponds à Paul que j'arrive » : le message est écrit dans Telegram, et l'app demande avant d'envoyer." />
     <meta name="twitter:card" content="summary_large_image" />
   </head>
   <body>

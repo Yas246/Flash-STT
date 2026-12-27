@@ -10,6 +10,12 @@ et n'utilisent pas de tiret cadratin.
   Skydive d'OpenAI (openai.com/index/meet-skydive) : on dit ce qu'on veut, l'app
   le fait dans les apps ouvertes. La dictée est une partie de ce but, pas le but.
   Devant un choix, ce qui fait avancer le pilotage passe avant.
+- **Le but est de faire mieux que Skydive** (2026-12-27), pas de l'égaler : plus rapide
+  et plus sûr. Cela se mesure (temps par geste, demandes réussies, gestes faits en
+  trop) : on n'écrit nulle part « mieux que Skydive » sans un chiffre à nous.
+- **La page du site doit être simple et comprise par tous ceux qui y arrivent**
+  (2026-12-27) : on y parle à quelqu'un qui ne sait pas ce qu'est un modèle.
+  Cinq parties, un seul bouton. La cursive n'y sert qu'à ce qu'on dit à voix haute.
 - **Le site montre le pilotage, pas la dictée** (2026-12-26). « Ce n'est pas une app
   de dictée » : l'ouverture, la démonstration et l'image de partage montrent un Mac
   qui obéit. La dictée n'a qu'une réponse dans les questions. Le site est en Astro.

@@ -1,252 +1,204 @@
 ---
 import Copier from "../components/Copier.astro";
 import Demo from "../components/Demo.astro";
-import Gallery from "../components/Gallery.astro";
 import Keys from "../components/Keys.astro";
-import Sommaire from "../components/Sommaire.astro";
 import Page from "../layouts/Page.astro";
 import { PLUG, SITE } from "../site";
 
-const BY_HAND = ["Lâcher ton document", "Ouvrir Telegram", "Retrouver Paul dans la liste", "Cliquer dans le champ", "Taper le message", "Cliquer sur Envoyer"];
-
-const ORDERS = [
-  { say: "Ouvre Notes et écris du pain et du lait", does: "Notes s'ouvre, le texte s'écrit" },
-  { say: "Clique sur Nouveau message", does: "Le bouton qui porte ce nom est cliqué" },
-  { say: "Cherche recette de crêpes sur YouTube", does: "La recherche s'ouvre dans ton navigateur" },
-  { say: "Ferme l'onglet", does: "Comme le raccourci du clavier" },
-  { say: "Descends", does: "La page défile" },
-  { say: "Baisse le son", does: "Le volume baisse d'un cran" },
+const SWAPS = [
+  { long: "Au lieu de quitter ton document, ouvrir Telegram, retrouver Paul, cliquer, taper et envoyer", say: "Réponds à Paul que j'arrive" },
+  { long: "Au lieu d'ouvrir Notes, créer une note, la taper et revenir à ce que tu faisais", say: "Crée une note : appeler le plombier demain" },
+  { long: "Au lieu de chercher la bonne option dans les réglages du Mac", say: "Passe le Mac en mode sombre" },
+  { long: "Au lieu d'ouvrir Chrome, cliquer dans la barre, taper et valider", say: "Cherche la météo à Cotonou dans Chrome" },
 ];
 
-const GUARD = [
-  { what: "Il s'arrête", why: "Avant de cliquer sur un bouton qui envoie, paie, publie ou supprime." },
-  { what: "Tu réponds", why: "Ctrl + Maj + A accepte. Échap refuse. Sans réponse, c'est non." },
-  { what: "Tu reprends la main", why: "Le même raccourci arrête tout, à n'importe quelle étape." },
-  { what: "Il ne se fait pas avoir", why: "Un message piégé peut tromper un modèle. L'arrêt, lui, est dans l'app : le modèle ne peut pas le sauter." },
-];
-
-const MINDS = [
-  { name: "Un modèle sur ton Mac", where: "Ton écran ne quitte pas ton Mac", need: "Qwen 3.5, 2,7 Go à télécharger dans l'app, et llama.cpp (brew install llama.cpp)", pick: true },
-  { name: "Claude Code", where: "Le texte à l'écran part chez le fournisseur de ton agent", need: "Claude Code installé et connecté" },
-  { name: "Codex", where: "Le texte à l'écran part chez OpenAI", need: "Codex installé et connecté à ton compte ChatGPT" },
-  { name: "OpenCode", where: "Le texte à l'écran part chez le fournisseur que tu as choisi", need: "OpenCode installé et connecté" },
-];
-
-const LIMITS = [
-  { what: "Il se trompe parfois", why: "Dans nos essais sur un faux Mac, le modèle local a réussi 8 demandes sur 10. Commence par des choses sans risque." },
-  { what: "Il prend son temps", why: "Une demande en plusieurs étapes prend souvent de 5 à 20 secondes avec le modèle local, parfois plus." },
-  { what: "Il lui faut des noms", why: "Une app qui ne nomme pas ses boutons pour l'accessibilité reste invisible pour lui." },
-  { what: "Mac seulement", why: "Puce Apple, macOS 13 ou plus récent. La version Windows en ligne est plus ancienne : elle dicte, elle ne pilote pas." },
-];
-
-const FAQ = [
-  {
-    q: "C'est comme Skydive, d'OpenAI ?",
-    a: "C'est la même idée : tu parles, l'ordinateur agit. Flash STT est gratuit et open source, il peut réfléchir avec un modèle qui tourne sur ton Mac, et il lit le nom des boutons au lieu de regarder des images de ton écran.",
-  },
-  {
-    q: "macOS refuse d'ouvrir l'app",
-    a: "Flash STT n'est pas encore vérifiée par Apple. Essaie de l'ouvrir une fois, puis va dans Réglages Système > Confidentialité et sécurité, descends, et clique sur « Ouvrir quand même ».",
-  },
-  {
-    q: "Pourquoi demande-t-elle l'accord Accessibilité ?",
-    a: "C'est l'accord que macOS exige pour lire les boutons des autres apps, cliquer et écrire à ta place. Sans lui, Flash STT ne peut pas piloter. Tu le retires quand tu veux au même endroit.",
-  },
-  {
-    q: "Faut-il un modèle pour commencer ?",
-    a: "Oui, un modèle de reconnaissance vocale : l'app t'en propose au premier lancement, à partir de 78 Mo. Il suffit pour les ordres courts. Les demandes en plusieurs étapes ont besoin en plus du modèle de pilotage, ou de ton agent.",
-  },
-  {
-    q: "Quelles langues sont reconnues ?",
-    a: "Le français d'abord : les ordres courts sont pensés pour lui. La reconnaissance vocale comprend aussi l'anglais, l'espagnol, l'allemand, l'italien et le portugais.",
-  },
-  {
-    q: "Et si je veux juste dicter un texte ?",
-    a: "Ça marche aussi : Maj + Cmd + Espace, tu parles, et le texte s'écrit dans l'app ouverte.",
-  },
-  {
-    q: "Je suis sur Windows",
-    a: "L'installeur en ligne est la version précédente : dictée et sessions, sans le pilotage. Si Windows affiche « Windows a protégé votre ordinateur », clique sur « Informations complémentaires », puis sur « Exécuter quand même ».",
-  },
-];
-
-const SEEN = `App : Telegram
-Fenêtre : Paul
-On est tous là. Tu es où ?
-[0] champ « Message » (vide)
-[1] bouton « Envoyer »`;
+const here = Astro.site?.host ?? "";
 ---
 
-<Page title="Flash STT : dis-le, ton Mac le fait">
-      <a class="skip" href="#contenu">
-        Aller au contenu
-      </a>
-      <header class="marge">
-        <a class="marge__brand" href="#demo">
-          Flash STT
-        </a>
-        <Sommaire />
-        <a class="marge__code" href={SITE.githubUrl}>
-          Code source
-        </a>
-      </header>
+<Page title="Flash STT : dis ce que tu veux, ton Mac le fait">
+  <a class="skip" href="#contenu">Aller au contenu</a>
+  <header class="haut">
+    <a class="haut__nom" href="/"><img src="/mark.svg" width="28" height="28" alt="" />Flash STT</a>
+    <nav aria-label="Dans cette page">
+      <a href="#installer">Ce qu'il te faut</a>
+      <a href="#questions">Questions</a>
+    </nav>
+  </header>
 
-      <main id="contenu">
-        <section id="demo" class="une">
-          <div class="une__page">
-            <h1>Dis-le, ton Mac le fait.</h1>
-          </div>
-          <div class="une__under">
-            <p class="lead">
-              Tu passes ta journée sur un Mac, d'une fenêtre à l'autre ? Dis ce que tu veux : Flash STT ouvre l'app, clique et
-              écrit à ta place.
-            </p>
-            <div class="une__get">
-              <a class="ink" href={SITE.mac.url}>Télécharger pour Mac</a>
-              <p class="fine">Gratuit et open source. Puce Apple, macOS 13 ou plus.</p>
-            </div>
-          </div>
-          <Demo />
-        </section>
+  <main id="contenu">
+    <section class="une">
+      <div class="une__mots">
+        <h1>Dis ce que tu veux, <span>ton Mac le fait.</span></h1>
+        <p class="lead">
+          Flash STT est une app gratuite pour Mac. Tu parles, elle ouvre tes apps, clique et écrit à ta place. Elle te demande avant
+          d'envoyer, de payer ou de supprimer.
+        </p>
+        <a class="prendre" href={SITE.mac.url}>Télécharger pour Mac</a>
+        <p class="fin">
+          Pour les Mac à puce Apple (M1 ou plus récent). Il faut aussi 3,3&nbsp;Go de fichiers et une commande à copier.{" "}
+          <a href="#installer">Voir ce qu'il te faut</a>
+        </p>
+        <p class="fin telephone">Tu es sur un téléphone&nbsp;? Ouvre cette page sur ton Mac&nbsp;: <b>{here}</b></p>
+      </div>
+      <Demo />
+    </section>
 
-        <section id="gestes" class="part">
-          <h2>Répondre « j'arrive », c'est six gestes</h2>
-          <div class="gestes">
-            <ol>
-              {BY_HAND.map((g) => (
-                <li>{g}</li>
-              ))}
-            </ol>
-            <div>
-              <p class="phrase">Réponds à Paul que j'arrive.</p>
-              <p class="lead">
-                Une phrase, puis ton accord avant l'envoi. Tes mains restent sur ce que tu faisais, et tu n'as pas perdu le fil.
-              </p>
-              <p class="appui">
-                <Keys keys={["Ctrl", "Maj", "A"]} /> Appuie, parle, tais-toi. Il commence.
-              </p>
-            </div>
-          </div>
-        </section>
+    <section class="part">
+      <h2>Une phrase au lieu de six gestes</h2>
+      <p class="lead">Pour toi si tu passes tes journées sur un Mac, d'une fenêtre à l'autre.</p>
+      <ul class="echanges">
+        {
+          SWAPS.map((s) => (
+            <li>
+              <p>{s.long}</p>
+              <p class="dit">«&nbsp;{s.say}&nbsp;»</p>
+            </li>
+          ))
+        }
+      </ul>
+      <p class="appui">
+        Appuie sur <Keys keys={["Ctrl", "Maj", "A"]} />, parle, puis tais-toi. Elle s'y met, et chaque geste s'affiche à l'écran.
+      </p>
+    </section>
 
-        <section id="ordres" class="part">
-          <h2>Pour un geste, un mot suffit</h2>
-          <p class="lead">
-            Les ordres courts partent dès que tu te tais. Aucun modèle ne les interprète : l'app reconnaît la
-            phrase et la suit à la lettre.
+    <section class="part">
+      <h2>C'est toi qui décides</h2>
+      <dl class="regles">
+        <div>
+          <dt>L'app demande d'abord.</dt>
+          <dd>
+            Avant de cliquer sur un bouton qui envoie, paie, publie ou supprime, elle s'arrête et te pose la question. Sans réponse, c'est
+            non. Tu peux aussi tout arrêter en plein milieu, avec Ctrl&nbsp;+&nbsp;Maj&nbsp;+&nbsp;A.
+          </dd>
+        </div>
+        <div>
+          <dt>Elle ne prend aucune image de ton écran.</dt>
+          <dd>
+            Elle lit le texte et le nom des boutons de la fenêtre devant toi. Avec le modèle installé sur ton Mac (l'étape&nbsp;4, plus bas), tout
+            reste sur ton Mac. Si tu choisis Claude Code, Codex ou OpenCode à la place, le texte à l'écran quitte ton Mac.
+          </dd>
+        </div>
+        <div>
+          <dt>Elle se trompe parfois.</dt>
+          <dd>
+            Dans nos essais sur un Mac simulé, elle a réussi 8 demandes sur 10. Une demande prend souvent de 5 à 20 secondes, parfois plus.
+            Commence par des choses sans risque.
+          </dd>
+        </div>
+      </dl>
+    </section>
+
+    <section id="installer" class="part">
+      <h2>Ce qu'il te faut</h2>
+      <p class="lead">Quatre étapes, une seule fois. La dernière est la plus technique&nbsp;: il y a une commande à copier.</p>
+      <ol class="etapes">
+        <li>
+          <h3>Un Mac à puce Apple</h3>
+          <p>M1 ou plus récent, avec macOS&nbsp;13 ou plus. Pour vérifier&nbsp;: menu Pomme, puis «&nbsp;À propos de ce Mac&nbsp;».</p>
+        </li>
+        <li>
+          <h3>L'app <small>{SITE.mac.size}</small></h3>
+          <p>
+            Ouvre le fichier téléchargé et glisse Flash STT dans Applications. Apple n'a pas encore vérifié l'app, alors ton Mac refuse de
+            l'ouvrir la première fois&nbsp;: va dans Réglages Système, «&nbsp;Confidentialité et sécurité&nbsp;», et clique sur «&nbsp;Ouvrir quand même&nbsp;».
           </p>
-          <dl class="ordres">
-            {ORDERS.map((o) => (
-              <div>
-                <dt>{o.say}</dt>
-                <dd>{o.does}</dd>
-              </div>
-            ))}
-          </dl>
-        </section>
-
-        <section id="regard" class="part">
-          <h2>Il lit les noms, il ne filme pas</h2>
-          <p class="lead">
-            Flash STT ne prend aucune image de ton écran. Il lit le nom des boutons et des champs de la fenêtre devant toi, comme le fait un
-            lecteur d'écran pour une personne aveugle.
+          <a class="prendre" href={SITE.mac.url}>Télécharger pour Mac</a>
+        </li>
+        <li>
+          <h3>De quoi comprendre ta voix <small>574&nbsp;Mo</small></h3>
+          <p>
+            Au premier lancement, l'app télécharge ce fichier et te guide. Ton Mac te demande deux autorisations&nbsp;: le micro, pour t'entendre,
+            et «&nbsp;Accessibilité&nbsp;», pour cliquer et écrire à ta place.
           </p>
-          <div class="regard">
-            <figure>
-              <div class="fenetre" role="img" aria-label="Une fenêtre Telegram, discussion avec Paul">
-                <p class="fen__titre">Paul</p>
-                <p class="bulle">On est tous là. Tu es où ?</p>
-                <div class="saisie">
-                  <span class="saisie__champ">
-                    <em>Message</em>
-                  </span>
-                  <span class="saisie__va">Envoyer</span>
-                </div>
-              </div>
-              <figcaption>Ce que tu vois</figcaption>
-            </figure>
-            <figure>
-              <pre set:text={SEEN} />
-              <figcaption>Ce qu'il reçoit</figcaption>
-            </figure>
-          </div>
-        </section>
-
-        <section id="accord" class="part">
-          <div class="ardoise">
-            <h2>Rien ne part sans ton accord.</h2>
-            <dl>
-              {GUARD.map((f) => (
-                <div>
-                  <dt>{f.what}</dt>
-                  <dd>{f.why}</dd>
-                </div>
-              ))}
-            </dl>
-          </div>
-        </section>
-
-        <section id="tete" class="part">
-          <h2>Tu choisis qui réfléchit</h2>
-          <p class="lead">Les mains sont toujours celles de Flash STT, avec les mêmes arrêts. La tête, c'est toi qui la choisis.</p>
-          <ul class="tetes">
-            {MINDS.map((m) => (
-              <li>
-                <h3>{m.pick === true ? <mark>{m.name}</mark> : m.name}</h3>
-                <p>{m.where}</p>
-                <p class="fine">{m.need}</p>
-              </li>
-            ))}
-          </ul>
-          <div class="buvard">
-            <h3>Ton agent est déjà ouvert ? Donne-lui ton Mac.</h3>
+        </li>
+        <li class="etapes__image">
+          <div>
+            <h3>De quoi comprendre tes demandes <small>2,7&nbsp;Go</small></h3>
             <p>
-              Active « Laisser un agent piloter » dans Réglages &gt; Piloter, puis colle cette commande dans ton terminal. Pour Codex, remplace
-              « claude » par « codex ».
+              Ce fichier s'appelle un modèle. C'est lui qui décide où cliquer et quoi écrire, et il travaille sur ton Mac. Dans l'app, ouvre
+              Réglages, «&nbsp;Piloter&nbsp;», et clique sur «&nbsp;Télécharger&nbsp;».
             </p>
-            <Copier text={PLUG} />
+            <p>Il a besoin d'un programme gratuit, llama.cpp. Ouvre l'app Terminal de ton Mac, colle cette ligne et appuie sur Entrée&nbsp;:</p>
+            <Copier text="brew install llama.cpp" />
+            <p class="fin">
+              Le Terminal répond «&nbsp;command not found: brew&nbsp;»&nbsp;? Installe d'abord <a href="https://brew.sh/fr/">Homebrew</a>, puis recommence.
+            </p>
           </div>
-        </section>
+          <picture>
+            <source srcset="/captures/modele-nuit.webp" media="(prefers-color-scheme: dark)" />
+            <img
+              src="/captures/modele-jour.webp"
+              width="1180"
+              height="726"
+              loading="lazy"
+              alt="Dans les réglages de Flash STT : « Un modèle sur ton Mac » est choisi, et le bouton « Télécharger » est en bas."
+            />
+          </picture>
+        </li>
+      </ol>
+      <p class="raccourci">
+        <b>Tu as déjà Claude Code, Codex ou OpenCode&nbsp;?</b> Choisis-le dans Réglages, «&nbsp;Piloter&nbsp;»&nbsp;: tu peux sauter l'étape&nbsp;4. Le texte à l'écran
+        quitte alors ton Mac.
+      </p>
+    </section>
 
-        <section id="app" class="part">
-          <h2>Un cahier le jour, une ardoise la nuit</h2>
-          <p class="lead">Ouvre l'app pour la régler. Le reste du temps, elle attend dans la barre des menus.</p>
-          <Gallery />
-        </section>
+    <section id="questions" class="part">
+      <h2>Questions</h2>
+      <div class="questions">
+        <details>
+          <summary>Est-ce qu'elle m'écoute tout le temps&nbsp;?</summary>
+          <p>Non. Le micro s'ouvre quand tu appuies sur le raccourci et se ferme quand tu as fini. Ta voix est transcrite sur ton Mac.</p>
+        </details>
+        <details>
+          <summary>Pourquoi l'autorisation «&nbsp;Accessibilité&nbsp;»&nbsp;?</summary>
+          <p>
+            C'est celle que macOS exige pour qu'une app lise les boutons des autres, clique et écrive à ta place. Sans elle, Flash STT ne
+            peut ni cliquer ni écrire pour toi. Tu la retires quand tu veux, au même endroit.
+          </p>
+        </details>
+        <details>
+          <summary>Est-ce que ça marche avec toutes mes apps&nbsp;?</summary>
+          <p>Non. Il faut que l'app donne un nom à ses boutons. Certaines ne le font pas, et Flash STT ne peut pas y cliquer.</p>
+        </details>
+        <details>
+          <summary>C'est vraiment gratuit&nbsp;?</summary>
+          <p>
+            Oui, sans compte à créer. Le code est public, sous licence MIT&nbsp;: tu peux <a href={SITE.githubUrl}>le lire et construire l'app
+            toi-même</a>.
+          </p>
+        </details>
+        <details>
+          <summary>Quelles langues comprend-elle&nbsp;?</summary>
+          <p>Le français d'abord. Elle comprend aussi l'anglais, l'espagnol, l'allemand, l'italien et le portugais.</p>
+        </details>
+        <details>
+          <summary>Et si je veux juste dicter un texte&nbsp;?</summary>
+          <p>
+            Appuie sur <Keys keys={["Maj", "Cmd", "Espace"]} />, parle, puis appuie encore&nbsp;: le texte s'écrit dans l'app ouverte. Pour ça, les trois premières
+            étapes suffisent.
+          </p>
+        </details>
+        <details>
+          <summary>Et sur Windows&nbsp;?</summary>
+          <p>
+            La version Windows est plus ancienne&nbsp;: elle écrit ce que tu dictes, mais elle ne clique pas à ta place.{" "}
+            <a href={SITE.windows.url}>Télécharger pour Windows</a> ({SITE.windows.size}). Si Windows affiche «&nbsp;Windows a protégé votre
+            ordinateur&nbsp;», clique sur «&nbsp;Informations complémentaires&nbsp;», puis sur «&nbsp;Exécuter quand même&nbsp;».
+          </p>
+        </details>
+        <details>
+          <summary>Mon agent peut-il se servir de mon Mac tout seul&nbsp;?</summary>
+          <p>
+            Oui. Dans Réglages, «&nbsp;Piloter&nbsp;», active «&nbsp;Laisser un agent piloter&nbsp;», puis colle cette commande dans ton Terminal. Pour Codex,
+            remplace «&nbsp;claude&nbsp;» par «&nbsp;codex&nbsp;». Il doit attendre ton accord comme les autres, et le texte à l'écran quitte ton Mac.
+          </p>
+          <Copier text={PLUG} />
+        </details>
+      </div>
+    </section>
+  </main>
 
-        <section id="limites" class="part">
-          <h2>Ce qu'il ne sait pas encore faire</h2>
-          <dl class="limites">
-            {LIMITS.map((f) => (
-              <div>
-                <dt>{f.what}</dt>
-                <dd>{f.why}</dd>
-              </div>
-            ))}
-          </dl>
-        </section>
-
-        <section id="telecharger" class="part">
-          <h2>À toi de demander</h2>
-          <div class="prendre">
-            <div class="une__get">
-              <a class="ink" href={SITE.mac.url}>Télécharger pour Mac</a>
-              <p class="fine">
-                Version {SITE.mac.version}, {SITE.mac.size}, plus les modèles que tu choisis. Puce Apple, macOS 13 ou plus récent.
-              </p>
-              <a href={SITE.windows.url}>Version précédente pour Windows, dictée seulement ({SITE.windows.size})</a>
-              <a href={SITE.githubUrl}>Voir le code sur GitHub</a>
-            </div>
-            <div class="faq">
-              {FAQ.map((f) => (
-                <details>
-                  <summary>{f.q}</summary>
-                  <p>{f.a}</p>
-                </details>
-              ))}
-            </div>
-          </div>
-        </section>
-      </main>
-      <footer>Flash STT est un logiciel libre, sous licence MIT.</footer>
+  <footer>
+    Flash STT {SITE.mac.version}, logiciel libre sous licence MIT. <a href={SITE.githubUrl}>Code source</a>
+  </footer>
 </Page>
