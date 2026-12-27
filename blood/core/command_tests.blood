@@ -170,4 +170,5 @@ test "names_on_screen_are_matched_from_near_to_far" {
     assert closeness("ok", "Look") == .None
     assert closeness("envoyer", "Annuler") == .None
     assert risky("Supprimer la note") && !risky("Nouvelle note")
+    assert risky("Éteindre…") && risky("Redémarrer…") && risky("Log Out Paul…") && risky("Shut Down…") && !risky("Fermer la fenêtre")
 }

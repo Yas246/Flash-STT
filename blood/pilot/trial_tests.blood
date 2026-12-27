@@ -31,7 +31,14 @@ pub struct Mac {
     /// L'accord Accessibilité, et l'app devant : changés par les essais.
     pub allowed: bool = true
     pub pid: i32 = 42
+    /// La souris de la personne.
+    pub mouse_x: f64 = 300.0
+    /// Tout le champ est sélectionné : ce qu'on écrit le remplace.
+    pub selected: bool = false
 }
+
+/// Ce que montrent les menus du haut du faux Mac.
+priv const MENUS: [str; 3] = ["Exporter en PDF…", "Dupliquer", "Vider la corbeille"]
 
 /// Des boutons qui n'ont rien à voir avec aucune demande.
 priv const CROWD: [str; 34] = ["Accueil", "Explorer", "Notifications", "Messages", "Signets", "Listes", "Profil", "Plus", "Publier", "Répondre", "Republier", "J'aime", "Voir les analyses", "Partager", "Suivre", "S'abonner", "Afficher plus", "Tendances en France", "Paramètres", "Fermer l'onglet", "Télécharger l'app", "Lire la vidéo", "Couper le son de la vidéo", "Plein écran", "Traduire", "Copier le lien", "Signaler", "Bloquer", "Aide", "Conditions", "Confidentialité", "Cookies", "Accessibilité", "Se déconnecter"]
@@ -226,7 +233,8 @@ pub fn Mac.click(mut m: Mac, what: str) {
 /// Le texte arrive dans le champ où est le curseur.
 pub fn Mac.typed(mut m: Mac, text: str) {
     let f = m.focus
-    let value = m.fields[f].clone()
+    let value = if m.selected { "" } else { m.fields[f].clone() }
+    m.selected = false
     value.push(text)
     m.fields[f] = move value
     if m.app != "Notes" {
@@ -279,6 +287,9 @@ pub fn Mac.act(mut m: Mac, act: Act) -> str fails { flash.mac.Failed } {
             m.click(does)
             "Cliqué sur « $name »"
         }
+        .Twice(i) => m.act(.Click(i))?,
+        .Drag(_, _) => fail refused("Rien ne se glisse ici"),
+        .Menu(name) => fail refused("Aucun menu ne s'appelle « $name »"),
         .Write(text, at) => {
             let lines = m.lines()
             let does: Option<str> = match at {
@@ -335,6 +346,9 @@ pub fn spelled(act: Act) -> str {
     match act {
         .Open(name) => "Open(${flash.pilot.local.quoted(name)})",
         .Click(i) => "Click($i)",
+        .Twice(i) => "Twice($i)",
+        .Drag(i, onto) => "Drag($i, $onto)",
+        .Menu(name) => "Menu(${flash.pilot.local.quoted(name)})",
         .Write(text, at) => {
             let where = match at {
                 .Some(i) => "Some($i)",
@@ -390,6 +404,28 @@ pub layer FakeDesk(mac: std.sync.Shared<std.sync.Mutex<Mac>>): Desk {
             }
         }
     }
+    fn twice(id: u64) fails { flash.mac.Failed } {
+        std.sync.Shared.with_mutex(mac) { mut m => m.effects.push("deux clics:$id") }
+    }
+    fn drag(id: u64, onto: u64) fails { flash.mac.Failed } {
+        std.sync.Shared.with_mutex(mac) { mut m => m.effects.push("glisse:$id:$onto") }
+    }
+    fn scroll(down: bool) fails { flash.mac.Failed } {
+        std.sync.Shared.with_mutex(mac) { mut m => m.effects.push("défile:$down") }
+    }
+    fn menu(pid: i32, name: str, press: bool) -> Option<str> {
+        std.sync.Shared.with_mutex(mac) { mut m =>
+            let found: Option<str> = .None
+            for one in MENUS {
+                if flash.core.command.plain(one) == flash.core.command.plain(name) { found = .Some(one.clone()) }
+            }
+            if press && found is .Some(label) { m.effects.push("menu:$label") }
+            found
+        }
+    }
+    fn mouse() -> Option<(f64, f64)> {
+        std.sync.Shared.with_mutex(mac) { mut m => .Some((m.mouse_x, 300.0)) }
+    }
     fn forget() {}
     fn focused() -> Option<(str, bool)> {
         std.sync.Shared.with_mutex(mac) { mut m =>
@@ -416,6 +452,7 @@ pub layer FakeDesk(mac: std.sync.Shared<std.sync.Mutex<Mac>>): Desk {
     fn shortcut(what: flash.core.command.Shortcut) fails { flash.mac.Failed } {
         std.sync.Shared.with_mutex(mac) { mut m =>
             if what is .NewWindow && m.app == "Notes" { m.click("new") }
+            if what is .SelectAll { m.selected = true }
         }
     }
     fn open_app(target: str) fails { flash.mac.Failed } {

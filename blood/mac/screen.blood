@@ -553,6 +553,54 @@ pub fn Item.click(item: Item) needs { flash.mac.Mac } fails { flash.mac.Failed }
     activate(item.element, item.kind == "champ")?
 }
 
+priv fn gone() -> flash.mac.Failed { flash.mac.Failed { why: "Cet élément n'est plus à l'écran" } }
+
+/// Deux clics : ouvre un fichier ou un dossier.
+pub fn Item.twice(item: Item) needs { flash.mac.Mac } fails { flash.mac.Failed } {
+    let .Some(at) = item.middle() else { fail gone() }
+    if flash.mac.Mac.double_click_at(at.0, at.1) == 0u32 { fail flash.mac.Failed { why: "macOS a refusé le clic" } }
+}
+
+/// Prend un élément et le pose sur un autre.
+pub fn Item.drag(item: Item, onto: Item) needs { flash.mac.Mac } fails { flash.mac.Failed } {
+    let .Some(from) = item.middle() else { fail gone() }
+    let .Some(to) = onto.middle() else { fail gone() }
+    if flash.mac.Mac.drag(from.0, from.1, to.0, to.1) == 0u32 { fail flash.mac.Failed { why: "macOS a refusé de glisser" } }
+}
+
+/// Fait défiler la page devant, sous son milieu : la touche Page suivante ne
+/// marche que si la page a le clavier.
+pub fn scroll(down: bool) needs { flash.mac.Mac } fails { flash.mac.Failed } {
+    let w: u64 = 0
+    if front() is .Some(found) {
+        let (pid, _) = found
+        w = window(pid)
+    }
+    if w == 0 { fail flash.mac.Failed { why: "Aucune fenêtre devant" } }
+    let size = frame(w)
+    flash.mac.Mac.ax_free(w)
+    let .Some(r) = size else { fail flash.mac.Failed { why: "Aucune fenêtre devant" } }
+    for _ in 0..4 {
+        if flash.mac.Mac.scroll(r[0] + r[2] / 2.0f64, r[1] + r[3] / 2.0f64, if down { -5i32 } else { 5i32 }) == 0u32 {
+            fail flash.mac.Failed { why: "macOS a refusé de faire défiler" }
+        }
+        flash.mac.Mac.sleep_ms(12)
+    }
+}
+
+/// La commande de ce nom dans les menus du haut : son vrai nom, sans y toucher.
+/// Avec `press`, elle est faite.
+pub fn menu(pid: i32, name: str, press: bool) -> Option<str> needs { flash.mac.Mac } {
+    let app = application(pid)
+    if app == 0 { return .None }
+    defer flash.mac.Mac.ax_free(app)
+    let bar = attribute(app, "AXMenuBar")
+    let .Some(f) = search(bar, name) else { return .None }
+    defer flash.mac.Mac.ax_free(f.element)
+    if press && !press_action(f.element, "AXPress") { return .None }
+    .Some(f.label.clone())
+}
+
 /// Le champ où se trouve le curseur : son nom, et s'il sert à chercher.
 pub fn focused() -> Option<(str, bool)> needs { flash.mac.Mac } {
     let .Some(found) = front() else { return .None }

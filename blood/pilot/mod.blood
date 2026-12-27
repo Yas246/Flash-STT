@@ -22,6 +22,12 @@ pub enum PilotEvent {
 pub enum Act {
     Open(str),
     Click(u64),
+    /// Deux clics : ouvre un fichier ou un dossier.
+    Twice(u64),
+    /// Prend le premier et le pose sur le second.
+    Drag(u64, u64),
+    /// Une commande des menus du haut, par son nom.
+    Menu(str),
     /// Texte, et le champ où l'écrire si le curseur n'y est pas déjà.
     Write(str, Option<u64>),
     Press(str),
@@ -46,15 +52,30 @@ pub service World {
 }
 
 /// Les touches qu'on peut demander.
-pub const KEYS: [str; 17] = [
+pub const KEYS: [str; 23] = [
     "entree", "tab", "espace", "effacer", "haut", "bas", "gauche", "droite", "page_bas", "page_haut", "tout_selectionner", "copier", "coller", "annuler", "nouveau", "chercher", "nouvel_onglet",
+    "echap", "enregistrer", "retablir", "recharger", "fermer_onglet", "onglet_suivant",
 ]
 
 /// Un « stop » vaut aussi pour les gestes déjà en route d'un agent extérieur
 /// (20 s, en ns).
 priv const CALM: u64 = 20_000_000_000
 /// Le trajet du curseur jusqu'à ce qu'il touche, en millisecondes.
-pub const REACH: u64 = 220
+pub const REACH: u64 = 140
+/// Après un geste, on relit l'écran jusqu'à ce qu'il ait changé et ne bouge
+/// plus, au lieu d'attendre toujours autant (en ns).
+priv const GLANCE: u64 = 60_000_000
+/// Rien n'a changé après ce temps : rien ne changera.
+priv const UNMOVED: u64 = 450_000_000
+/// Une page qui bouge sans arrêt n'est pas attendue plus longtemps.
+priv const RESTLESS: u64 = 900_000_000
+/// Lire coûte plus que d'attendre : on ne relit pas plusieurs fois.
+priv const SLOW_READ: u64 = 120_000_000
+/// Une lecture plus vieille est refaite.
+priv const STILL_GOOD: u64 = 200_000_000
+/// La souris bouge de plus que ça (en points) : la personne reprend la main.
+priv const NUDGE: f64 = 40.0
+pub const TAKEN: str = "Tu as repris la souris, je m'arrête."
 /// Sans réponse à une demande d'accord : non (45 s, en ns).
 priv const PATIENCE: u64 = 45_000_000_000
 /// Ce qui a été dit n'était pas un ordre : rien n'a été touché.
@@ -73,6 +94,11 @@ priv struct HandsState {
     apps: Vec<flash.core.command.App> = []
     /// Dernier texte écrit : ce qu'Entrée enverrait.
     written: str = ""
+    /// Dernier texte écrit et pas encore parti.
+    draft: str = ""
+    /// Celui d'une demande arrêtée en route : la suivante le remplace au lieu
+    /// d'écrire à la suite. Un texte de la personne n'est jamais remplacé.
+    redo: str = ""
     /// La fenêtre lue en dernier : où le geste va tomber.
     title: str = ""
     ask: Option<Answer> = .None
@@ -80,6 +106,16 @@ priv struct HandsState {
     stop: bool = false
     /// Après un arrêt, les gestes d'un agent extérieur sont refusés un moment.
     stopped_at: Option<u64> = .None
+    /// Le texte de la dernière lecture, et cette lecture si elle vient de servir
+    /// à voir que l'écran ne bouge plus.
+    screen: str = ""
+    settled: Option<View> = .None
+    settled_at: u64 = 0
+    settled_pid: i32 = 0
+    /// La souris de la personne au dernier geste, tant qu'une demande est en
+    /// cours. `.None` : on ne la regarde pas.
+    mouse: Option<(f64, f64)> = .None
+    taken: bool = false
 }
 
 /// Les vraies mains. L'interface répond et arrête, celui qui pilote agit : les
@@ -106,11 +142,46 @@ pub fn Hands.tell(h: Hands, move event: PilotEvent) {
 /// Une nouvelle demande : un ancien « stop » et un ancien texte ne valent plus.
 pub fn Hands.begin(h: Hands) {
     std.sync.Shared.with_mutex(h.state) { mut s =>
+        s.redo = if s.stop { s.draft.clone() } else { "" }
+        s.draft = ""
         s.stop = false
         s.stopped_at = .None
         s.written = ""
         s.title = ""
+        s.screen = ""
+        s.settled = .None
+        s.mouse = .None
+        s.taken = false
     }
+}
+
+/// À partir d'ici, bouger la souris arrête tout. Rappelé après chaque geste :
+/// nos propres clics la déplacent aussi.
+pub fn Hands.mind_the_mouse(h: Hands) needs { Desk } {
+    let at = Desk.mouse()
+    std.sync.Shared.with_mutex(h.state) { mut s => s.mouse = at }
+}
+
+/// La demande est finie : la souris ne veut plus rien dire.
+pub fn Hands.leave_the_mouse(h: Hands) {
+    std.sync.Shared.with_mutex(h.state) { mut s => s.mouse = .None }
+}
+
+/// Arrêté parce que la personne a repris la souris.
+pub fn Hands.taken(h: Hands) -> bool {
+    std.sync.Shared.with_mutex(h.state) { mut s => s.taken }
+}
+
+priv fn unless_taken(h: Hands) needs { Desk, std.sys.Clock } fails { flash.mac.Failed } {
+    let was = std.sync.Shared.with_mutex(h.state) { mut s => s.mouse }
+    let .Some(from) = was else { return }
+    let .Some(at) = Desk.mouse() else { return }
+    let dx = at.0 - from.0
+    let dy = at.1 - from.1
+    if dx * dx + dy * dy <= NUDGE * NUDGE { return }
+    std.sync.Shared.with_mutex(h.state) { mut s => s.taken = true }
+    h.halt()
+    fail flash.mac.Failed { why: TAKEN }
 }
 
 /// `text`, coupé à `most` caractères.
@@ -295,11 +366,62 @@ pub fn describe(seen: Shown) -> View {
     View { text: move out, clicks: move clicks, fields: move fields }
 }
 
-pub fn Hands.look(h: Hands) -> View needs { Desk } fails { flash.mac.Failed } {
+pub fn Hands.look(h: Hands) -> View needs { Desk, std.sys.Clock } fails { flash.mac.Failed } {
     let (pid, app) = front()?
+    let now = std.sys.Clock.now()
+    // `calm_screen` vient de la lire : inutile de recommencer.
+    let ready = std.sync.Shared.with_mutex(h.state) { mut s =>
+        let held = std.mem.replace(mut s.settled, .None)
+        if s.settled_pid == pid && now.saturating_sub(s.settled_at) < STILL_GOOD { move held } else { Option<View>.None }
+    }
+    match move ready {
+        .Some(view) => return move view,
+        .None => {}
+    }
+    glance(h, pid, app)
+}
+
+/// Lit la fenêtre, et retient ce qu'elle montre.
+priv fn glance(h: Hands, pid: i32, app: str) -> View needs { Desk } {
     let shown = Desk.read(pid, app)
-    std.sync.Shared.with_mutex(h.state) { mut s => s.title = shown.title.clone() }
-    describe(shown)
+    let view = describe(shown)
+    std.sync.Shared.with_mutex(h.state) { mut s =>
+        s.title = shown.title.clone()
+        s.screen = view.text.clone()
+    }
+    view
+}
+
+/// Attend que le geste ait fini d'agir : l'écran a changé, puis deux lectures
+/// de suite disent la même chose. La dernière sert de regard suivant.
+priv fn calm_screen(h: Hands, before: str) needs { Desk, std.sys.Clock } {
+    let start = std.sys.Clock.now()
+    let last = ""
+    loop {
+        std.sys.Clock.sleep(std.time.nanos(GLANCE))
+        let .Some(found) = Desk.front() else { return }
+        let (pid, path) = found
+        if pid == Desk.own_pid() { return }
+        let from = std.sys.Clock.now()
+        let view = glance(h, pid, stem(path))
+        let now = std.sys.Clock.now()
+        let text = view.text.clone()
+        let spent = now - start
+        let changed = text != before
+        if (changed && text == last) || spent >= (if changed { RESTLESS } else { UNMOVED }) {
+            std.sync.Shared.with_mutex(h.state) { mut s =>
+                s.settled = .Some(move view)
+                s.settled_at = now
+                s.settled_pid = pid
+            }
+            return
+        }
+        if now - from > SLOW_READ {
+            if spent < UNMOVED { std.sys.Clock.sleep(std.time.nanos(UNMOVED - spent)) }
+            return
+        }
+        last = move text
+    }
 }
 
 priv fn item(id: u64) -> (str, str) needs { Desk } fails { flash.mac.Failed } {
@@ -312,7 +434,7 @@ priv fn item(id: u64) -> (str, str) needs { Desk } fails { flash.mac.Failed } {
 priv fn reach(h: Hands, id: u64) needs { Desk, std.sys.Clock } {
     if Desk.middle(id) is .Some(at) {
         h.tell(.Point(at.0, at.1))
-        std.sys.Clock.sleep(std.time.millis(220))
+        std.sys.Clock.sleep(std.time.millis(REACH.to_i64()))
     }
 }
 
@@ -358,7 +480,10 @@ priv fn press(h: Hands, name: str) -> str needs { Desk, std.sys.Clock } fails { 
     match name {
         "entree" => {
             Desk.press(.Enter)?
-            std.sync.Shared.with_mutex(h.state) { mut s => s.written = "" }
+            std.sync.Shared.with_mutex(h.state) { mut s =>
+                s.written = ""
+                s.draft = ""
+            }
         }
         "tab" => Desk.press(.Tab)?,
         "espace" => Desk.press(.Space)?,
@@ -367,8 +492,14 @@ priv fn press(h: Hands, name: str) -> str needs { Desk, std.sys.Clock } fails { 
         "bas" => Desk.press(.Down)?,
         "gauche" => Desk.press(.Left)?,
         "droite" => Desk.press(.Right)?,
-        "page_bas" => Desk.press(.PageDown)?,
-        "page_haut" => Desk.press(.PageUp)?,
+        "page_bas" => Desk.scroll(true)?,
+        "page_haut" => Desk.scroll(false)?,
+        "echap" => Desk.press(.Escape)?,
+        "enregistrer" => Desk.shortcut(.Save)?,
+        "retablir" => Desk.shortcut(.Redo)?,
+        "recharger" => Desk.shortcut(.Reload)?,
+        "fermer_onglet" => Desk.shortcut(.CloseTab)?,
+        "onglet_suivant" => Desk.shortcut(.NextTab)?,
         "tout_selectionner" => Desk.shortcut(.SelectAll)?,
         "copier" => Desk.shortcut(.Copy)?,
         "coller" => Desk.shortcut(.Paste)?,
@@ -390,21 +521,81 @@ priv fn open(h: Hands, name: str) -> str needs { Desk } fails { flash.mac.Failed
     "$called est ouverte"
 }
 
-priv fn click(h: Hands, id: u64) -> str needs { Desk, std.sys.Clock } fails { flash.mac.Failed } {
+/// Un nom qui envoie, paie ou supprime attend l'accord de la personne.
+priv fn allowed(h: Hands, label: str) needs { Desk, std.sys.Clock } fails { flash.mac.Failed } {
+    if !flash.core.command.risky(label) { return }
     let (pid, app) = front()?
+    let short = cut(label, 16)
+    h.confirm(question(h, "« $short »", app))?
+    // Répondre ne prend pas le focus, mais la personne a pu bouger.
+    let (now, _) = front()?
+    if now != pid { fail flash.mac.Failed { why: MOVED } }
+}
+
+/// Un fichier qui, ouvert, exécute ou installe quelque chose.
+priv fn runs(label: str) -> bool {
+    let low = label.lower()
+    for end in [".pkg", ".mpkg", ".dmg", ".command", ".sh", ".scpt", ".workflow", ".terminal", ".jar"] {
+        if low.contains(end) { return true }
+    }
+    false
+}
+
+priv fn twice(h: Hands, id: u64) -> str needs { Desk, std.sys.Clock } fails { flash.mac.Failed } {
+    let _ = front()?
     let (label, kind) = item(id)?
     reach(h, id)
-    if flash.core.command.risky(label) && kind != "ligne" {
-        let short = cut(label, 16)
-        h.confirm(question(h, "« $short »", app))?
-        // Répondre ne prend pas le focus, mais la personne a pu bouger.
+    if runs(label) {
+        let (pid, app) = front()?
+        h.confirm("Lancer « ${cut(label, 30)} » depuis « ${cut(app, 18)} » ?")?
         let (now, _) = front()?
         if now != pid { fail flash.mac.Failed { why: MOVED } }
+    } else if kind != "ligne" {
+        allowed(h, label)?
     }
+    step(h, "J'ouvre « $label »")
+    unless_stopped(h)?
+    Desk.twice(id)?
+    "Double-cliqué sur « $label »"
+}
+
+/// Poser sur la Corbeille supprime : le nom de l'arrivée compte, même sur une ligne.
+priv fn drag(h: Hands, id: u64, onto: u64) -> str needs { Desk, std.sys.Clock } fails { flash.mac.Failed } {
+    let _ = front()?
+    let (label, _) = item(id)?
+    let (target, _) = item(onto)?
+    reach(h, id)
+    allowed(h, target)?
+    step(h, "Je pose « $label » sur « $target »")
+    unless_stopped(h)?
+    Desk.drag(id, onto)?
+    "Posé « $label » sur « $target »"
+}
+
+priv fn menu(h: Hands, name: str) -> str needs { Desk, std.sys.Clock } fails { flash.mac.Failed } {
+    let (pid, app) = front()?
+    let .Some(label) = Desk.menu(pid, name, false) else { fail flash.mac.Failed { why: "Aucun menu de $app ne s'appelle « $name »" } }
+    allowed(h, label)?
+    step(h, "Je choisis « $label » dans les menus")
+    unless_stopped(h)?
+    if Desk.menu(pid, label, true).is_none() { fail flash.mac.Failed { why: "Le menu « $label » n'est pas disponible maintenant" } }
+    "Choisi « $label » dans les menus"
+}
+
+priv fn click(h: Hands, id: u64) -> str needs { Desk, std.sys.Clock } fails { flash.mac.Failed } {
+    let _ = front()?
+    let (label, kind) = item(id)?
+    reach(h, id)
+    if kind != "ligne" { allowed(h, label)? }
     step(h, "Je clique sur « $label »")
     unless_stopped(h)?
     Desk.click(id)?
-    if flash.core.command.risky(label) { std.sync.Shared.with_mutex(h.state) { mut s => s.written = "" } }
+    if flash.core.command.risky(label) {
+        std.sync.Shared.with_mutex(h.state) { mut s =>
+            s.written = ""
+            s.draft = ""
+        }
+    }
     "Cliqué sur « $label »"
 }
 
@@ -425,23 +616,43 @@ priv fn write(h: Hands, text: str, id: Option<u64>) -> str needs { Desk, std.sys
     let one_line = std.text.join(flash.core.text.words(text), " ")
     step(h, "J'écris « $one_line »")
     unless_stopped(h)?
+    if id is .Some(field) {
+        let ours = std.sync.Shared.with_mutex(h.state) { mut s =>
+            let old = flash.mac.screen.cut(std.mem.replace(mut s.redo, ""), 300)
+            !old.is_empty() && s.screen.split("\n").any { line => line.starts_with("[$field] champ ") && line.ends_with(" contient « $old »") }
+        }
+        if ours { Desk.shortcut(.SelectAll)? }
+    }
     Desk.insert(one_line)?
-    std.sync.Shared.with_mutex(h.state) { mut s => s.written = one_line.clone() }
+    std.sync.Shared.with_mutex(h.state) { mut s =>
+        s.written = one_line.clone()
+        s.draft = one_line.clone()
+    }
     "Écrit « $one_line »"
 }
 
 pub fn Hands.act(h: Hands, act: Act) -> str needs { Desk, std.sys.Clock } fails { flash.mac.Failed } {
     unless_stopped(h)?
+    unless_taken(h)?
+    let before = std.sync.Shared.with_mutex(h.state) { mut s =>
+        s.settled = .None
+        s.screen.clone()
+    }
     let done = match act {
         .Open(name) => open(h, name)?,
         .Click(id) => click(h, id)?,
+        .Twice(id) => twice(h, id)?,
+        .Drag(id, onto) => drag(h, id, onto)?,
+        .Menu(name) => menu(h, name)?,
         .Write(text, id) => write(h, text, id)?,
         .Press(name) => {
             let _ = front()?
             press(h, name)?
         }
     }
-    std.sys.Clock.sleep(std.time.millis(450))
+    let watching = std.sync.Shared.with_mutex(h.state) { mut s => s.mouse.is_some() }
+    if watching { h.mind_the_mouse() }
+    calm_screen(h, before)
     done
 }
 
@@ -490,6 +701,9 @@ pub const IDLE: u64 = 300_000_000_000
 
 priv enum Command {
     Start { request: str, brain: Brain },
+    /// La personne ouvre la conversation : le modèle se charge pendant qu'elle
+    /// parle, pas après.
+    Warm,
     Quit,
 }
 
@@ -688,6 +902,11 @@ pub fn Pilot.start(p: Pilot, request: str, brain: Brain) {
     let _ = p.commands.send(.Start { request: request.clone(), brain })
 }
 
+/// À l'ouverture d'une conversation. Un agent n'a rien à charger.
+pub fn Pilot.warm(p: Pilot, brain: Brain) {
+    if brain == .Local && !busy(p) { let _ = p.commands.send(.Warm) }
+}
+
 pub fn Pilot.stop(p: Pilot) needs { std.sys.Clock } {
     p.hands.halt()
 }
@@ -702,6 +921,8 @@ pub fn Pilot.shut_down(p: Pilot) needs { std.sys.Clock, std.sys.Fs } {
 
 priv fn finish(p: Pilot, brain: Brain, request: str, done: std.Result<str, str>, started: u64) needs { std.sys.Clock, std.Log } {
     let stopped = p.hands.halted()
+    let taken = p.hands.taken()
+    p.hands.leave_the_mouse()
     // Une phrase en l'air n'éclaire pas la demande suivante.
     let heard_nothing = match done {
         .Ok(_) => false,
@@ -722,7 +943,9 @@ priv fn finish(p: Pilot, brain: Brain, request: str, done: std.Result<str, str>,
     let ms = (std.sys.Clock.now() - started) / 1_000_000
     let ok = done is .Ok(_)
     std.Log.info("pilotage $brain fini en $ms ms, réussi : $ok")
-    p.hands.tell(if stopped {
+    p.hands.tell(if taken {
+        .Failed(TAKEN)
+    } else if stopped {
         .Failed("Arrêté")
     } else {
         match done {
@@ -776,6 +999,7 @@ priv fn run_request(p: Pilot, move slot: Option<flash.pilot.local.Server>, asked
         return move slot
     }
     p.hands.learn_apps()
+    p.hands.mind_the_mouse()
     let trimmed = flash.core.text.trim(asked)
     p.hands.tell(.Step("J'ai compris : « $trimmed »"))
     let started = std.sys.Clock.now()
@@ -820,6 +1044,24 @@ priv fn serve_requests(p: Pilot) needs { Desk, std.sys.Fs, std.sys.Net, std.sys.
                     let kept = run_request(p, move held, request, brain)
                     let old = std.mem.replace(mut slot, move kept)
                     rest(move old)
+                }
+                .Warm => {
+                    let held = std.mem.replace(mut slot, .None)
+                    let fresh = held.is_none()
+                    // Déjà chargé, il a encore tout en tête.
+                    match loaded(p, move held) {
+                        .Ok(server) => {
+                            let ready = move server
+                            if fresh {
+                                p.hands.learn_apps()
+                                flash.pilot.local.warm(ready, p.hands.apps())
+                            }
+                            let old = std.mem.replace(mut slot, .Some(move ready))
+                            rest(move old)
+                        }
+                        // Pas de modèle : la demande le dira.
+                        .Err(_) => {}
+                    }
                 }
                 .Quit => break,
             },

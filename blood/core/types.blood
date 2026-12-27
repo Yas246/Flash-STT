@@ -16,7 +16,7 @@ pub const HOTKEY: str = "shift+super+space"
 pub const HOTKEY_SESSION: str = "ctrl+shift+s"
 pub const APP_ID: str = "com.flashstt.app"
 pub const APP_NAME: str = "Flash STT"
-pub const VERSION: str = "0.4.0"
+pub const VERSION: str = "0.4.1"
 
 /// Réglages, au même format JSON que l'app Rust (mêmes clés, mêmes valeurs).
 @derive(Eq)

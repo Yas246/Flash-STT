@@ -160,6 +160,12 @@ pub fn Conversation.heard(mut c: Conversation, text: str, began: u64, around: Ar
             c.talk.later(request)
             out.push(.Answer(false))
         }
+        .Rather(request) => {
+            // Ce qui se fait s'arrête ; sa fin lance la correction.
+            c.talk.clear()
+            c.talk.later(request)
+            out.push(.StopPilot)
+        }
         .Ask(request) => {
             c.talk.later(request)
             for a in move c.next(around) { out.push(move a) }
@@ -183,6 +189,10 @@ pub fn Conversation.asked(mut c: Conversation, request: str, began: u64, around:
         // Ce qui attend son tour se dit, sinon on répète.
         .Then(what) => {
             out.push(.Show { what: "", how: "Ensuite : « $what »", bad: true, ms: WORKING_MS })
+            out.push(.Mood { calm: true, done: false })
+        }
+        .Rather(what) => {
+            out.push(.Show { what: "", how: "Je corrige : « $what »", bad: true, ms: WORKING_MS })
             out.push(.Mood { calm: true, done: false })
         }
         // Tout de suite, avant que celui qui pilote ne démarre.

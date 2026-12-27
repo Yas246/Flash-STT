@@ -146,6 +146,63 @@ uint32_t flash_click_at(double x, double y) {
     return 1;
 }
 
+// Où est la souris de la personne, depuis le coin de l'écran principal.
+uint32_t flash_mouse_at(double *out, size_t n) {
+    CGEventRef e = n >= 2 ? CGEventCreate(NULL) : NULL;
+    if (e == NULL) return 0;
+    CGPoint at = CGEventGetLocation(e);
+    CFRelease(e);
+    out[0] = at.x;
+    out[1] = at.y;
+    return 1;
+}
+
+static bool mouse_event(CGEventType kind, double x, double y, int64_t clicks) {
+    CGEventRef e = CGEventCreateMouseEvent(NULL, kind, CGPointMake(x, y), kCGMouseButtonLeft);
+    if (e == NULL) return false;
+    CGEventSetFlags(e, 0);
+    if (clicks > 0) CGEventSetIntegerValueField(e, kCGMouseEventClickState, clicks);
+    CGEventPost(kCGHIDEventTap, e);
+    CFRelease(e);
+    usleep(15000);
+    return true;
+}
+
+uint32_t flash_double_click_at(double x, double y) {
+    if (!mouse_event(kCGEventMouseMoved, x, y, 0)) return 0;
+    // Un bouton enfoncé est toujours relâché.
+    for (int64_t i = 1; i <= 2; i++) {
+        bool down = mouse_event(kCGEventLeftMouseDown, x, y, i);
+        bool up = mouse_event(kCGEventLeftMouseUp, x, y, i);
+        if (!down || !up) return 0;
+    }
+    return 1;
+}
+
+uint32_t flash_drag(double x, double y, double to_x, double to_y) {
+    if (!mouse_event(kCGEventMouseMoved, x, y, 0) || !mouse_event(kCGEventLeftMouseDown, x, y, 1)) return 0;
+    // Bien des apps ne commencent à glisser qu'après un temps et un petit trajet.
+    usleep(120000);
+    const int steps = 16;
+    for (int i = 1; i <= steps; i++) {
+        double t = (double)i / steps;
+        mouse_event(kCGEventLeftMouseDragged, x + (to_x - x) * t, y + (to_y - y) * t, 1);
+    }
+    usleep(120000);
+    return mouse_event(kCGEventLeftMouseUp, to_x, to_y, 1) ? 1u : 0u;
+}
+
+// `lines` négatif : vers le bas de la page.
+uint32_t flash_scroll(double x, double y, int32_t lines) {
+    CGEventRef e = CGEventCreateScrollWheelEvent(NULL, kCGScrollEventUnitLine, 1, lines);
+    if (e == NULL) return 0;
+    CGEventSetLocation(e, CGPointMake(x, y));
+    CGEventSetFlags(e, 0);
+    CGEventPost(kCGHIDEventTap, e);
+    CFRelease(e);
+    return 1;
+}
+
 static int32_t find_key(uint32_t letter) {
     for (int key = 0; key < 50; key++) {
         UniChar out[4] = { 0 };

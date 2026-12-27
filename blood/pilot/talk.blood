@@ -21,6 +21,8 @@ pub enum Said {
     /// Refuser ce qui est proposé, et faire ceci.
     Instead(str),
     Ask(str),
+    /// Arrêter ce qui se fait, et le refaire autrement : « non, plutôt … ».
+    Rather(str),
     /// À faire quand ce qui est en cours sera fini : « ensuite, … ».
     Then(str),
     Nothing,
@@ -42,6 +44,26 @@ priv const END: [str; 15] = [
     "that s all", "that s it", "that s all thank you", "stop listening", "i m done",
     "c est tout", "c est tout merci", "merci c est tout", "ce sera tout", "arrete d ecouter", "arrete de m ecouter", "termine", "j ai fini", "on a fini", "au revoir",
 ]
+
+/// Pendant qu'il travaille, une correction se reconnaît à ces mots et à eux
+/// seuls : « non, pas ça » ne dit pas quoi faire.
+priv const RATHER: [str; 7] = ["plutot", "finalement", "je voulais dire", "je corrige", "i meant", "instead", "rather"]
+/// « Je préférerais plutôt un café » se dit à quelqu'un d'autre.
+priv const OPENS: [str; 13] = ["non", "plutot", "finalement", "en fait", "je voulais dire", "je corrige", "pardon", "dis plutot", "ecris plutot", "mets plutot", "no", "actually", "i meant"]
+
+priv fn corrects(said: str, n: u64) -> bool {
+    if n < 3 { return false }
+    let opens = false
+    for o in OPENS {
+        if said.starts_with("$o ") { opens = true }
+    }
+    if !opens { return false }
+    let padded = " $said "
+    for r in RATHER {
+        if padded.contains(" $r ") { return true }
+    }
+    false
+}
 
 priv const THEN: [str; 7] = ["et ensuite", "ensuite", "et apres", "apres ca", "et puis", "puis", "then"]
 
@@ -110,6 +132,7 @@ pub fn hear(text: str, asked: Option<bool>, busy: bool) -> Said {
             return if rest.is_empty() { .Nothing } else { .Then(move rest) }
         }
     }
+    if corrects(said, n) { return .Rather(move kept) }
     .Nothing
 }
 

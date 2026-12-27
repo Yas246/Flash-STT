@@ -37,6 +37,17 @@ test "talking_over_its_work_is_not_an_order" {
     assert hear("Ouvre Telegram", .None, false) == Said.Ask("Ouvre Telegram")
 }
 
+test "a_correction_replaces_what_is_being_done" {
+    for asked in ["Non, plutôt quinze minutes", "Finalement, écris à Maman", "En fait dis plutôt demain", "Actually, I meant Monday"] {
+        assert hear(asked, .None, true) == Said.Rather(asked.clone())
+    }
+    // Sans dire quoi, ou dit à quelqu'un d'autre : rien.
+    for not_one in ["Non, pas ça", "Non mais laisse", "Plutôt lent", "Il est plutôt lent aujourd'hui", "Je prendrais plutôt un café"] {
+        assert hear(not_one, .None, true) == Said.Nothing
+    }
+    assert hear("Non, plutôt quinze minutes", .None, false) is .Ask(_)
+}
+
 test "noise_is_not_a_request" {
     for noise in ["", " ", "Hum.", "Voilà.", "..."] {
         assert hear(noise, .None, false) == Said.Nothing

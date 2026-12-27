@@ -217,6 +217,14 @@ pub layer SafeHands(mac: std.sync.Shared<std.sync.Mutex<SafeMac>>): flash.pilot.
         }
         std.Log.info("safe: clic « $name »")
     }
+    fn twice(id: u64) fails { flash.mac.Failed } { std.Log.info("safe: double-clic $id") }
+    fn drag(id: u64, onto: u64) fails { flash.mac.Failed } { std.Log.info("safe: glisse $id sur $onto") }
+    fn scroll(down: bool) fails { flash.mac.Failed } { std.Log.info("safe: défile, vers le bas : $down") }
+    fn menu(_pid: i32, name: str, press: bool) -> Option<str> {
+        std.Log.info("safe: menu « $name », choisi : $press")
+        .None
+    }
+    fn mouse() -> Option<(f64, f64)> { .None }
     fn forget() {}
     fn focused() -> Option<(str, bool)> {
         std.sync.Shared.with_mutex(mac) { mut m =>

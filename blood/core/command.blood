@@ -584,10 +584,12 @@ pub fn closeness(said: str, label: str) -> Option<u32> {
 
 /// Un clic qui ne se rattrape pas : il faut avoir dit le nom exact.
 pub fn risky(label: str) -> bool {
+    // Les menus du haut contiennent aussi celui de la pomme.
+    if plain(label).contains("log out") { return true }
     for w in words_of(plain(label)) {
         match w {
             "envoyer" | "envoi" | "send" | "supprimer" | "delete" | "effacer" | "remove" | "vider" | "payer" | "pay" | "acheter" | "buy" | "commander" | "publier" | "publish" | "post" | "transferer" | "virement"
-            | "confirmer" | "confirm" | "valider" | "submit" | "soumettre" | "partager" | "share" | "appeler" | "call" | "installer" | "install" | "desinstaller" | "uninstall" | "deconnecter" | "corbeille" | "trash" => return true,
+            | "confirmer" | "confirm" | "valider" | "submit" | "soumettre" | "partager" | "share" | "appeler" | "call" | "installer" | "install" | "desinstaller" | "uninstall" | "deconnecter" | "corbeille" | "trash" | "eteindre" | "redemarrer" | "restart" | "shut" => return true,
             _ => {}
         }
     }
@@ -598,6 +600,11 @@ priv fn scalars(s: str) -> Vec<std.text.Char> {
     let out: Vec<std.text.Char> = []
     for c in s.chars() { out.push(std.text.Char(c)) }
     out
+}
+
+/// Le même nom, à une lettre près : « Marc » s'entend aussi « Mark ».
+pub fn same_name(a: str, b: str) -> bool {
+    a == b || (a.len() > 3 && b.len() > 3 && distance(a, b) <= 1)
 }
 
 /// Lettres à changer pour passer d'un mot à l'autre.

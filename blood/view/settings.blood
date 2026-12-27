@@ -498,7 +498,7 @@ fn pilot(mut v: ui.View<flash.view.Msg>, s: flash.view.Ui, l: flash.view.kit.Loo
                     flash.view.kit.glyph(mut v, "ok", flash.view.icons.CHECK, 18.0, l.t.accent)
                 }
             } else {
-                act(mut v, "model", l, "Modèle de pilotage", "Qwen 3.5, 2,7 Go. Il lui faut aussi llama.cpp (brew install llama.cpp).",
+                act(mut v, "model", l, "Modèle de pilotage", "Qwen 3.5, 2,7 Go. Il réfléchit sur ton Mac, rien n'en sort.",
                     "Télécharger", .Neutral, .Download { repo: flash.view.catalog.PILOT_REPO, id: flash.view.catalog.PILOT_FILE })
             }
         }

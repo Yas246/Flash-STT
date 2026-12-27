@@ -286,3 +286,14 @@ test "a_mic_that_fails_ends_the_conversation" {
         assert !c.on()
     }
 }
+
+test "a_correction_stops_then_starts_again" {
+    provide { std.sys.Clock.Test } {
+        let c = Conversation.new()
+        let _ = c.open(idle())
+        let acts = told(c.asked("Non, plutôt quinze minutes", 150, busy()))
+        assert acts == ["arrête", "dit Je corrige : « Non, plutôt quinze minutes »", "air true false", "efface"]
+        let after = told(c.on_pilot(.Failed("Arrêté"), "", idle()))
+        assert after[after.len() - 1] == "lance Non, plutôt quinze minutes"
+    }
+}

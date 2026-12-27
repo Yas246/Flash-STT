@@ -331,7 +331,7 @@ test "the_mcp_server_speaks_to_the_open_app_only" {
             .Ok(v) => v,
             .Err(_) => std.json.Value.Null,
         }
-        assert listed.at_view(4).is_some() && listed.at_view(5).is_none()
+        assert listed.at_view(7).is_some() && listed.at_view(8).is_none()
         pilot.close()
         std.sync.Shared.release_mutex(move mac)
         let _ = try std.sys.Fs.remove_tree(dir)

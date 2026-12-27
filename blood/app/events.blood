@@ -190,7 +190,7 @@ pub fn App.glide(mut app: App, from: (f64, f64), to: (f64, f64), step: u64) need
     put(mut app.hand, pointer_place(app.screen, at))
     app.dirty = true
     let steps = flash.view.pointer.STEPS.to_u64()
-    if step < steps { app.later(220 / (steps + 1), .Glide { from, to, step: step + 1 }) }
+    if step < steps { app.later(flash.pilot.REACH / (steps + 1), .Glide { from, to, step: step + 1 }) }
 }
 
 pub fn App.pointer_away(mut app: App) needs { Native, std.sys.Clock } {
@@ -237,7 +237,10 @@ pub fn App.perform(mut app: App, c: flash.engine.Controller, pilot: flash.pilot.
         match move a {
             .Listen => c.listen(),
             .WatchTalk(turn) => app.later(1000, .TalkWatch(turn)),
-            .Forget => pilot.forget(),
+            .Forget => {
+                pilot.forget()
+                if !app.safe { pilot.warm(brain(c.settings().pilot_brain)) }
+            }
             .Play(s) => c.play(engine_sound(s)),
             .Answer(yes) => {
                 if app.safe { std.Log.info(if yes { "accord : oui" } else { "accord : non" }) }

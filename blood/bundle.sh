@@ -22,7 +22,7 @@ trap 'exit 130' INT TERM
 
 app="$stage/Flash STT.app"
 contents="$app/Contents"
-mkdir -p "$contents/MacOS" "$contents/Resources/fonts" "$contents/Resources/icons"
+mkdir -p "$contents/MacOS" "$contents/Helpers" "$contents/Resources/fonts" "$contents/Resources/icons"
 
 bin="${FLASH_BIN:-}"
 if [ -z "$bin" ]; then
@@ -32,6 +32,11 @@ fi
 cp "$bin" "$contents/MacOS/flash-stt"
 chmod 755 "$contents/MacOS/flash-stt"
 strip -x "$contents/MacOS/flash-stt"
+
+# Le programme qui fait réfléchir le modèle, livré dedans : rien à installer.
+[ -x build/llama-server ] || ./llama.sh
+cp build/llama-server "$contents/Helpers/llama-server"
+cp build/llama.cpp-LICENSE "$contents/Resources/llama.cpp-LICENSE"
 
 cp app/assets/fonts/* view/fonts/* "$contents/Resources/fonts/"
 cp app/assets/icons/tray-*.png "$contents/Resources/icons/"
@@ -61,7 +66,11 @@ cat > "$contents/Info.plist" <<PLIST
 PLIST
 plutil -lint -s "$contents/Info.plist"
 
-codesign --force --sign "${FLASH_SIGN:--}" --identifier com.flashstt.app "$app"
+# Avec une vraie identité, Apple exige aussi l'horodatage et le mode durci.
+hard=()
+[ -z "${FLASH_SIGN:-}" ] || hard=(--options runtime --timestamp --entitlements app/flash.entitlements)
+codesign --force --sign "${FLASH_SIGN:--}" ${hard[@]+"${hard[@]}"} --identifier com.flashstt.app.llama "$contents/Helpers/llama-server"
+codesign --force --sign "${FLASH_SIGN:--}" ${hard[@]+"${hard[@]}"} --identifier com.flashstt.app "$app"
 codesign --verify --strict "$app"
 
 mkdir -p "$root/build"

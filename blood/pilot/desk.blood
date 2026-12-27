@@ -32,6 +32,15 @@ pub shareable service Desk {
     fn item(id: u64) -> Option<(str, str)>;
     fn middle(id: u64) -> Option<(f64, f64)>;
     fn click(id: u64) fails { flash.mac.Failed };
+    /// Deux clics.
+    fn twice(id: u64) fails { flash.mac.Failed };
+    /// Prend `id` et le pose sur `onto`.
+    fn drag(id: u64, onto: u64) fails { flash.mac.Failed };
+    fn scroll(down: bool) fails { flash.mac.Failed };
+    /// Le vrai nom d'une commande des menus du haut ; `press` la fait.
+    fn menu(pid: i32, name: str, press: bool) -> Option<str>;
+    /// La souris de la personne, pas la main dessinée.
+    fn mouse() -> Option<(f64, f64)>;
     /// Oublie la dernière lecture.
     fn forget();
     /// Le champ où est le curseur : son nom, et s'il sert à chercher.
@@ -101,6 +110,25 @@ pub layer MacDesk(last: std.sync.Shared<std.sync.Mutex<LastSeen>>, home: str): D
             }
         }
     }
+    fn twice(id: u64) fails { flash.mac.Failed } {
+        std.sync.Shared.with_mutex(last) { mut l =>
+            match l.seen {
+                .Some(s) => if id < s.items.len() { s.items[id].twice()? } else { fail missing(id) },
+                .None => fail missing(id),
+            }
+        }
+    }
+    fn drag(id: u64, onto: u64) fails { flash.mac.Failed } {
+        std.sync.Shared.with_mutex(last) { mut l =>
+            match l.seen {
+                .Some(s) => if id < s.items.len() && onto < s.items.len() { s.items[id].drag(s.items[onto])? } else { fail missing(id) },
+                .None => fail missing(id),
+            }
+        }
+    }
+    fn scroll(down: bool) fails { flash.mac.Failed } { flash.mac.screen.scroll(down)? }
+    fn menu(pid: i32, name: str, press: bool) -> Option<str> { flash.mac.screen.menu(pid, name, press) }
+    fn mouse() -> Option<(f64, f64)> { flash.mac.platform.mouse_at() }
     fn forget() {
         std.sync.Shared.with_mutex(last) { mut l => l.seen = .None }
     }

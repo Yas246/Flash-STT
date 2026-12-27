@@ -28,6 +28,10 @@ pub shareable extern service Mac {
     fn post_key(key: u32, down: u32, flags: u64, text: [u16]) -> u32 = "flash_post_key"
     fn click_at(x: f64, y: f64) -> u32 = "flash_click_at"
     fn key_for(letter: u32) -> i32 = "flash_key_for"
+    fn mouse_at(mut out: [f64]) -> u32 = "flash_mouse_at"
+    fn double_click_at(x: f64, y: f64) -> u32 = "flash_double_click_at"
+    fn drag(x: f64, y: f64, to_x: f64, to_y: f64) -> u32 = "flash_drag"
+    fn scroll(x: f64, y: f64, lines: i32) -> u32 = "flash_scroll"
 
     // ---- Apps ----
     fn front_app(mut path: [u8], mut len: [u64]) -> i32 = "flash_front_app"

@@ -115,7 +115,26 @@ et n'utilisent pas de tiret cadratin.
 - **Le modèle de pilotage est Qwen 3.5 4B** : 9B n'a pas fait mieux et met presque
   deux fois plus de temps. Il tourne dans `llama-server`, à part, car l'app a déjà
   un ggml. Il ne choisit que parmi les apps, boutons et champs qui existent, et
-  réfléchit avant d'agir : l'ordre des clés dans `shape` compte.
+  réfléchit avant d'agir : l'ordre des clés compte.
+- **Sa réponse est tenue par une grammaire** (`local::grammar`, 2026-12-27) : un
+  JSON sur une ligne, réflexion courte. Mesuré : des réponses sans clés vont plus
+  vite mais écrivent à la mauvaise personne, et un JSON sans espace après « : » lui
+  fait couper ses mots de travers. Ne retire ni l'un ni l'autre.
+- **Trier une phrase se fait en deux fois** (`local::meant`, 2026-12-27) : un mot
+  d'abord (`QUICK`), puis, seulement sur un « non », la même question en
+  réfléchissant (`MEANT`). 64 phrases sur 64 bien triées, contre 63 avant. D'un trait
+  seulement, il ignorait 4 vrais ordres ; la consigne `MEANT` sans réflexion agissait 4
+  fois à tort.
+- **`llama-server` est livré dans l'app** (`blood/llama.sh`, `Contents/Helpers`,
+  2026-12-27), sans Homebrew. Sa version est fixée : les mesures valent pour elle.
+- **On n'écrit qu'à la personne nommée** (2026-12-27) : si « Marc » n'est nulle part
+  à l'écran, rien n'est envoyé et l'app dit qu'elle ne le trouve pas. C'est dans le
+  code (`local::recipient`), car un petit modèle choisit sinon la personne d'à côté.
+- **Reprendre la souris arrête tout** (2026-12-27), comme Skydive. Et « Non,
+  plutôt… », « Finalement… » corrigent la demande en cours (`Said.Rather`) ;
+  « Non, pas ça » tout seul ne fait toujours rien.
+- **On n'attend pas un temps fixe après un geste** (2026-12-27) : on relit l'écran
+  jusqu'à ce qu'il ait changé et ne bouge plus (`calm_screen`), 900 ms au plus.
 - **Un agent se branche par `flash-stt mcp`** (`pilot/bridge.rs`). Fermé par
   défaut (« Laisser un agent piloter »). Lancé par l'app, l'agent n'a que nos
   outils. Avec lui, le texte à l'écran quitte le Mac : les Réglages le disent.

@@ -107,6 +107,13 @@ pub fn settings_window() -> Settings needs { flash.mac.Mac } {
     }
 }
 
+/// Où est la souris de la personne.
+pub fn mouse_at() -> Option<(f64, f64)> needs { flash.mac.Mac } {
+    let at: Vec<f64> = Vec.filled(2, 0.0f64)
+    if flash.mac.Mac.mouse_at(mut at) == 0u32 { return .None }
+    .Some((at[0], at[1]))
+}
+
 pub fn mouse_down() -> bool needs { flash.mac.Mac } { flash.mac.Mac.mouse_down() == 1u32 }
 
 // ---- L'app à glisser dans la liste Accessibilité ----

@@ -138,7 +138,7 @@ test "enter_outside_a_search_waits" {
         let _ = b.said()
         assert answered(b, .Press("entree"), false) == "NON $REFUSED"
         let events = b.said()
-        assert events.len() == 1 && events[0] == "accord Entrée dans « Telegram » : « j'arrive bientôt » ?"
+        assert events.len() == 1 && events[0] == "accord Entrée dans « Paul » : « j'arrive bientôt » ?"
         let effects = b.effects()
         assert effects.len() == 1 && effects[0] == "texte:Telegram"
         assert answered(b, .Press("entree"), true) == "Appuyé sur entree"
@@ -308,6 +308,105 @@ test "the_question_says_where_and_what" {
         let long = b.said()
         let asked = long[long.len() - 1].clone()
         assert asked.starts_with("accord « Envoyer » dans « Paul » : « mot") && flash.core.text.count(asked) < 76
+    }
+    b.close()
+}
+
+test "the_wait_ends_when_the_screen_is_calm" {
+    let b = bench(Mac.new("Telegram"))
+    provide { FakeDesk(b.mac), std.sys.Clock.Test } {
+        b.hands.begin()
+        match try b.hands.look() { .Ok(_) => {}, .Err(_) => assert false }
+        let start = std.sys.Clock.now()
+        assert tried(b.hands, .Click(1)).starts_with("Cliqué sur « Paul")
+        let changed = (std.sys.Clock.now() - start) / 1_000_000
+        // Le trajet de la main, puis deux regards : 670 ms avant.
+        assert changed <= REACH + 130
+        // Rien ne change à l'écran : on laisse à l'app le temps qu'on lui laissait.
+        let again = std.sys.Clock.now()
+        assert tried(b.hands, .Press("bas")) == "Appuyé sur bas"
+        let still = (std.sys.Clock.now() - again) / 1_000_000
+        assert still >= 450 && still < 560
+    }
+    b.close()
+}
+
+priv fn move_mouse(b: Bench, x: f64) {
+    std.sync.Shared.with_mutex(b.mac) { mut m => m.mouse_x = x }
+}
+
+test "taking_the_mouse_back_stops_everything" {
+    let b = bench(in_telegram())
+    provide { FakeDesk(b.mac), std.sys.Clock.Test } {
+        b.hands.begin()
+        b.hands.mind_the_mouse()
+        // Un frôlement ne veut rien dire.
+        move_mouse(b, 330.0)
+        assert tried(b.hands, .Click(1)).starts_with("Cliqué")
+        std.sync.Shared.with_mutex(b.mac) { mut m => m.effects.clear() }
+        move_mouse(b, 420.0)
+        assert tried(b.hands, .Click(2)) == "NON $TAKEN"
+        assert b.hands.taken() && b.hands.halted()
+        assert tried(b.hands, .Click(2)) == "NON $HALTED"
+        assert b.effects().is_empty()
+        // Une nouvelle demande repart de zéro ; hors demande, la souris est libre.
+        b.hands.begin()
+        assert !b.hands.taken()
+        move_mouse(b, 900.0)
+        assert tried(b.hands, .Click(1)).starts_with("Cliqué")
+    }
+    b.close()
+}
+
+test "new_gestures_keep_the_guard" {
+    let b = bench(in_telegram())
+    provide { FakeDesk(b.mac), std.sys.Clock.Test } {
+        b.hands.begin()
+        assert tried(b.hands, .Twice(1)).starts_with("Double-cliqué sur « Paul")
+        assert tried(b.hands, .Menu("dupliquer")) == "Choisi « Dupliquer » dans les menus"
+        assert tried(b.hands, .Menu("Imprimer")).starts_with("NON Aucun menu de Telegram")
+        assert tried(b.hands, .Press("page_bas")) == "Appuyé sur page_bas"
+        let done = b.effects()
+        assert done.len() == 3 && done[0] == "deux clics:1" && done[1] == "menu:Dupliquer" && done[2] == "défile:true"
+        // Sans réponse, non : ni par un menu, ni en double-cliquant, ni en posant dessus.
+        assert tried(b.hands, .Menu("vider la corbeille")) == "NON $REFUSED"
+        assert tried(b.hands, .Twice(7)) == "NON $REFUSED"
+        assert tried(b.hands, .Drag(1, 8)) == "NON $REFUSED"
+        std.sync.Shared.with_mutex(b.mac) { mut m => m.app = "Notes"; m.notes[0] = "Installer Zoom.pkg" }
+        assert tried(b.hands, .Twice(2)) == "NON $REFUSED"
+        std.sync.Shared.with_mutex(b.mac) { mut m => m.app = "Telegram" }
+        assert b.effects().len() == 3
+        assert tried(b.hands, .Drag(1, 2)).starts_with("Posé « Paul")
+    }
+    b.close()
+}
+
+test "a_correction_replaces_our_own_text_and_no_other" {
+    let b = bench(Mac.new("Telegram"))
+    provide { FakeDesk(b.mac), std.sys.Clock.Test } {
+        std.sync.Shared.with_mutex(b.mac) { mut m => m.click("Paul") }
+        let shown = b.mac
+        b.hands.begin()
+        match try b.hands.look() { .Ok(_) => {}, .Err(_) => assert false }
+        assert tried(b.hands, .Write("dans dix minutes", .Some(6))).starts_with("Écrit")
+        // Deux morceaux d'une même demande se suivent.
+        assert tried(b.hands, .Write(", bisous", .Some(6))).starts_with("Écrit")
+        assert std.sync.Shared.with_mutex(shown) { mut m => m.fields[1].clone() } == "dans dix minutes, bisous"
+        std.sync.Shared.with_mutex(b.mac) { mut m => m.fields[1] = "" }
+        assert tried(b.hands, .Write("dans dix minutes", .Some(6))).starts_with("Écrit")
+        // Arrêtée en route, puis corrigée : l'ancien texte s'en va.
+        b.hands.halt()
+        b.hands.begin()
+        match try b.hands.look() { .Ok(_) => {}, .Err(_) => assert false }
+        assert tried(b.hands, .Write("dans quinze minutes", .Some(6))).starts_with("Écrit")
+        assert std.sync.Shared.with_mutex(shown) { mut m => m.fields[1].clone() } == "dans quinze minutes"
+        // La personne y a touché : on n'efface pas.
+        b.hands.halt()
+        std.sync.Shared.with_mutex(b.mac) { mut m => m.fields[1] = "dans quinze minutes si tout va bien" }
+        b.hands.begin()
+        match try b.hands.look() { .Ok(_) => {}, .Err(_) => assert false }
+        assert tried(b.hands, .Write("!", .Some(6))).starts_with("Écrit")
+        assert std.sync.Shared.with_mutex(shown) { mut m => m.fields[1].clone() } == "dans quinze minutes si tout va bien!"
     }
     b.close()
 }
