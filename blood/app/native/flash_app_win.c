@@ -80,6 +80,21 @@ void flash_app_setenv(const char *name, const char *value) {
     (void)SetEnvironmentVariableA(name, value);
 }
 
+// ---- Fin ----
+
+static DWORD WINAPI gone(void *ms) {
+    Sleep((DWORD)(uintptr_t)ms);
+    TerminateProcess(GetCurrentProcess(), 0);
+    return 0;
+}
+
+// Tout est enregistré, il ne reste qu'à défaire les fenêtres. Windows s'y fige
+// parfois sans carte graphique : l'app quittée ne doit pas rester là, cachée.
+void flash_app_gone_within(uint32_t ms) {
+    HANDLE thread = CreateThread(NULL, 0, gone, (void *)(uintptr_t)ms, 0, NULL);
+    if (thread != NULL) CloseHandle(thread);
+}
+
 // ---- Fenêtres ----
 
 typedef struct {

@@ -9,6 +9,7 @@ pub shareable extern service Native {
     // Windows seulement : zéro ailleurs.
     fn awake() -> u32 = "flash_app_awake"
     fn watch() -> u32 = "flash_app_watch"
+    fn gone_within(ms: u32) = "flash_app_gone_within"
     fn next(mut text: [u8], mut len: [u32]) -> u32 = "flash_app_next"
     fn setenv(name: std.ffi.CStr, value: std.ffi.CStr) = "flash_app_setenv"
 

@@ -56,6 +56,7 @@ void flash_app_drain(void) {
 // Pour Windows seulement (`flash_app_win.c`) : ici, le tube suffit, et c'est
 // `/bin/sh` qui veille sur le modèle.
 uint32_t flash_app_awake(void) { return 0; }
+void flash_app_gone_within(uint32_t ms) { (void)ms; }
 uint32_t flash_app_watch(void) { return 0; }
 
 static void push(uint32_t kind, NSString *text) {

@@ -14,8 +14,8 @@ $voice = (Resolve-Path "$PSScriptRoot/../test-assets/test_dictation.wav").Path.R
 $light = 'ggml-base.bin'; $flow = 'nemotron-3.5-asr-streaming-0.6b-Q8_0.gguf'
 foreach ($m in $light, $flow) { New-Item -ItemType HardLink -Path "$home_/models/$m" -Target (Join-Path $PSScriptRoot "build/modeles/$m") | Out-Null }
 $script = @('wait ready 30', 'sleep 4000')
-# Le même fichier, fenêtre ouverte puis fermée : ce que coûte le dessin de la page.
-$script += "drop $voice", 'wait file 200', 'sleep 1500', 'close', 'wait closed 5', 'sleep 1500', "drop $voice", 'wait file 200', 'sleep 500', 'open', 'sleep 800'
+# Le même fichier, fenêtre ouverte puis fermée, en alternant : ce que coûte la page.
+for ($i = 0; $i -lt 5; $i++) { $script += "drop $voice", 'wait file 200', 'sleep 1200', 'close', 'wait closed 5', 'sleep 1200', "drop $voice", 'wait file 200', 'sleep 500', 'open', 'sleep 1200' }
 # Vécu : figée en fermant, après une dictée (sa bande, Échap pris puis rendu) et un
 # fichier lu par un modèle qu'on venait de choisir.
 for ($i = 0; $i -lt $Times; $i++) {

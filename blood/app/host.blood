@@ -262,7 +262,9 @@ pub fn declare(app: App, mut sh: ui.app.Shell<Win, flash.view.Msg>) {
         })
         sh.on_close(host_msg("close"))
     }
-    if app.band.up || app.anchored() {
+    // Sur Windows, jamais sans fenêtre : la dernière emporterait le dessin, et sans
+    // carte graphique Windows se fige parfois en le défaisant (`d3d10warp`).
+    if app.band.up || app.anchored() || std.os.windows() {
         sh.window_with(.Band, BAND_TITLE, hud_spec(flash.view.overlay.SIZE, app.band, app.band.up, true, theme))
     }
     if app.session.up {

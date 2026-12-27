@@ -75,6 +75,9 @@ et n'utilisent pas de tiret cadratin.
       `parent_view` et `file_name_view` ne connaissent que `/`, même sur Windows.
     - Brancher Claude Code, Codex ou OpenCode ne s'y propose pas (`flash.view.AGENTS`) :
       Blood n'y ouvre pas la prise dont ils ont besoin. Le modèle du PC, lui, y est.
+    - Il y reste toujours une fenêtre, cachée au besoin. Sans carte graphique, Windows
+      se fige parfois (1 fois sur 180) quand la dernière emporte le dessin : pile dans
+      `d3d10warp`. `blood/gel.ps1`, par `windows-gel.yml`, rejoue ce cas sur huit machines.
     - 0.4.5 est la première à essayer sur Windows (2026-12-27) : une version d'essai sur
       GitHub (`--prerelease`), sans lien sur le site pour l'instant.
       Sans carte graphique, Turbo allégé met 54 s pour 5,6 s de voix sur 4 processeurs.

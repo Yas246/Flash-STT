@@ -245,6 +245,7 @@ priv fn interface(start: Start, c: flash.engine.Controller, pilot: flash.pilot.P
         frames.step(mut r, mut app, spent)
     }
     leave(mut app, c)
+    Native.gone_within(15_000)
     if app.trial.failures > 0 { 3u8 } else { 0u8 }
 }
 
