@@ -304,20 +304,8 @@ fn insertion(s: &Ui, l: &Look) -> Vec<El> {
             x.insert_delay_ms = v.round() as u32;
         }),
     ));
-    let orders = "Ouvrir tes apps à la voix";
     vec![
         group(l, "arrive", "Comment le texte arrive dans ton app", arrive),
-        group(
-            l,
-            "orders",
-            "Commandes à la voix",
-            vec![setting(
-                l,
-                orders,
-                "Dis seulement « Ouvre Spotify » : l'app s'ouvre dès que tu te tais, rien n'est écrit.",
-                switch(l, "orders", orders, s.s.voice_commands, |s| { s.save(|x| x.voice_commands = !x.voice_commands); }),
-            )],
-        ),
     ]
 }
 

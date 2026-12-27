@@ -7,7 +7,6 @@ mod ahead;
 mod audio;
 mod clipboard;
 mod collect;
-mod command;
 mod controller;
 mod diarize;
 mod engine;

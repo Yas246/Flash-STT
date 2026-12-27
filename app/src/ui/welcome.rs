@@ -38,7 +38,6 @@ pub enum Step {
     Key,
     Type,
     Say,
-    Order,
     Start,
     End,
 }
@@ -65,10 +64,6 @@ pub struct Welcome {
     /// Dernière dictée sans un mot.
     pub mute: bool,
     pub kept: bool,
-    /// Ce qui a été compris à la place d'un ordre.
-    pub misheard: Option<String>,
-    pub opened: Option<String>,
-    pub no_order: bool,
     /// La question du démarrage a eu sa réponse.
     pub started: bool,
 }
@@ -89,8 +84,6 @@ impl Ui {
             Step::Type
         } else if !w.kept {
             Step::Say
-        } else if w.opened.is_none() && !w.no_order && self.s.voice_commands {
-            Step::Order
         } else if !self.autostart && !w.started {
             Step::Start
         } else {
@@ -119,7 +112,7 @@ impl Ui {
         match self.step() {
             None | Some(Step::Start | Step::End) => Lesson::None,
             Some(_) if !in_front => Lesson::None,
-            Some(Step::Say | Step::Order) if self.model_ready() => Lesson::Rehearse,
+            Some(Step::Say) if self.model_ready() => Lesson::Rehearse,
             Some(_) => Lesson::Press,
         }
     }
@@ -214,16 +207,7 @@ impl Ui {
                     w.said = Some(said);
                 }
             }
-            Some(Step::Order) if !said.is_empty() => w.misheard = Some(said),
             _ => {}
-        });
-    }
-
-    pub fn on_opened(&mut self, app: &str) {
-        let app = app.to_string();
-        self.learn(|w| {
-            w.kept = true;
-            w.opened = Some(app);
         });
     }
 
@@ -317,11 +301,6 @@ fn written(s: &Ui, w: &Welcome, now: Step) -> Vec<Written> {
             add("say", said.clone(), Mark::Tick);
         }
     }
-    if past(Step::Order) {
-        if let Some(app) = &w.opened {
-            add("order", format!("Tu as ouvert {app}."), Mark::Tick);
-        }
-    }
     if past(Step::Start) {
         let (words, mark) = if s.autostart { (format!("Je démarre avec {YOURS}."), Mark::Tick) } else { ("Tu m'ouvres toi-même.".into(), Mark::Skipped) };
         add("start", words, mark);
@@ -338,7 +317,6 @@ fn keys(combo: &str, with: &str) -> String {
 }
 
 /// La calculatrice est sur toutes les machines, et l'ouvrir ne dérange rien.
-const ORDER: &str = "Ouvre la calculatrice";
 
 /// Un interligne du cahier.
 fn unit(l: &Look) -> f32 {
@@ -346,15 +324,12 @@ fn unit(l: &Look) -> f32 {
 }
 
 /// Le nom des étapes, pour la navigation : ce qui reste à faire se voit.
-fn steps(s: &Ui) -> Vec<(Step, &'static str, &'static str)> {
+fn steps(_s: &Ui) -> Vec<(Step, &'static str, &'static str)> {
     let mut all = vec![(Step::Look, "look", "Apparence"), (Step::Model, "model", "Modèle"), (Step::Mic, "mic", "Micro"), (Step::Key, "key", "Raccourci")];
     if cfg!(target_os = "macos") {
         all.push((Step::Type, "type", "Autorisation"));
     }
     all.push((Step::Say, "say", "Première phrase"));
-    if s.s.voice_commands {
-        all.push((Step::Order, "order", "Premier ordre"));
-    }
     all.push((Step::Start, "start", "Démarrage"));
     all
 }
@@ -577,9 +552,9 @@ fn field(s: &Ui, w: &Welcome, now: Step, l: &Look) -> Option<El> {
             let bar = Progress::new(Some(share(d))).height(6.0).color(if d.paused { t.muted } else { t.accent }).build(&l.k);
             return Some(col().key("wait").label("Téléchargement du modèle").w_full().max_w(560.0).child(bar));
         }
-        (Step::Say | Step::Order, _) if speaking => line(s.state, &s.preview, &s.wave, lines),
+        (Step::Say, _) if speaking => line(s.state, &s.preview, &s.wave, lines),
         (Step::Say, Some(said)) => col().w_full().min_h(U * 8.0).py(5.0).child(text(said.clone()).key("said").w_full().font(theme::hand(U / theme::X_HEIGHT, 30.0)).color(t.ink).wrap()),
-        (Step::Say | Step::Order, _) => line(SystemState::Idle, "", &s.wave, lines),
+        (Step::Say, _) => line(SystemState::Idle, "", &s.wave, lines),
         _ => return None,
     };
     Some(panel(l).key("field").w(outer).px(t.inset).py(8.0).child(inside.key("inside")))
@@ -611,7 +586,7 @@ fn current(s: &Ui, w: &Welcome, now: Step, l: &Look, u: f32, lines: usize) -> El
     if now == Step::Mic && w.listening.is_some() {
         return line(SystemState::Recording, &words, &s.probe);
     }
-    if speaking && matches!(now, Step::Say | Step::Order) {
+    if speaking && matches!(now, Step::Say) {
         return line(s.state, &s.preview, &s.wave);
     }
     if now == Step::Model {
@@ -638,7 +613,6 @@ fn words(s: &Ui, w: &Welcome, now: Step) -> String {
         Step::Type => "Laisse-moi écrire à ta place.".into(),
         Step::Say if !s.model_ready() => "Encore un instant.".into(),
         Step::Say => "Dis ta première phrase.".into(),
-        Step::Order => format!("Dis « {ORDER} »."),
         Step::Start => format!("Je démarre avec {YOURS} ?"),
         Step::End => "C'est à toi.".into(),
     }
@@ -839,13 +813,6 @@ fn below(s: &Ui, w: &Welcome, now: Step, l: &Look, layer: &mut Vec<El>) -> (Stri
                 "Appuie encore quand tu as fini, ou tais-toi : ta phrase s'écrit.".into()
             } else if w.mute { format!("Je n'ai entendu aucun mot. Appuie{again}.") } else { format!("Ce que tu veux, une vraie phrase. Appuie{again}.") },
             vec![acts(vec![caps(), mouse()])],
-        ),
-        Step::Order => (
-            match &w.misheard {
-                Some(t) => format!("J'ai compris « {} ». Redis juste « {ORDER} ».", t.trim_end_matches('.')),
-                None => format!("Un ordre court ouvre l'app et n'écrit rien. Appuie{}.", if s.s.record_mode == RecordMode::Manual { " et parle, elle s'ouvre dès que tu te tais" } else { " et parle" }),
-            },
-            vec![acts(vec![caps(), mouse(), quiet("no-order", "Continuer sans essayer", |s, _| s.learn(|w| w.no_order = true))])],
         ),
         Step::Start => {
             let tray = if cfg!(target_os = "macos") { "dans la barre des menus" } else { "près de l'horloge" };

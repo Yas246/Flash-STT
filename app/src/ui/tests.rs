@@ -120,17 +120,16 @@ fn introduction_moves_on_only_when_each_thing_is_done() {
     s.on_said("Bonjour.");
     assert_eq!(s.step(), Some(Step::Say), "sa phrase reste à l'écran");
     s.welcome.as_mut().unwrap().kept = true;
-    s.on_said("Ouvre la porte.");
-    assert_eq!(s.step(), Some(Step::Order));
     // Le bug du 2026-12-26 : introduction fermée, le raccourci restait muet.
     use crate::controller::Lesson;
-    for w in [Welcome::default(), s.welcome.clone().unwrap()] {
+    let mut saying = s.welcome.clone().unwrap();
+    saying.kept = false;
+    for w in [Welcome::default(), saying] {
         let kept = s.welcome.replace(w);
         assert_ne!(s.lesson(true), Lesson::None);
         assert_eq!(s.lesson(false), Lesson::None, "hors de l'introduction, le raccourci dicte");
         s.welcome = kept;
     }
-    s.on_opened("Calculatrice");
     assert_eq!(s.step(), Some(Step::Start), "le démarrage avec la machine se demande, il ne s'impose pas");
     s.autostart = true;
     assert_eq!(s.step(), Some(Step::End), "déjà réglé, on ne demande rien");
@@ -230,7 +229,7 @@ fn end_of_introduction_stays_still() {
     for look in ["cahier", "net", "contraste"] {
         for size in [(1040.0, 720.0), (680.0, 520.0)] {
             let mut places = Vec::new();
-            for scene in ["welcome-say", "welcome-said", "welcome-order", "welcome-start", "welcome-end"] {
+            for scene in ["welcome-say", "welcome-said", "welcome-start", "welcome-end"] {
                 let mut s = Ui::new(Settings::default());
                 SCENES.iter().find(|(n, _)| *n == scene).unwrap().1(&mut s);
                 s.s.look = look.into();

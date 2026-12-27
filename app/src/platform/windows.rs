@@ -1,8 +1,6 @@
 //! Windows : frappe Unicode et collage par SendInput, sons par winmm.
 
 use super::Local;
-use crate::command::App;
-use std::os::windows::process::CommandExt;
 use std::process::Command;
 use std::time::Duration;
 use windows::Win32::Foundation::{FILETIME, SYSTEMTIME};
@@ -62,20 +60,6 @@ pub fn type_units(units: &[u16]) -> Result<(), String> {
 }
 
 /// Lancer une commande sans faire clignoter de console.
-const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-
-/// Le menu Démarrer, apps du Microsoft Store comprises, avec les noms affichés.
-pub fn list_apps() -> Vec<App> {
-    let script = "[Console]::OutputEncoding=[Text.Encoding]::UTF8; Get-StartApps | ForEach-Object { $_.Name + \"`t\" + $_.AppID }";
-    let out = Command::new("powershell").args(["-NoProfile", "-NonInteractive", "-Command", script]).creation_flags(CREATE_NO_WINDOW).output();
-    let Ok(out) = out else { return Vec::new() };
-    String::from_utf8_lossy(&out.stdout).lines().filter_map(|l| l.split_once('\t')).map(|(name, id)| App::new(name, &[], id.trim())).collect()
-}
-
-pub fn open_app(target: &str) -> Result<(), String> {
-    // L'Explorateur rend un code d'erreur même quand tout va bien.
-    Command::new("explorer.exe").arg(format!("shell:AppsFolder\\{target}")).spawn().map(drop).map_err(|e| e.to_string())
-}
 
 pub fn paste_clipboard() -> Result<(), String> {
     let down = KEYBD_EVENT_FLAGS::default();

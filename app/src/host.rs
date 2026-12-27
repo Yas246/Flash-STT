@@ -75,7 +75,6 @@ impl Desktop {
                 self.wave.read();
                 self.hud.update(move |h, _| h.preview = text);
             }
-            AppEvent::Engine(EngineEvent::Opened(app)) => self.flash(app, "s'ouvre".into(), false),
             // On dicte depuis une autre app : la fenêtre de Flash STT, qui dit
             // aussi l'erreur, est souvent fermée.
             AppEvent::Engine(EngineEvent::Error(why)) => self.flash("Problème", why.clone(), true),

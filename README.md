@@ -15,8 +15,6 @@ Windows, Metal sur Mac).
   push-to-talk. `Échap` annule
   l'enregistrement. `Ctrl+Shift+P` met en pause : modèle déchargé, hotkey
   désactivée.
-- **Ouvrir une app à la voix** : dis seulement « Ouvre Spotify », l'app s'ouvre
-  dès que tu te tais et rien n'est écrit. Désactivable dans Réglages > Texte.
 - **3 modes d'insertion** : collage via presse-papier (défaut ; le texte reste
   dans le presse-papier, restauration de l'ancien contenu en option), frappe
   directe (SendInput Unicode, accents et emoji inclus, presse-papier jamais

@@ -111,15 +111,6 @@ pub fn open_typing_settings() {
     sys::open_typing_settings();
 }
 
-/// Les apps installées. Assez rapide pour être refait souvent (≈ 0,1 s).
-pub fn list_apps() -> Vec<crate::command::App> {
-    sys::list_apps()
-}
-
-pub fn open_app(target: &str) -> Result<(), String> {
-    sys::open_app(target)
-}
-
 /// Colle le presse-papier dans l'app au focus (Ctrl+V, ou Cmd+V sur Mac).
 pub fn paste_clipboard() -> Result<(), String> {
     sys::paste_clipboard()

@@ -164,15 +164,10 @@ fn welcome_said(s: &mut Ui) {
     s.state = SystemState::Idle;
     s.welcome = Some(Welcome { said: Some("Bonjour, c'est ma première phrase et je suis assis dans la cuisine avec un café.".into()), ..learnt() });
 }
-fn welcome_order(s: &mut Ui) {
-    welcome_said(s);
-    let said = s.welcome.take().and_then(|w| w.said);
-    s.welcome = Some(Welcome { said, kept: true, ..learnt() });
-}
 fn welcome_start(s: &mut Ui) {
-    welcome_order(s);
+    welcome_said(s);
     if let Some(w) = &mut s.welcome {
-        w.opened = Some("Calculatrice".into());
+        w.kept = true;
     }
 }
 fn welcome_end(s: &mut Ui) {
@@ -392,7 +387,6 @@ pub static SCENES: &[(&str, fn(&mut Ui))] = &[
     ("welcome-wait", welcome_wait),
     ("welcome-say", welcome_say),
     ("welcome-said", welcome_said),
-    ("welcome-order", welcome_order),
     ("welcome-start", welcome_start),
     ("welcome-end", welcome_end),
     ("file", file),

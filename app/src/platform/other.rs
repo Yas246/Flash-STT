@@ -15,12 +15,6 @@ pub fn type_units(_: &[u16]) -> Result<(), String> {
 pub fn paste_clipboard() -> Result<(), String> {
     Err("Collage automatique indisponible sur ce système".into())
 }
-pub fn list_apps() -> Vec<crate::command::App> {
-    Vec::new()
-}
-pub fn open_app(_: &str) -> Result<(), String> {
-    Err("Ouverture d'app indisponible sur ce système".into())
-}
 
 pub fn in_front() -> bool {
     true

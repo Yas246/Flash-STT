@@ -166,7 +166,6 @@ impl Controller {
 
     /// Charge le modèle dès le lancement, pas à la première dictée.
     pub fn warm_start(self: &Arc<Self>) {
-        self.engine.learn_apps();
         if self.model_ready() {
             self.reload_model();
         }

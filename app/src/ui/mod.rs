@@ -560,10 +560,6 @@ impl Ui {
                 self.preview.clear();
                 self.say_bad(e);
             }
-            EngineEvent::Opened(app) => {
-                self.preview.clear();
-                self.on_opened(&app);
-            }
             EngineEvent::Model => {}
             EngineEvent::Preview(text) => self.preview = text,
             EngineEvent::ModelMissing if self.welcome.is_some() => {}

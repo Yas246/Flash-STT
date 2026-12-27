@@ -43,8 +43,6 @@ pub struct Settings {
     pub look: String,
     /// L'introduction a été faite ou passée.
     pub welcomed: bool,
-    /// « Ouvre Spotify » ouvre l'app au lieu de l'écrire.
-    pub voice_commands: bool,
     pub partial_preview: bool, // bottom-center | top-center | top-left | top-right | bottom-left | bottom-right
     pub accent: String,
     pub theme: String,
@@ -91,7 +89,6 @@ impl Default for Settings {
             collect_contributor: String::new(),
             look: "cahier".into(),
             welcomed: false,
-            voice_commands: true,
             partial_preview: true,
             accent: "blue".into(),
             theme: "system".into(),

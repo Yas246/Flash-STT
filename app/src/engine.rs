@@ -19,8 +19,6 @@ pub enum EngineEvent {
     Level(f32),
     Done(String),
     Error(String),
-    /// La dictée était un ordre : cette app vient d'être ouverte.
-    Opened(String),
     /// Le modèle en mémoire a changé.
     Model,
     /// Instantané du texte de prévisualisation : à AFFICHER EN REMPLACEMENT
@@ -110,8 +108,6 @@ struct NativeStream {
     stop: Arc<AtomicBool>,
     /// Texte final déposé par le worker.
     result: Arc<Mutex<Option<String>>>,
-    /// Dernier aperçu.
-    seen: Arc<Mutex<String>>,
     /// Échantillons consommés par le modèle (renseigné en fin de worker).
     fed: Arc<AtomicUsize>,
     _worker: std::thread::JoinHandle<()>,
@@ -119,7 +115,6 @@ struct NativeStream {
 
 use crate::ahead::{self, Ahead};
 use crate::audio::AudioCapture;
-use crate::command::{self, App};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 pub struct DictationEngine {
@@ -134,8 +129,6 @@ pub struct DictationEngine {
     loaded_model: Arc<Mutex<String>>,
     history: Option<Arc<crate::history::HistoryStore>>,
     last_duration: Mutex<u64>,
-    /// Les apps que la voix peut ouvrir, et quand la liste a été faite.
-    apps: RwLock<(Vec<App>, Option<std::time::Instant>)>,
     /// Introduction : le texte s'affiche dans la fenêtre, rien n'est collé.
     rehearsing: AtomicBool,
     /// Un ordre a arrêté l'enregistrement tout seul, à ce moment.
@@ -179,7 +172,6 @@ impl DictationEngine {
             loaded_model: Arc::new(Mutex::new(String::new())),
             history,
             last_duration: Mutex::new(0),
-            apps: RwLock::default(),
             rehearsing: AtomicBool::new(false),
             obeyed_at: Mutex::default(),
             stopped_at: Mutex::new(std::time::Instant::now()),
@@ -286,8 +278,6 @@ impl DictationEngine {
         let stop_worker = Arc::clone(&stop);
         let result = Arc::new(Mutex::new(None));
         let result_worker = Arc::clone(&result);
-        let seen = Arc::new(Mutex::new(String::new()));
-        let seen_worker = Arc::clone(&seen);
         let fed = Arc::new(AtomicUsize::new(0));
         let fed_worker = Arc::clone(&fed);
         self.stream_workers.fetch_add(1, Ordering::Relaxed);
@@ -301,7 +291,6 @@ impl DictationEngine {
                     rx,
                     stop_worker,
                     Box::new(move |text| {
-                        seen_worker.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone_from(&text);
                         (emitter)(EngineEvent::Preview(text));
                     }),
                 );
@@ -318,7 +307,7 @@ impl DictationEngine {
                 *result_worker.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(out.text.unwrap_or_default());
             })
             .expect("thread native-stream");
-        Some(NativeStream { tx, stop, result, seen, fed, _worker: worker })
+        Some(NativeStream { tx, stop, result, fed, _worker: worker })
     }
 
     pub fn request_start(self: &Arc<Self>) -> Result<(), String> {
@@ -349,7 +338,6 @@ impl DictationEngine {
         if stream.is_none() {
             self.preload();
         }
-        self.learn_apps();
         match AudioCapture::start(
             move |lvl, chunk| {
                 (level_emitter)(EngineEvent::Level(lvl));
@@ -679,22 +667,6 @@ impl DictationEngine {
             (self.emitter)(EngineEvent::Done(String::new()));
             return Ok(String::new());
         }
-        if let Some(app) = self.order(&text) {
-            let opened = crate::platform::open_app(&app.target);
-            self.fsm.force_state(SystemState::Idle, "order");
-            return match opened {
-                Ok(()) => {
-                    log::info!("app ouverte {} ms après l'arrêt", self.stopped_at.lock().unwrap_or_else(std::sync::PoisonError::into_inner).elapsed().as_millis());
-                    crate::sounds::play(crate::sounds::SoundKind::Done);
-                    (self.emitter)(EngineEvent::Opened(app.name));
-                    Ok(String::new())
-                }
-                Err(e) => {
-                    (self.emitter)(EngineEvent::Error(e.clone()));
-                    Err(e)
-                }
-            };
-        }
         let waited = self.stopped_at.lock().unwrap_or_else(std::sync::PoisonError::into_inner).elapsed();
         let placed = if self.rehearsing.load(Ordering::Acquire) { Ok(()) } else { self.inserter.insert(&text, waited) };
         match placed {
@@ -719,43 +691,6 @@ impl DictationEngine {
                 Err(e)
             }
         }
-    }
-
-    /// Refait la liste des apps en tâche de fond si elle date.
-    pub fn learn_apps(self: &Arc<Self>) {
-        let fresh = self.apps.read().unwrap_or_else(std::sync::PoisonError::into_inner).1.is_some_and(|t| t.elapsed() < Duration::from_secs(300));
-        if fresh || !self.settings.read().unwrap_or_else(std::sync::PoisonError::into_inner).voice_commands {
-            return;
-        }
-        let me = Arc::clone(self);
-        std::thread::spawn(move || {
-            let apps = crate::platform::list_apps();
-            log::info!("{} apps à ouvrir à la voix", apps.len());
-            *me.apps.write().unwrap_or_else(std::sync::PoisonError::into_inner) = (apps, Some(std::time::Instant::now()));
-        });
-    }
-
-    /// L'app que `text` demande d'ouvrir, si les ordres sont activés.
-    fn order(&self, text: &str) -> Option<App> {
-        if !self.settings.read().unwrap_or_else(std::sync::PoisonError::into_inner).voice_commands {
-            return None;
-        }
-        command::find(text, &self.apps.read().unwrap_or_else(std::sync::PoisonError::into_inner).0).cloned()
-    }
-
-    /// Un ordre complet vient-il d'être dit ? On n'attend pas le raccourci.
-    fn ordered(&self, sess: &ActiveSession) -> bool {
-        let limit = ahead::hush(self.settings.read().unwrap_or_else(std::sync::PoisonError::into_inner).vad_threshold);
-        let heard = sess.heard.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        let said = match &sess.stream {
-            // Le modèle continu peut encore ajouter un mot : une vraie pause.
-            Some(s) if heard.len() > 2 * ahead::PAUSE && ahead::quiet(&heard[heard.len() - 2 * ahead::PAUSE..], limit) => {
-                Some(s.seen.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone())
-            }
-            Some(_) => None,
-            None => sess.ahead.lock().unwrap_or_else(std::sync::PoisonError::into_inner).complete(&heard, limit),
-        };
-        said.is_some_and(|t| self.order(&t).is_some())
     }
 
     pub fn rehearse(&self, on: bool) {
@@ -1013,11 +948,6 @@ impl DictationEngine {
                 let elapsed = sess.started_at.elapsed();
                 if sess.stream.is_none() {
                     me.read_along(&sess.heard, &sess.ahead, sess.saw_speech, &mut sess.partial_at);
-                }
-
-                if me.ordered(sess) {
-                    me.stop_alone(guard);
-                    return;
                 }
 
                 // Introduction : le micro ne reste jamais ouvert, même dans le bruit.
