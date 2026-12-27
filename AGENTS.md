@@ -15,7 +15,14 @@ et n'utilisent pas de tiret cadratin.
   trop) : on n'écrit nulle part « mieux que Skydive » sans un chiffre à nous.
 - **La page du site doit être simple et comprise par tous ceux qui y arrivent**
   (2026-12-27) : on y parle à quelqu'un qui ne sait pas ce qu'est un modèle.
-  Cinq parties, un seul bouton. La cursive n'y sert qu'à ce qu'on dit à voix haute.
+  Une seule idée : la voix est un trait qui sort d'une bouche, écrit la demande,
+  entre dans le Mac et entoure ce que l'app touche. Six parties, un seul bouton,
+  un aplat de couleur par partie. La cursive n'y sert qu'à ce qu'on dit à voix
+  haute ; le reste est en Gabarito et Figtree (2026-12-27).
+- **La démonstration du site ne ment pas** : elle se dit accélérée, et « Refuser »
+  montre un message qui ne part pas. Aucun script, sauf le bouton « Copier ».
+  `engineIncluded` dans `site.ts` enlève l'étape du Terminal : à passer à `true` en
+  publiant la première version 0.4.
 - **Le site montre le pilotage, pas la dictée** (2026-12-26). « Ce n'est pas une app
   de dictée » : l'ouverture, la démonstration et l'image de partage montrent un Mac
   qui obéit. La dictée n'a qu'une réponse dans les questions. Le site est en Astro.
@@ -239,9 +246,9 @@ retouche visuelle, regarde vraiment l'écran (`--snap`, voir le README) en clair
 en sombre et en 680 x 520.
 
 `website/src/site.ts` porte la version et la taille du fichier réellement servi :
-à changer au moment où l'installeur change, pas avant. Les captures du site sont
-des `--snap` de l'app, les icônes se refont avec `node icons.mjs`. Avant de pousser le
-site : `npm run lint`, `npm run typecheck`, `npm run build` dans `website/`.
+à changer au moment où l'installeur change, pas avant. Le site n'a plus de
+captures : tout y est dessiné. Les icônes se refont avec `node icons.mjs`. Avant de
+pousser le site : `npm run lint`, `npm run typecheck`, `npm run build` dans `website/`.
 
 ## Déployer le site
 

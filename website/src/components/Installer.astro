@@ -1,0 +1,157 @@
+---
+import { SITE } from "../site";
+import Copier from "./Copier.astro";
+import Prendre from "./Prendre.astro";
+
+const { engineIncluded, size } = SITE.mac;
+---
+
+<section id="installer" class="installer pan">
+  <h2>À installer une seule fois.</h2>
+  <p class="grandes">
+    Il te faut un Mac à puce Apple (M1 ou plus récent), macOS&nbsp;13 ou plus, et 3,3&nbsp;Go d'espace libre. Pour vérifier, ouvre le menu Pomme,
+    puis «&nbsp;À propos de ce Mac&nbsp;».
+  </p>
+
+  <ol>
+    <li>
+      <h3>Télécharge l'app <small>{size}</small></h3>
+      <div>
+        <p>Ouvre le fichier, puis glisse Flash STT dans le dossier Applications.</p>
+        <Prendre />
+      </div>
+    </li>
+    <li>
+      <h3>Ouvre-la quand même</h3>
+      <div>
+        <p>
+          Apple n'a pas vérifié l'app, alors ton Mac la bloque la première fois. Va dans Réglages Système, «&nbsp;Confidentialité et
+          sécurité&nbsp;», et clique sur «&nbsp;Ouvrir quand même&nbsp;».
+        </p>
+      </div>
+    </li>
+    <li>
+      <h3>Laisse-la t'entendre <small>574&nbsp;Mo</small></h3>
+      <div>
+        <p>
+          L'app télécharge le fichier qui comprend ta voix, puis te guide. Ton Mac te demande deux autorisations&nbsp;: le micro, pour
+          t'entendre, et «&nbsp;Accessibilité&nbsp;», pour cliquer et écrire à ta place.
+        </p>
+      </div>
+    </li>
+    <li>
+      <h3>Donne-lui de quoi réfléchir <small>2,7&nbsp;Go</small></h3>
+      <div>
+        <p>
+          Dans l'app, ouvre Réglages, «&nbsp;Piloter&nbsp;», et clique sur «&nbsp;Télécharger&nbsp;». Ce fichier s'appelle un modèle. C'est lui qui
+          choisit où cliquer et quoi écrire.
+        </p>
+        <p>
+          Tu as déjà Claude Code, Codex ou OpenCode&nbsp;? Choisis-le au même endroit, sans rien télécharger, et c'est fini. Mais le texte à
+          l'écran quitte alors ton Mac.
+        </p>
+      </div>
+    </li>
+    {
+      !engineIncluded && (
+        <li>
+          <h3>Copie une commande</h3>
+          <div>
+            <p>
+              Le modèle a besoin d'un programme gratuit, llama.cpp. Ouvre l'app Terminal de ton Mac, colle cette ligne et appuie sur
+              Entrée.
+            </p>
+            <Copier text="brew install llama.cpp" />
+            <p>
+              Le Terminal répond «&nbsp;command not found: brew&nbsp;»&nbsp;? Installe d'abord <a class="lien" href="https://brew.sh/fr/">Homebrew</a>, puis
+              recommence.
+            </p>
+          </div>
+        </li>
+      )
+    }
+  </ol>
+</section>
+
+<style>
+  .installer {
+    background: var(--blanc);
+  }
+
+  ol {
+    display: grid;
+    gap: clamp(3rem, 5vw, 5rem);
+    margin-top: clamp(3.5rem, 7vw, 7rem);
+    counter-reset: etape;
+  }
+
+  li {
+    display: grid;
+    grid-template-columns: 3.25rem minmax(0, 1fr);
+    gap: 1rem 0.9rem;
+    align-items: start;
+    counter-increment: etape;
+  }
+
+  li::before {
+    grid-row: 1 / 3;
+    color: var(--encre);
+    content: counter(etape);
+    font: 900 4.5rem/0.74 var(--titre);
+  }
+
+  h3 {
+    font-size: clamp(1.6rem, 2.6vw, 2.75rem);
+  }
+
+  small {
+    display: inline-block;
+    font: 600 1.05rem/1.2 var(--texte);
+    letter-spacing: 0;
+    white-space: nowrap;
+  }
+
+  li div {
+    display: grid;
+    gap: 1.1rem;
+    justify-items: start;
+  }
+
+  li div p {
+    max-width: 38rem;
+    font-size: clamp(1.125rem, 1.35vw, 1.4rem);
+    line-height: 1.6;
+  }
+
+  li div :global(.commande) {
+    width: 100%;
+  }
+
+  @media (max-width: 379px) {
+    li div :global(.prendre) {
+      padding-inline: 1.2rem;
+      font-size: 1.1rem;
+    }
+  }
+
+  @media (min-width: 1000px) {
+    li {
+      grid-template-columns: 9rem minmax(0, 5fr) minmax(0, 7fr);
+      gap: 2rem;
+    }
+
+    li::before {
+      font-size: 9rem;
+    }
+
+    small {
+      display: block;
+      margin-top: 0.9rem;
+      font-size: 1.25rem;
+    }
+
+    li div p:first-child {
+      margin-top: -0.35em;
+    }
+  }
+</style>

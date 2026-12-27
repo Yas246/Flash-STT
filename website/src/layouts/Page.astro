@@ -1,9 +1,10 @@
 ---
-// Les deux polices de l'app : l'écriture cursive des écoles françaises pour ce
-// qu'on dit, Andika (dessinée pour apprendre à lire) pour le reste.
-import "@fontsource/andika/400.css";
-import "@fontsource/andika/700.css";
+import "@fontsource-variable/figtree/index.css";
+import "@fontsource-variable/gabarito/index.css";
 import "@fontsource/playwrite-fr-moderne/400.css";
+import texte from "@fontsource-variable/figtree/files/figtree-latin-wght-normal.woff2?url";
+import titre from "@fontsource-variable/gabarito/files/gabarito-latin-wght-normal.woff2?url";
+import dit from "@fontsource/playwrite-fr-moderne/files/playwrite-fr-moderne-latin-400-normal.woff2?url";
 import "../styles/global.css";
 
 interface Props {
@@ -12,8 +13,9 @@ interface Props {
 
 const { title } = Astro.props;
 const description =
-  "Une app gratuite pour Mac. Tu parles, elle ouvre tes apps, clique et écrit à ta place. Elle te demande avant d'envoyer, de payer ou de supprimer.";
+  "Une app gratuite pour Mac. Tu parles, elle ouvre tes apps, clique et écrit à ta place. Elle te demande avant d'envoyer, de payer, de publier ou de supprimer.";
 const card = new URL("/partage.png", Astro.site).href;
+const here = new URL(Astro.url.pathname, Astro.site).href;
 ---
 
 <!doctype html>
@@ -23,23 +25,26 @@ const card = new URL("/partage.png", Astro.site).href;
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{title}</title>
     <meta name="description" content={description} />
-    <meta name="theme-color" content="#fdfdfe" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#272c30" media="(prefers-color-scheme: dark)" />
-    <meta name="color-scheme" content="light dark" />
-    <link rel="canonical" href={new URL(Astro.url.pathname, Astro.site).href} />
+    <meta name="theme-color" content="#ffc91f" />
+    <meta name="color-scheme" content="light" />
+    {[titre, texte, dit].map((href) => <link rel="preload" href={href} as="font" type="font/woff2" crossorigin />)}
+    <link rel="canonical" href={here} />
     <link rel="icon" href="/favicon.ico" sizes="32x32" />
     <link rel="icon" href="/mark.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/logo.png" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Flash STT" />
     <meta property="og:locale" content="fr_FR" />
-    <meta property="og:url" content={new URL(Astro.url.pathname, Astro.site).href} />
+    <meta property="og:url" content={here} />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     <meta property="og:image" content={card} />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="Tu dis « Réponds à Paul que j'arrive » : le message est écrit dans Telegram, et l'app demande avant d'envoyer." />
+    <meta
+      property="og:image:alt"
+      content="Quelqu'un dit « Réponds à Paul que j'arrive ». Sa voix devient un trait de stylo qui entre dans un Mac et entoure le bouton « Envoyer »."
+    />
     <meta name="twitter:card" content="summary_large_image" />
   </head>
   <body>

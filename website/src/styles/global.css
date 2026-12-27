@@ -1,269 +1,195 @@
-/* Le cahier de Flash STT : mêmes encres et mêmes polices que l'app
-   (app/src/ui/theme.rs), le jour sur la page, la nuit sur l'ardoise.
-   Une seule règle de lecture : ce qui est en cursive bleue, c'est ce qu'on dit. */
+/* Une seule palette, de jour comme de nuit. Le bleu est l'encre : le trait, les
+   mots, le Mac. Le corail, c'est toi : ta tête, et ce que toi seul décides. */
 :root {
-  color-scheme: light dark;
-  --page: light-dark(#fdfdfe, #272c30);
-  --raised: light-dark(#f2f3fa, #33393e);
-  --line: light-dark(#b4aedc, #545d64);
-  --fine: light-dark(#dde6f4, #363d42);
-  --margin: light-dark(#e4576e, #c4606c);
-  --ink: light-dark(#1a2140, #f4f2ec);
-  --muted: light-dark(#5b617b, #aeb6ba);
-  --blue: light-dark(#1f3fb0, #9cc9f5);
-  --blue-deep: light-dark(#17318c, #bcdcfa);
-  --on-blue: light-dark(#ffffff, #1c2023);
+  --jaune: #ffc91f;
+  --encre: #1c2a8c;
+  --corail: #ff7a63;
+  --blanc: #fff;
+  --ciel: #8ab6ff;
+  --brume: #e4edff;
 
-  /* La marge rouge, et ce qui la sépare du texte. */
-  --edge: max(8vw, 50vw - 640px);
-  --gap: 48px;
-  --cursive: "Playwrite FR Moderne", cursive;
-}
-@media (max-width: 960px) {
-  :root { --edge: 40px; --gap: 28px; }
-}
-@media (max-width: 640px) {
-  :root { --edge: 14px; --gap: 16px; }
+  --titre: "Gabarito Variable", "Arial Rounded MT Bold", system-ui, sans-serif;
+  --texte: "Figtree Variable", system-ui, sans-serif;
+  /* Réservée aux mots dits à voix haute, partout sur la page. */
+  --dit: "Playwrite FR Moderne", "Snell Roundhand", cursive;
+
+  --bord: clamp(1.25rem, 4.45vw, 6rem);
+  --sortie: cubic-bezier(0.23, 1, 0.32, 1);
+  --passage: cubic-bezier(0.65, 0, 0.35, 1);
 }
 
-[hidden] { display: none !important; }
-* { box-sizing: border-box; margin: 0; }
-html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  color-scheme: light;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
 body {
-  position: relative;
-  min-height: 100vh;
-  background: var(--page);
-  color: var(--ink);
-  font: 400 18px/1.6 "Andika", sans-serif;
+  margin: 0;
+  background: var(--jaune);
+  color: var(--encre);
+  font: 500 1.125rem/1.55 var(--texte);
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3,
+p,
+ol,
+ul,
+dl,
+dd {
+  margin: 0;
+  padding: 0;
+}
+
+ol,
+ul {
+  list-style: none;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--titre);
+  font-weight: 900;
+  line-height: 0.95;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+
+h2 {
+  font-size: clamp(2.9rem, 8.4vw, 11rem);
+}
+
+p {
   text-wrap: pretty;
 }
-/* La marge traverse toute la page. */
-body::before { content: ""; position: absolute; inset: 0 auto 0 var(--edge); width: 2px; background: var(--margin); }
-a { color: var(--blue); text-underline-offset: 0.2em; }
-a:hover { color: var(--blue-deep); }
-:focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; border-radius: 3px; }
-ul, ol { padding: 0; list-style: none; }
-main, footer, .haut { max-width: 1320px; margin-left: var(--edge); padding: 0 var(--gap); }
 
-.skip { position: absolute; z-index: 9; left: 12px; top: -80px; padding: 10px 16px; border-radius: 6px; background: var(--blue); color: var(--on-blue); }
-.skip:focus { top: 12px; }
-
-/* ---- En haut ---- */
-.haut { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-top: 18px; }
-.haut__nom { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 20px; line-height: 44px; color: var(--ink); text-decoration: none; }
-.haut__nom img { border: 1px solid var(--line); border-radius: 7px; }
-.haut nav { display: flex; gap: 28px; white-space: nowrap; }
-.haut nav a { font-size: 16px; line-height: 44px; color: var(--muted); text-decoration: none; }
-.haut a:hover { color: var(--blue); }
-
-h1 { font-size: clamp(33px, 3.3vw, 48px); line-height: 1.16; letter-spacing: -0.02em; }
-h1 span { display: inline-block; }
-h2 { font-size: clamp(27px, 2.7vw, 38px); line-height: 1.2; letter-spacing: -0.015em; text-wrap: balance; }
-h3 { font-size: 20px; line-height: 1.35; }
-.lead { font-size: 20px; }
-.fin { font-size: 16px; line-height: 1.55; color: var(--muted); }
-.prendre { display: inline-block; padding: 9px 20px; border-radius: 8px; background: var(--blue); color: var(--on-blue); font-weight: 700; font-size: 17px; line-height: 26px; text-decoration: none; }
-.prendre:hover { background: var(--blue-deep); color: var(--on-blue); }
-.prendre:active { transform: translateY(1px); }
-
-/* ---- La une ---- */
-.une { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 32px 64px; align-items: start; padding-top: 36px; }
-.une__mots { display: grid; gap: 22px; justify-items: start; padding-top: 28px; }
-.telephone { display: none; }
-
-/* ---- La démonstration ---- */
-.demo { min-width: 0; container-type: inline-size; }
-/* La phrase est écrite sur ses lignes. Playwrite, corps de u / 0,515 et ligne
-   de 4u : le pied des lettres tombe à 2,916u. */
-.dis { --u: min(17px, (100cqw - 76px) / 31); display: flex; }
-.dis__qui { flex: none; padding: calc(var(--u) * 2.916 - 21px) 18px 0 0; font-size: 16px; line-height: 24px; color: var(--muted); }
-.dis__quoi {
-  flex: 1; min-width: 0; min-height: calc(var(--u) * 4); padding-left: 10px; font: 400 calc(var(--u) / 0.515) / calc(var(--u) * 4) var(--cursive); color: var(--blue); white-space: nowrap;
-  background:
-    linear-gradient(var(--line) 2px, transparent 2px) 0 calc(var(--u) * 2.916) / 100% calc(var(--u) * 8) no-repeat,
-    linear-gradient(var(--fine) 1px, transparent 1px) 0 calc(var(--u) * 2.916) / 100% var(--u);
+a {
+  color: inherit;
+  text-decoration-thickness: 0.1em;
+  text-underline-offset: 0.18em;
 }
 
-.mac {
-  --mur: light-dark(#cfd8f0, #171a1d);
-  --barre: light-dark(#f4f6fc, #22262a);
-  --fen: light-dark(#ffffff, #30363b);
-  --cote: light-dark(#eef1f8, #282d32);
-  --choisi: light-dark(#d5def6, #3a4650);
-  --trait: light-dark(#c5cbe0, #59636b);
-  position: relative; height: 396px; margin-top: 14px; overflow: hidden; border-radius: 12px;
-  background: var(--mur); color: var(--ink); font-size: 15px; line-height: 1.45; transition: background-color 0.3s;
+:focus-visible {
+  outline: 3px solid currentColor;
+  outline-offset: 4px;
+  border-radius: 6px;
 }
-.mac:focus { outline: none; }
-.mac:focus-visible { outline: 3px solid var(--blue); }
-.mac__menu { display: flex; gap: 18px; padding: 4px 16px; background: var(--barre); font-size: 14px; }
-.mac__menu time { margin-left: auto; font-variant-numeric: tabular-nums; }
-.fen {
-  position: absolute; top: 44px; display: grid; grid-template-columns: 170px minmax(0, 1fr); width: 82%; height: 256px;
-  overflow: hidden; border-radius: 10px; background: var(--fen); opacity: 0; transform: scale(0.97);
-  transition: transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.28s;
+
+::selection {
+  background: var(--encre);
+  color: var(--blanc);
 }
-.fen--telegram { left: 4%; }
-.fen--notes, .fen--reglages { right: 4%; }
-.fen.derriere { opacity: 0.55; top: 58px; }
-.fen.devant { z-index: 1; opacity: 1; transform: none; box-shadow: 0 10px 28px rgb(10 18 60 / 0.24); }
-.fen__liste { padding: 10px 8px; background: var(--cote); }
-.fen__liste p { position: relative; padding: 6px 10px; border-radius: 6px; }
-.fen__liste b, .fen__liste span { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.fen__liste span { font-size: 14px; color: var(--muted); }
-.fen .ici { background: var(--choisi); }
-.fen__page { position: relative; display: flex; flex-direction: column; gap: 10px; padding: 14px 20px 16px 18px; }
-.fen__titre { font-weight: 700; }
-.fen__outil { position: relative; align-self: flex-end; padding: 2px 8px; color: var(--blue); font-weight: 700; }
-.vide { margin: auto; color: var(--muted); }
-.bulle { align-self: flex-start; padding: 7px 12px; border-radius: 12px; background: var(--cote); }
-.bulle--moi { align-self: flex-end; background: var(--choisi); animation: pose 0.3s cubic-bezier(0.2, 0.8, 0.2, 1); }
-.saisie { display: flex; gap: 20px; align-items: center; margin-top: auto; }
-.saisie__champ { position: relative; flex: 1; min-width: 0; padding: 7px 12px; border: 1px solid var(--trait); border-radius: 8px; }
-.saisie__champ em { font-style: normal; color: var(--muted); }
-.saisie__va { position: relative; padding: 8px 14px; border-radius: 8px; background: var(--blue); color: var(--on-blue); font-weight: 700; }
-.modes { display: flex; gap: 12px; }
-.modes span { position: relative; padding: 8px 16px; border: 1px solid var(--trait); border-radius: 8px; }
-.tape { display: inline-block; animation: ecrit 1s steps(24) both; }
-.dis .tape { animation-duration: 1.4s; animation-timing-function: linear; }
 
-/* Le tour de stylo : là où l'app agit. */
-@property --tour { syntax: "<angle>"; inherits: false; initial-value: 360deg; }
-.rond { position: absolute; z-index: 2; inset: -9px -13px; border: 3px solid var(--blue); border-radius: 48% 52% 50% 50% / 58% 50% 54% 46%; transform: rotate(-1.5deg); pointer-events: none; mask: conic-gradient(from 300deg, #000 var(--tour), transparent 0); animation: trace 0.42s ease-out; }
-.fen__liste .rond { inset: -1px 0; }
-@keyframes trace { from { --tour: 0deg; } }
-@keyframes ecrit { from { clip-path: inset(-20% 100% -20% 0); } to { clip-path: inset(-20% -4px -20% 0); } }
-@keyframes pose { from { transform: translateY(14px); opacity: 0; } }
-
-/* La bande de l'app, à ses mesures (app/src/ui/overlay.rs). */
-.bande {
-  --u: 10px;
-  position: absolute; z-index: 3; left: 50%; bottom: 18px; display: flex; align-items: stretch; width: min(484px, 94%); min-height: 58px;
-  transform: translateX(-50%); overflow: hidden; border: 2px solid light-dark(#b4aedc, #a9825a); border-radius: 4px;
-  background: var(--page); box-shadow: 0 4px 14px rgb(0 0 0 / 0.28);
+svg {
+  display: block;
+  overflow: visible;
 }
-.bande__marge { flex: none; display: flex; align-items: center; justify-content: center; width: 64px; border-right: 1.5px solid var(--margin); color: var(--blue); }
-.bande p { align-self: center; padding: 7px 16px 7px 14px; line-height: 1.4; }
-.bande__voix { display: none; line-height: 0; }
-.ecoute .bande__voix { display: block; }
-.ecoute .bande__points { display: none; }
-.loops { height: calc(var(--u) * 2.6); overflow: visible; }
-.loops path { fill: none; stroke: currentColor; stroke-width: 0.16; stroke-linecap: round; stroke-linejoin: round; }
-.bande__points { display: flex; gap: 6px; }
-.bande__points i { width: 6px; height: 6px; border-radius: 3px; background: var(--ink); }
-.agit .bande__points i { animation: point 1.2s infinite; }
-.agit .bande__points i:nth-child(2) { animation-delay: 0.16s; }
-.agit .bande__points i:nth-child(3) { animation-delay: 0.32s; }
-@keyframes point { 0%, 50%, 100% { opacity: 0.35; } 20% { opacity: 1; } }
 
-.reponse { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; min-height: 44px; margin-top: 12px; font-size: 16px; color: var(--muted); }
-.reponse__choix { display: flex; gap: 8px; }
-.demo button, .commande button { min-height: 44px; border-radius: 8px; font: inherit; font-size: 16px; cursor: pointer; }
-.reponse__choix button { padding: 6px 16px; border: 1.5px solid var(--blue); background: none; color: var(--blue); font-weight: 700; }
-.reponse__choix button:hover { background: var(--raised); }
-.phrases { display: flex; flex-wrap: wrap; gap: 0 22px; margin-top: 4px; }
-.phrases button { padding: 6px 0; border: 0; background: none; color: var(--muted); text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 0.35em; }
-.phrases button:hover { color: var(--blue); }
-.phrases button[aria-pressed="true"] { color: var(--ink); text-decoration-color: var(--blue); text-decoration-thickness: 3px; }
-
-/* ---- Les parties ---- */
-.part { padding-top: clamp(80px, 9vw, 132px); scroll-margin-top: -40px; }
-.part > .lead { max-width: 38em; margin-top: 14px; }
-
-/* ---- Une phrase au lieu de six gestes ---- */
-.echanges { margin-top: 32px; border-bottom: 1px solid var(--line); }
-.echanges li { display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 7fr); gap: 2px 48px; align-items: center; padding: 14px 0; border-top: 1px solid var(--line); }
-.echanges p:first-child { max-width: 30em; color: var(--muted); }
-.dit { font: 400 25px/1.9 var(--cursive); color: var(--blue); }
-.appui { margin-top: 28px; }
-.keys { display: inline-flex; gap: 5px; margin: 0 2px; }
-kbd { padding: 1px 9px; border: 1.5px solid var(--line); border-bottom-width: 3px; border-radius: 6px; font: inherit; font-size: 0.86em; line-height: 1.5; }
-
-/* ---- C'est toi qui décides ---- */
-.regles { display: grid; gap: 30px; margin-top: 32px; }
-.regles div { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 8fr); gap: 4px 48px; }
-.regles dt { font-weight: 700; font-size: 20px; line-height: 1.45; }
-.regles dd { max-width: 40em; }
-
-/* ---- Ce qu'il te faut : les numéros sont dans la marge ---- */
-.etapes { display: grid; gap: 36px; margin-top: 36px; counter-reset: etape; }
-.etapes li { position: relative; counter-increment: etape; }
-.etapes li::before { content: counter(etape); position: absolute; right: calc(100% + var(--gap) + 16px); top: -4px; font-weight: 700; font-size: 26px; line-height: 1.35; color: var(--blue); }
-.etapes h3 { margin-bottom: 4px; }
-.etapes li > p { max-width: 42em; }
-.etapes__image { display: grid; grid-template-columns: minmax(0, 13fr) minmax(0, 11fr); gap: 20px 56px; align-items: start; }
-.etapes img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 10px; }
-.etapes small { margin-left: 6px; font-weight: 400; font-size: 16px; color: var(--muted); }
-.etapes p + p { margin-top: 12px; }
-.etapes .prendre { margin-top: 16px; }
-.commande { display: flex; align-items: center; gap: 12px; max-width: 46em; margin: 14px 0; padding: 6px 6px 6px 16px; border-radius: 10px; background: var(--raised); }
-.commande code { flex: 1; min-width: 0; overflow-x: auto; padding: 8px 0; font: 400 15px/1.5 ui-monospace, Menlo, Consolas, monospace; white-space: nowrap; }
-.commande button { padding: 6px 16px; border: 1.5px solid var(--blue); background: var(--page); color: var(--blue); font-weight: 700; }
-.raccourci { max-width: 46em; margin-top: 40px; padding-top: 18px; border-top: 1px solid var(--line); }
-
-/* ---- Questions ---- */
-.questions { max-width: 46em; margin-top: 26px; border-bottom: 1px solid var(--line); }
-.questions details { border-top: 1px solid var(--line); }
-.questions summary { margin-left: 22px; padding: 13px 0; list-style-position: outside; font-weight: 700; cursor: pointer; }
-.questions summary:hover { color: var(--blue); }
-.questions details > :not(summary) { margin: 0 0 18px 22px; }
-
-footer { padding-top: 96px; padding-bottom: 36px; font-size: 16px; color: var(--muted); }
-.perdu { display: grid; gap: 16px; padding-top: 20vh; }
-
-@media (max-width: 1160px) {
-  .une { grid-template-columns: minmax(0, 1fr); max-width: 720px; }
-  .une__mots { padding-top: 0; }
-  h1 { font-size: clamp(33px, 6vw, 48px); }
+kbd {
+  display: inline-block;
+  padding: 0.05em 0.5em 0.1em;
+  border: 2px solid;
+  border-radius: 0.4em;
+  font: 700 0.9em/1.4 var(--texte);
 }
-@media (max-width: 960px) {
-  .etapes__image { grid-template-columns: minmax(0, 1fr); }
-  .etapes li { padding-left: 40px; }
-  .etapes li::before { right: auto; left: 0; }
+
+/* Le trait de stylo : la voix. */
+.trait {
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
-@media (max-width: 760px) {
-  .echanges li, .regles div { grid-template-columns: minmax(0, 1fr); }
+
+/* Là où le navigateur le sait, le trait se dessine pendant qu'on défile. Ailleurs
+   il est déjà là : aucun mot n'attend. */
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .trait--suit {
+      stroke-dasharray: 1 1.2;
+      animation: suivre linear both;
+      animation-timeline: view();
+      animation-range: entry 35% entry 105%;
+    }
+  }
 }
-@media (max-width: 640px) {
-  body { font-size: 17px; }
-  .haut { padding-top: 8px; }
-  .haut { gap: 8px; }
-  .haut__nom { gap: 7px; font-size: 18px; white-space: nowrap; }
-  .haut__nom img { width: 24px; height: 24px; }
-  .haut nav { gap: 14px; }
-  .haut nav a { font-size: 15px; }
-  .une { padding-top: 18px; }
-  .une__mots { gap: 18px; }
-  .lead { font-size: 18px; }
-  .telephone { display: block; }
-  .dis { --u: min(11.5px, 100cqw / 31); display: block; }
-  .dis__qui { padding: 0; }
-  .dis__quoi { padding-left: 0; }
-  .mac { height: 394px; }
-  .mac__menu span { display: none; }
-  .fen { left: 3%; right: 3%; width: auto; height: 236px; grid-template-columns: 104px minmax(0, 1fr); font-size: 14px; }
-  .fen.derriere { opacity: 0; }
-  .fen__liste { padding: 8px 5px; }
-  .fen__liste p { padding: 6px 7px; }
-  .fen__page { padding: 12px; }
-  .saisie { gap: 16px; }
-  .rond { inset: -7px -9px; }
-  .saisie__champ, .saisie__va { padding: 7px 9px; }
-  .bande { bottom: 12px; min-height: 66px; }
-  .bande__marge { width: 48px; }
-  .bande__voix { zoom: 0.78; }
-  /* La place des deux boutons est gardée : rien ne saute quand la question arrive. */
-  .reponse { align-content: flex-start; min-height: 74px; }
-  .phrases { flex-direction: column; align-items: flex-start; }
-  .dit { font-size: 19px; }
-  .regles { gap: 24px; }
-  .commande { flex-direction: column; align-items: stretch; padding: 8px 12px 12px; }
+
+@keyframes suivre {
+  from {
+    stroke-dashoffset: 1.02;
+  }
 }
-@media (max-width: 350px) {
-  .haut nav a + a { display: none; }
+
+/* Des mots dits à voix haute, au même stylo que le trait. */
+.dit {
+  font-family: var(--dit);
+  line-height: 1.9;
+  -webkit-text-stroke: 0.035em currentColor;
 }
-@media (prefers-reduced-motion: reduce) {
-  html { scroll-behavior: auto; }
-  .fen, .mac { transition: none; }
-  .rond, .tape, .dis .tape, .bulle--moi, .agit .bande__points i { animation: none; }
+
+/* Lu par un lecteur d'écran, invisible à l'œil. */
+.lu {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.saut {
+  position: absolute;
+  z-index: 10;
+  top: 0.75rem;
+  left: 0.75rem;
+  padding: 0.75rem 1.25rem;
+  border-radius: 0.75rem;
+  background: var(--encre);
+  color: var(--blanc);
+  font-weight: 700;
+}
+
+.saut:not(:focus) {
+  transform: translateY(-200%);
+}
+
+.pan {
+  padding: clamp(5rem, 10vw, 10rem) var(--bord);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
+/* Un lien dans une phrase : 44 px à toucher, sans écarter les lignes. */
+.lien {
+  display: inline-block;
+  padding-block: 0.7rem;
+  margin-block: -0.7rem;
+  font-weight: 700;
+}
+
+/* Le texte qui suit un grand titre. */
+.grandes {
+  max-width: 44rem;
+  margin-top: 1.75rem;
+  font-size: clamp(1.2rem, 1.75vw, 1.75rem);
+  font-weight: 600;
+  line-height: 1.55;
+}
+
+.touches {
+  white-space: nowrap;
 }
