@@ -1,0 +1,56 @@
+# L'app Blood sur une vraie machine Windows : personne ici n'en a une.
+name: Windows
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["blood/**", ".github/workflows/windows.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows
+  cancel-in-progress: true
+
+env:
+  # Le même compilateur que `blood/workspace.blood`.
+  BLOOD: 0.0.24
+
+jobs:
+  essai:
+    strategy:
+      fail-fast: false
+      matrix:
+        paquet: [core, view, pilot, app]
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: blood
+    steps:
+      - uses: actions/checkout@v4
+      - name: Installer Blood
+        working-directory: ${{ runner.temp }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $zip = "blood-$env:BLOOD-windows-x86_64.zip"
+          gh release download "v$env:BLOOD" --repo anomalyco/blood --pattern $zip --pattern SHA256SUMS.txt
+          $want = (Select-String -Path SHA256SUMS.txt -Pattern ([regex]::Escape($zip))).Line.Split(' ')[0]
+          if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne $want) { throw "empreinte de $zip inattendue" }
+          Expand-Archive $zip -DestinationPath blood
+          $exe = Get-ChildItem blood -Recurse -Filter blood.exe | Select-Object -First 1
+          $exe.DirectoryName >> $env:GITHUB_PATH
+      - name: Vérifier
+        run: |
+          blood --version
+          clang --version
+          blood check --all-errors
+      - name: Essais
+        run: blood test ${{ matrix.paquet }}
+      - name: Construire
+        if: matrix.paquet == 'app' && !cancelled()
+        run: blood build app -o ../flash-stt.exe
