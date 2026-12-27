@@ -16,7 +16,7 @@ Package {
         }
         windows: Link {
             c_sources: ["native/flash_speech_win.c"]
-            c_flags: ["-std=c23", "-DWIN32_LEAN_AND_MEAN", "-DNOMINMAX", "-DUNICODE", "-D_UNICODE", "-DCOBJMACROS"]
+            c_flags: ["-std=c23", "-DTRANSCRIBE_STATIC", "-DWIN32_LEAN_AND_MEAN", "-DNOMINMAX", "-DUNICODE", "-D_UNICODE", "-DCOBJMACROS"]
             include_dirs: ["vendor/include"]
             lib_dirs: ["vendor/win"]
             libs: ["transcribe", "ggml", "ggml-cpu", "ggml-vulkan", "ggml-base", "vulkan-1", "mfplat", "mfreadwrite", "mfuuid", "ole32", "advapi32", "psapi"]

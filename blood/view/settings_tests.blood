@@ -136,10 +136,11 @@ test "the_pilot_part_says_what_leaves_the_mac" {
     let sc = open(s, 1040.0, 720.0)
     let text = page(sc)
     for line in [
-        "Ton écran ne quitte pas ton Mac.",
         "Le texte à l'écran part chez le fournisseur de ton agent.",
         "Le texte à l'écran part chez le fournisseur choisi dans OpenCode.",
     ] {
-        assert text.contains(line)
+        // Les agents ne se proposent que là où ils marchent.
+        assert text.contains(line) == flash.view.AGENTS
     }
+    assert text.contains("Ton écran ne quitte pas ${flash.view.YOURS}.") == flash.view.AGENTS
 }

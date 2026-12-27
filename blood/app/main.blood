@@ -134,7 +134,9 @@ priv fn forward(pilot: flash.pilot.Pilot, move out: std.sync.Sink<flash.pilot.Pi
 }
 
 /// En essai, dire d'où viennent les polices et les images, et s'il en manque.
-priv fn say_resources(res: Resources) needs { std.sys.Fs, std.Log } {
+priv fn say_resources(res: Resources) needs { flash.mac.Mac, std.sys.Fs, std.sys.Process, std.Log } {
+    let seen: Option<str> = try { std.sys.Process.self_path()? }
+    std.Log.info("programme : ${flash.mac.platform.program_path()} (${seen ?? "?"})")
     let fonts: u64 = 0
     let missing: u64 = 0
     for f in flash.view.theme.fonts() {
@@ -158,7 +160,7 @@ priv fn open_runner(unseen: bool) -> ui.app.Runner<Win, flash.view.Msg> {
 }
 
 priv fn error_window(start: Start, why: str)
-    needs { Native, std.sys.Env, std.sys.Fs, std.sys.Clock, std.Log, std.sys.Process, ui.WindowHost }
+    needs { Native, flash.mac.Mac, std.sys.Env, std.sys.Fs, std.sys.Clock, std.Log, std.sys.Process, ui.WindowHost }
 {
     let r = open_runner(start.unseen)
     defer r.close()

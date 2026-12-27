@@ -471,6 +471,19 @@ fn brain_at(i: u64) -> str {
     }
 }
 
+/// Le modèle de la machine, ou l'agent de la personne.
+fn brains(mut v: ui.View<flash.view.Msg>, l: flash.view.kit.Look, current: u64) {
+    ways(mut v, "brain", l,
+        ["Un modèle sur ${flash.view.YOURS}", "Claude Code", "Codex", "OpenCode"],
+        [
+            "Ton écran ne quitte pas ${flash.view.YOURS}.",
+            "Le texte à l'écran part chez le fournisseur de ton agent.",
+            "Le texte à l'écran part chez OpenAI. Compte dans l'usage de ton abonnement ChatGPT.",
+            "Le texte à l'écran part chez le fournisseur choisi dans OpenCode.",
+        ],
+        current, { i => flash.view.Msg.Change(flash.view.Change.PilotBrain(brain_at(i))) })
+}
+
 fn pilot(mut v: ui.View<flash.view.Msg>, s: flash.view.Ui, l: flash.view.kit.Look) {
     let now = s.s.pilot_brain
     let current: u64 = if now == "claude" { 1u64 } else if now == "codex" { 2u64 } else if now == "opencode" { 3u64 } else { 0u64 }
@@ -478,17 +491,9 @@ fn pilot(mut v: ui.View<flash.view.Msg>, s: flash.view.Ui, l: flash.view.kit.Loo
         shortcut(mut v, "record", s, l, .Record, "Raccourci", "Appuie une fois, puis parle : il écoute et enchaîne. « C'est d'accord » accepte, « stop » arrête, « c'est tout » termine.", s.s.hotkey)
     }
     flash.view.kit.group(mut v, "head", l, "Qui réfléchit") { mut v =>
-        ways(mut v, "brain", l,
-            ["Un modèle sur ${flash.view.YOURS}", "Claude Code", "Codex", "OpenCode"],
-            [
-                "Ton écran ne quitte pas ${flash.view.YOURS}.",
-                "Le texte à l'écran part chez le fournisseur de ton agent.",
-                "Le texte à l'écran part chez OpenAI. Compte dans l'usage de ton abonnement ChatGPT.",
-                "Le texte à l'écran part chez le fournisseur choisi dans OpenCode.",
-            ],
-            current, { i => flash.view.Msg.Change(flash.view.Change.PilotBrain(brain_at(i))) })
+        if flash.view.AGENTS { brains(mut v, l, current) }
         if current == 0u64 {
-            flash.view.kit.rule(mut v, "r1", l)
+            if flash.view.AGENTS { flash.view.kit.rule(mut v, "r1", l) }
             if s.download_of(flash.view.catalog.PILOT_FILE) is .Some(i) {
                 v.col("getting", ui.Box { pad: ui.Insets.xy(l.t.inset, 12.0) }) { mut v =>
                     flash.view.models.progress(mut v, "line", l, s.downloads[i], l.inner() - l.t.inset * 2.0)
@@ -507,6 +512,7 @@ fn pilot(mut v: ui.View<flash.view.Msg>, s: flash.view.Ui, l: flash.view.kit.Loo
         toggle(mut v, "short", l, "Ordres courts", "« Ouvre Notes et écris bonjour », « Clique sur Répondre », « Baisse le son » : reconnus aussi en pleine dictée, sans modèle.",
             s.s.voice_commands, .Change(.VoiceCommands(!s.s.voice_commands)))
     }
+    if !flash.view.AGENTS { return }
     flash.view.kit.group(mut v, "outside", l, "Agents") { mut v =>
         toggle(mut v, "door", l, "Laisser un agent piloter", "Un agent déjà ouvert peut voir la fenêtre devant et agir. Envoyer, payer ou supprimer attend toujours ton accord.",
             s.s.pilot_door, .Change(.PilotDoor(!s.s.pilot_door)))

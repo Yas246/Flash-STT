@@ -30,6 +30,8 @@ test "normalize_ignores_accents_case_and_punctuation" {
 }
 
 test "a_database_made_by_the_rust_app_opens_and_searches" {
+    // Se vérifie avec un outil du Mac.
+    if std.os.windows() { return }
     provide { std.sys.Host } {
         let tmp = std.r#test.TempDir.with_prefix("flash_history_")?
         defer std.r#test.TempDir.close_quiet(move tmp)
@@ -64,6 +66,8 @@ test "a_database_made_by_the_rust_app_opens_and_searches" {
 }
 
 test "a_database_created_by_blood_is_a_sqlite_database" {
+    // Se vérifie avec un outil du Mac.
+    if std.os.windows() { return }
     provide { std.sys.Host } {
         let tmp = std.r#test.TempDir.with_prefix("flash_history_new_")?
         defer std.r#test.TempDir.close_quiet(move tmp)

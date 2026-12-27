@@ -2,7 +2,7 @@ namespace flash.mac.models
 
 // Un petit serveur local avec Range, coupé par son propre réveil au bout d'une
 // minute. Les essais ne touchent jamais à Internet.
-priv const SERVER: str = "import http.server, signal, sys, time\nsignal.alarm(60)\nDATA = bytes((i * 7) % 251 for i in range(300000))\nclass H(http.server.BaseHTTPRequestHandler):\n    def log_message(self, *a):\n        pass\n    def do_GET(self):\n        if self.path == '/missing':\n            self.send_error(404)\n            return\n        if self.path == '/redirect':\n            self.send_response(302)\n            self.send_header('Location', '/file')\n            self.send_header('Content-Length', '0')\n            self.end_headers()\n            return\n        start = 0\n        wanted = self.headers.get('Range')\n        if wanted and self.path != '/norange':\n            start = int(wanted[6:].split('-')[0])\n            self.send_response(206)\n        else:\n            self.send_response(200)\n        self.send_header('Content-Length', str(len(DATA) - start))\n        self.end_headers()\n        try:\n            if self.path == '/slow':\n                for at in range(start, len(DATA), 10000):\n                    self.wfile.write(DATA[at:at + 10000])\n                    self.wfile.flush()\n                    time.sleep(0.1)\n            else:\n                self.wfile.write(DATA[start:])\n        except OSError:\n            pass\ns = http.server.ThreadingHTTPServer(('127.0.0.1', 0), H)\ns.daemon_threads = True\nprint(s.server_address[1], flush=True)\ns.serve_forever()\n"
+priv const SERVER: str = "import http.server, os, threading, time\nthreading.Timer(60, os._exit, [0]).start()\nDATA = bytes((i * 7) % 251 for i in range(300000))\nclass H(http.server.BaseHTTPRequestHandler):\n    def log_message(self, *a):\n        pass\n    def do_GET(self):\n        if self.path == '/missing':\n            self.send_error(404)\n            return\n        if self.path == '/redirect':\n            self.send_response(302)\n            self.send_header('Location', '/file')\n            self.send_header('Content-Length', '0')\n            self.end_headers()\n            return\n        start = 0\n        wanted = self.headers.get('Range')\n        if wanted and self.path != '/norange':\n            start = int(wanted[6:].split('-')[0])\n            self.send_response(206)\n        else:\n            self.send_response(200)\n        self.send_header('Content-Length', str(len(DATA) - start))\n        self.end_headers()\n        try:\n            if self.path == '/slow':\n                for at in range(start, len(DATA), 10000):\n                    self.wfile.write(DATA[at:at + 10000])\n                    self.wfile.flush()\n                    time.sleep(0.1)\n            else:\n                self.wfile.write(DATA[start:])\n        except OSError:\n            pass\ns = http.server.ThreadingHTTPServer(('127.0.0.1', 0), H)\ns.daemon_threads = True\nprint(s.server_address[1], flush=True)\ns.serve_forever()\n"
 
 priv const SIZE: u64 = 300000
 
@@ -22,7 +22,7 @@ priv fn serve(dir: str) -> (std.sys.IoChild, str) needs { std.sys.Fs, std.sys.Pr
     let script = std.path.join(dir, "srv.py")
     let code = std.bytes.of_str(SERVER)
     put(script, code)?
-    let cmd = std.sys.command("/usr/bin/python3")
+    let cmd = std.sys.command(if std.os.windows() { "python" } else { "/usr/bin/python3" })
     cmd.args.push("-I")
     cmd.args.push(script.clone())
     let child: std.sys.IoChild = std.sys.spawn_io(cmd, std.sys.SpawnOptions.piped())?

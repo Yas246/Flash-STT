@@ -71,6 +71,7 @@ test "les apps d'un dossier, un niveau de sous-dossier compris" {
 }
 
 test "les apps du Mac, avec leurs noms français" {
+    if std.os.windows() { return }
     provide { std.sys.Host } {
         let apps = provide { flash.mac.Mac } { list_apps("") }
         assert apps.len() > 5

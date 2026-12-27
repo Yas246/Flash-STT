@@ -5,6 +5,9 @@ namespace flash.view
 
 pub const MACHINE: str = if std.os.windows() { "ce PC" } else { "ce Mac" }
 pub const YOURS: str = if std.os.windows() { "ton PC" } else { "ton Mac" }
+/// Un agent (Claude Code, Codex…) nous parle par une prise que Blood n'ouvre pas
+/// encore sur Windows : là, on ne propose que la tête locale.
+pub const AGENTS: bool = !std.os.windows()
 /// Où l'app attend quand sa fenêtre est fermée.
 pub const CORNER: str = if std.os.windows() { "près de l'horloge" } else { "dans la barre des menus" }
 

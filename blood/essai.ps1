@@ -35,7 +35,7 @@ function Save-Log($name) {
 
 Write-Output '== 1. La vraie app, comme au premier lancement'
 Use-Folder 'vraie'
-$real = Start-Process $exe -PassThru
+$real = Start-Process $exe -PassThru -RedirectStandardError (Join-Path $out 'vraie-erreurs.txt')
 Start-Sleep 12
 Save-Screen 'vraie-1'
 if ($real.HasExited) {
@@ -53,9 +53,21 @@ if ($real.HasExited) {
     Start-Sleep 10
     $real.Refresh()
     "au repos : $([math]::Round(($real.CPU - $before) * 10, 1)) % d'un processeur"
-    Stop-Process -Id $real.Id
+    # Fenêtre fermée, elle reste près de l'horloge.
+    $real.CloseMainWindow() | Out-Null
+    Start-Sleep 3
+    if ($real.HasExited) { $failures += "fermer la fenêtre arrête l'app (code $($real.ExitCode))" } else {
+        $real.Refresh(); $before = $real.CPU
+        Start-Sleep 10
+        $real.Refresh()
+        "fenêtre fermée : $([math]::Round(($real.CPU - $before) * 10, 1)) % d'un processeur, $([int]($real.WorkingSet64 / 1MB)) Mo"
+        Save-Screen 'vraie-2'
+        Stop-Process -Id $real.Id
+    }
 }
 Save-Log 'vraie'
+
+Get-Content (Join-Path $out 'vraie-erreurs.txt')
 
 Write-Output '== 2. Le veilleur du modèle'
 $start = New-Object System.Diagnostics.ProcessStartInfo $exe
@@ -86,11 +98,12 @@ $script += 'close', 'wait closed 5', 'quit'
 $env:FLASH_SAFE = '1'
 $env:FLASH_SCRIPT = Join-Path $out 'scenario.txt'
 $script | Set-Content $env:FLASH_SCRIPT
-$trial = Start-Process $exe -PassThru
+$trial = Start-Process $exe -PassThru -RedirectStandardError (Join-Path $out 'essai-erreurs.txt')
 Start-Sleep 8
 Save-Screen 'essai-1'
 if (-not $trial.WaitForExit(600000)) { $failures += 'le scénario ne finit pas'; Save-Screen 'essai-bloque'; $trial.Kill() }
 elseif ($trial.ExitCode -ne 0) { $failures += "le scénario a échoué (code $($trial.ExitCode))" }
+Get-Content (Join-Path $out 'essai-erreurs.txt')
 Remove-Item Env:FLASH_SAFE, Env:FLASH_SCRIPT
 Save-Log 'essai'
 

@@ -108,6 +108,8 @@ test "a_real_agent_gets_our_tools" {
 priv fn args_of(c: std.sys.Command) -> str { std.text.join(c.args, "|") }
 
 test "each_agent_gets_only_our_tools" {
+    // De faux agents en `sh`, et une prise que Blood n'ouvre pas sur Windows.
+    if std.os.windows() { return }
     provide { std.sys.SystemEnv, std.sys.SystemFs, std.sys.SystemProcess } {
         let dir = folder("launch")
         let p = places(dir)
@@ -179,6 +181,8 @@ echo "C'est fait."
 "#
 
 test "a_handed_over_request_goes_through_the_guarded_hands" {
+    // De faux agents en `sh`, et une prise que Blood n'ouvre pas sur Windows.
+    if std.os.windows() { return }
     provide { std.sys.SystemStdio, std.sys.SystemEnv, std.sys.SystemFs, std.sys.SystemProcess, std.sys.Net.Live, std.sys.Unix.Live, std.sys.Random.Live, std.sys.Clock.Live, std.tasks.PoolTasks, std.Log.Null } {
         let dir = folder("hand")
         script("$dir/bin/claude", AGENT)
@@ -230,6 +234,8 @@ priv fn alive(pid: str) -> bool needs { std.sys.Process } {
 }
 
 test "stop_kills_the_agent_and_a_broken_one_says_why" {
+    // De faux agents en `sh`, et une prise que Blood n'ouvre pas sur Windows.
+    if std.os.windows() { return }
     provide { std.sys.SystemStdio, std.sys.SystemEnv, std.sys.SystemFs, std.sys.SystemProcess, std.sys.Net.Live, std.sys.Unix.Live, std.sys.Random.Live, std.sys.Clock.Live, std.tasks.PoolTasks, std.Log.Null } {
         let dir = folder("stop")
         script("$dir/bin/claude", "/bin/sleep 30 &\necho $$! > child.pid\nwait\n")
@@ -286,6 +292,8 @@ pas du json
 "#
 
 test "the_mcp_server_speaks_to_the_open_app_only" {
+    // De faux agents en `sh`, et une prise que Blood n'ouvre pas sur Windows.
+    if std.os.windows() { return }
     provide { std.sys.SystemEnv, std.sys.SystemFs, std.sys.SystemProcess, std.sys.Net.Live, std.sys.Unix.Live, std.sys.Random.Live, std.sys.Clock.Live, std.tasks.PoolTasks, std.sys.Stdio.Capture, std.Log.Null } {
         let dir = folder("mcp")
         let mac = std.sync.Shared.new_mutex<flash.pilot.Mac>(flash.pilot.Mac.new("Notes"))

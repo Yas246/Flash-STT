@@ -3,7 +3,7 @@
 namespace flash.engine
 
 // Avec Range, coupé par son propre réveil au bout d'une minute.
-priv const SERVER: str = "import http.server, signal, time\nsignal.alarm(60)\nDATA = bytes((i * 7) % 251 for i in range(300000))\nclass H(http.server.BaseHTTPRequestHandler):\n    def log_message(self, *a):\n        pass\n    def do_GET(self):\n        if 'missing' in self.path:\n            self.send_error(404)\n            return\n        start = 0\n        wanted = self.headers.get('Range')\n        if wanted:\n            start = int(wanted[6:].split('-')[0])\n            self.send_response(206)\n        else:\n            self.send_response(200)\n        self.send_header('Content-Length', str(len(DATA) - start))\n        self.end_headers()\n        try:\n            if 'slow' in self.path:\n                for at in range(start, len(DATA), 10000):\n                    self.wfile.write(DATA[at:at + 10000])\n                    self.wfile.flush()\n                    time.sleep(0.1)\n            else:\n                self.wfile.write(DATA[start:])\n        except OSError:\n            pass\ns = http.server.ThreadingHTTPServer(('127.0.0.1', 0), H)\ns.daemon_threads = True\nprint(s.server_address[1], flush=True)\ns.serve_forever()\n"
+priv const SERVER: str = "import http.server, os, threading, time\nthreading.Timer(60, os._exit, [0]).start()\nDATA = bytes((i * 7) % 251 for i in range(300000))\nclass H(http.server.BaseHTTPRequestHandler):\n    def log_message(self, *a):\n        pass\n    def do_GET(self):\n        if 'missing' in self.path:\n            self.send_error(404)\n            return\n        start = 0\n        wanted = self.headers.get('Range')\n        if wanted:\n            start = int(wanted[6:].split('-')[0])\n            self.send_response(206)\n        else:\n            self.send_response(200)\n        self.send_header('Content-Length', str(len(DATA) - start))\n        self.end_headers()\n        try:\n            if 'slow' in self.path:\n                for at in range(start, len(DATA), 10000):\n                    self.wfile.write(DATA[at:at + 10000])\n                    self.wfile.flush()\n                    time.sleep(0.1)\n            else:\n                self.wfile.write(DATA[start:])\n        except OSError:\n            pass\ns = http.server.ThreadingHTTPServer(('127.0.0.1', 0), H)\ns.daemon_threads = True\nprint(s.server_address[1], flush=True)\ns.serve_forever()\n"
 
 // Le serveur dit son port sur sa première ligne ; vide s'il ne dit rien.
 priv fn port_of(mut child: std.sys.IoChild) -> str {
@@ -20,7 +20,7 @@ priv fn port_of(mut child: std.sys.IoChild) -> str {
 priv fn serve(dir: str) -> (std.sys.IoChild, str) needs { std.sys.Fs, std.sys.Process } fails { std.sys.IoError } {
     let script = std.path.join(dir, "srv.py")
     std.sys.write_text(script, SERVER)?
-    let cmd = std.sys.command("/usr/bin/python3")
+    let cmd = std.sys.command(if std.os.windows() { "python" } else { "/usr/bin/python3" })
     cmd.args.push("-I")
     cmd.args.push(script.clone())
     let child: std.sys.IoChild = std.sys.spawn_io(cmd, std.sys.SpawnOptions.piped())?

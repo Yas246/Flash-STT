@@ -74,6 +74,12 @@ jobs:
           token: ${{ github.token }}
       - name: Essais
         run: blood test ${{ matrix.paquet }}
+      # Ouvre, tape, lit et clique dans de vraies apps : personne n'est devant.
+      - name: Vraies mains
+        if: matrix.paquet == 'mac' && !cancelled()
+        env:
+          FLASH_VRAIES_MAINS: '1'
+        run: blood test flash.mac.windows --show-output
 
   app:
     name: L'app

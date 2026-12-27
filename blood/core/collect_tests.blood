@@ -127,6 +127,8 @@ test "ids_and_dates" {
 }
 
 test "the_export_is_a_zip_that_unzip_accepts" {
+    // Se vérifie avec un outil du Mac.
+    if std.os.windows() { return }
     provide { std.sys.Host } {
         let tmp = std.r#test.TempDir.with_prefix("flash_collect_")?
         defer std.r#test.TempDir.close_quiet(move tmp)

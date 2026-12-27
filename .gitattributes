@@ -1,0 +1,3 @@
+# Les mêmes octets partout : Windows réécrirait sinon les fins de ligne, et des
+# essais comparent des fichiers entiers.
+* -text

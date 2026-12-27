@@ -22,7 +22,7 @@ priv fn beside(exe: str) -> Option<str> needs { std.sys.Fs } {
         .Some(d) => d.to_owned(),
         .None => return .None,
     }
-    let there: Option<bool> = try { std.sys.Fs.exists(std.path.join(dir, "Resources/fonts"))? }
+    let there: Option<bool> = try { std.sys.Fs.exists(std.path.join(dir, "Resources/icons/tray-normal.png"))? }
     if there ?? false { .Some(move dir) } else { .None }
 }
 
@@ -65,9 +65,8 @@ priv fn above(from: str) -> Option<str> needs { std.sys.Fs } {
 /// `FLASH_ROOT` désigne l'espace de travail quand le binaire est construit
 /// ailleurs ; sinon on le cherche au-dessus de l'exécutable puis du dossier
 /// courant.
-pub fn Resources.find() -> Resources needs { std.sys.Fs, std.sys.Env, std.sys.Process } {
-    let found: Option<str> = try { std.sys.Process.self_path()? }
-    let exe = found ?? ""
+pub fn Resources.find() -> Resources needs { flash.mac.Mac, std.sys.Fs, std.sys.Env } {
+    let exe = flash.mac.platform.program_path()
     if bundle_contents(exe) is .Some(contents) { return Resources.bundle(contents) }
     if std.os.windows() && beside(exe) is .Some(dir) { return Resources.bundle(dir) }
     if std.sys.Env.var("FLASH_ROOT") is .Some(root) { return Resources.workspace(root) }

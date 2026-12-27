@@ -94,7 +94,9 @@ test "les formats lus : aiff, caf, m4a (aac et alac), flac, aac, stéréo 44,1 k
             ("aac adts", "a.aac", "adts", "aac "),
             ("wav 44,1 kHz", "s.wav", "WAVE", "LEI16@44100"),
         ]
+        // `afconvert` n'existe que sur Mac.
         for job in jobs {
+            if std.os.windows() { break }
             let out = dir.join(job.1)?
             let cmd = std.sys.command("/usr/bin/afconvert")
             std.sys.arg(mut cmd, "-f")

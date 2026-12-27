@@ -899,8 +899,11 @@ pub struct Pilot {
     pub seen: std.sync.Shared<std.sync.Mutex<LastSeen>>
 }
 
-pub fn Pilot.new(root: str) -> Pilot needs { std.sys.Env, std.sys.Process } {
-    Pilot.with(root, Places.here(), IDLE)
+pub fn Pilot.new(root: str) -> Pilot needs { flash.mac.Mac, std.sys.Env, std.sys.Process } {
+    let places = Places.here()
+    let exe = flash.mac.platform.program_path()
+    if !exe.is_empty() { places.exe = move exe }
+    Pilot.with(root, move places, IDLE)
 }
 
 /// Avec des dossiers et un délai de repos choisis (essais).

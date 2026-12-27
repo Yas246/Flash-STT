@@ -28,7 +28,8 @@ test "un raccourci mal formé est refusé" {
 
 test "les événements sortent dans l'ordre" {
     provide { flash.mac.Mac } {
-        assert events_fd() >= 0i32
+        // Sur Windows, un message réveille l'interface, pas un descripteur.
+        assert std.os.windows() || events_fd() >= 0i32
         while next_event().is_some() {}
         let none: Vec<u8> = []
         let id = std.bytes.of_str("open")

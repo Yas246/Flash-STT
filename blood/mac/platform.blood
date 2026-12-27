@@ -55,6 +55,13 @@ pub fn first_instance(id: str) -> bool needs { flash.mac.Mac, std.sys.Env } {
     claim_instance(id, temp_dir())
 }
 
+/// Le programme qui tourne ; vide si le système ne le dit pas.
+pub fn program_path() -> str needs { flash.mac.Mac } {
+    let buf: Vec<u8> = Vec.filled(8192, 0u8)
+    let n = flash.mac.Mac.executable(mut buf)
+    flash.mac.written(buf, n)
+}
+
 /// Le dossier des fichiers de passage.
 pub fn temp_dir() -> str needs { std.sys.Env } {
     if std.os.windows() { std.sys.Env.var("TEMP") ?? "." } else { std.sys.Env.var("TMPDIR") ?? "/tmp/" }
