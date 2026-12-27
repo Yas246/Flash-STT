@@ -97,6 +97,13 @@ if ($heard) {
     $script += 'page home', "drop $voice", 'wait file 240', 'sleep 800', "shot $shots/fichier", 'sleep 400'
     $script += "say $voice", 'key dictate tap', 'sleep 3000', "shot $shots/ecoute", 'windows', 'sleep 9000', 'key dictate tap', 'wait done 240', 'sleep 500', "shot $shots/dicte", 'sleep 500'
 }
+# Le même fichier avec les modèles plus légers : ce que vaut un PC sans carte graphique.
+foreach ($light in 'ggml-small.bin', 'ggml-base.bin', 'nemotron-3.5-asr-streaming-0.6b-Q8_0.gguf') {
+    $kept = Join-Path $PSScriptRoot "build/modeles/$light"
+    if (-not (Test-Path $kept)) { continue }
+    New-Item -ItemType HardLink -Path (Join-Path $models $light) -Target $kept | Out-Null
+    $script += "set model_name $light", 'sleep 8000', "drop $voice", 'wait file 240', 'sleep 1000'
+}
 $script += 'close', 'wait closed 5', 'quit'
 $env:FLASH_SAFE = '1'
 $env:FLASH_SCRIPT = Join-Path $out 'scenario.txt'

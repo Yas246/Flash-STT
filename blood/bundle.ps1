@@ -39,6 +39,7 @@ if (-not $server) { throw 'llama-server.exe absent de l''archive' }
 Copy-Item $server.FullName "$app/llama/"
 Copy-Item "$($server.DirectoryName)/*.dll" "$app/llama/"
 Get-ChildItem $raw -Recurse -Filter 'LICENSE*' | Copy-Item -Destination "$app/llama/"
+Invoke-WebRequest "https://raw.githubusercontent.com/ggml-org/llama.cpp/$tag/LICENSE" -OutFile "$app/llama/LICENSE-llama.cpp"
 
 # Les bibliothèques C++ de Microsoft : absentes d'un Windows tout neuf.
 $where = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"

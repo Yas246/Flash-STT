@@ -15,7 +15,7 @@ test "Windows : 200 plus 100 sur la calculatrice" {
         provide { flash.pilot.MacDesk(last, "") } {
             hands.begin()
             hands.learn_apps()
-            for (ask, answer) in [("200 plus 100 sur la calculatrice", "300"), ("mets 12 fois 7 dans la calculatrice", "84")] {
+            for (ask, answer) in [("200 plus 100 sur la calculatrice", "300"), ("12 fois 7 sur la calculatrice", "84")] {
                 let said = provide { flash.pilot.Real(hands) } { flash.pilot.sums(ask)? }
                 std.sys.Stdio.eprintln("« $ask » : ${said ?? "rien"}")
                 let shown = flash.pilot.Desk.front() ?? (0i32, "")

@@ -107,12 +107,14 @@ jobs:
         id: modele
         with:
           path: blood/build/modeles
-          key: ggml-large-v3-turbo-q5_0
+          key: dictee-turbo-small-base-nemotron
       - name: Modèle de la dictée
         if: steps.modele.outputs.cache-hit != 'true'
         run: |
           New-Item -ItemType Directory -Force build/modeles | Out-Null
-          curl.exe -fsSL -o build/modeles/ggml-large-v3-turbo-q5_0.bin https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo-q5_0.bin
+          foreach ($f in 'ggml-large-v3-turbo-q5_0.bin', 'ggml-small.bin', 'ggml-base.bin') { curl.exe -fsSL -o "build/modeles/$f" "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/$f" }
+          $n = 'nemotron-3.5-asr-streaming-0.6b'
+          curl.exe -fsSL -o "build/modeles/$n-Q8_0.gguf" "https://huggingface.co/handy-computer/$n-gguf/resolve/main/$n-Q8_0.gguf"
       - name: Ouvrir l'app et la photographier
         run: ./essai.ps1
       - uses: actions/upload-artifact@v4

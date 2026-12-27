@@ -71,7 +71,13 @@ test "un wav 16 kHz mono sort échantillon pour échantillon" {
 }
 
 priv fn check_format(label: str, path: str, expected: u64) needs { flash.speech.Speech, std.sys.Stdio } fails { AudioError } {
-    let samples = decode_file_to_16k(path)?
+    let samples = match try decode_file_to_16k(path) {
+        .Ok(s) => s.clone(),
+        .Err(e) => {
+            std.sys.Stdio.eprintln("$label : ${e.message}")
+            fail e.clone()
+        }
+    }
     std.sys.Stdio.eprintln("$label: ${samples.len()} échantillons (wav : $expected), crête ${peak_of(samples)}")
     // Les codecs avec pertes ajoutent un amorçage : un dixième de seconde près.
     assert samples.len() + 1600 >= expected
