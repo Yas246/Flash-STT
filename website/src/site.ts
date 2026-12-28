@@ -3,7 +3,7 @@ export const SITE = {
   name: "Flash STT",
   // Version et taille du fichier réellement servi par downloadUrl.
   version: "0.3.2",
-  installerSize: "553 Mo",
+  installerSize: "568 Mo",
   // Téléchargement direct depuis Cloudflare R2, servi par le Worker
   // (worker/index.js) sur l'adresse du site, avec reprise possible.
   downloadUrl: "/telecharger/Flash-STT-Setup-x64.exe",
