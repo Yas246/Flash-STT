@@ -1,6 +1,6 @@
 //! Cadre de la fenêtre : navigation, page courante, messages.
 
-use rune::{Cursor, Cx, El, Icon, LiveRegion, TextStyle, Transition, Tx, col, el, row, text};
+use rune::{Cursor, Cx, El, Icon, LiveRegion, Transition, Tx, col, el, row, text};
 use rune_kit::ButtonVariant;
 
 use super::kit::{Look, button, glyph};
@@ -139,7 +139,6 @@ pub fn signature(l: &Look, w: f32) -> Option<El> {
             .pt(17.0)
             .child(el().key("rule").absolute(-12.0, 8.0).size(w, t.edge).fill(t.line))
             .child(row().key("top").w_full().pl(11.0).pr(5.0).center_y().justify_between().child(small("version", concat!("v", env!("CARGO_PKG_VERSION")))).child(quit))
-            .child(row().key("made").pl(11.0).pt(3.0).gap(4.0).child(small("with", "Fait avec")).child(small("rune", "Rune").font(TextStyle { weight: 600.0, ..theme::small() })))
     })
 }
 

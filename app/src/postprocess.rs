@@ -6,6 +6,12 @@ const HALLUCINATIONS: &[&str] = &[
     "sous-titres",
     "sous-titrage",
     "sous-titre st",
+    // Whisper, sur le silence ou la musique, crédite souvent Radio-Canada.
+    "société radio-canada",
+    "sous-titrage de radio-canada",
+    "sous-titrage sociétaire",
+    "sous-titres de radio-canada",
+    "sous-titré par radio-canada",
     "subtitles by",
     "subtitle by",
     "[musique]",
