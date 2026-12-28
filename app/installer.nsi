@@ -55,6 +55,27 @@ Section "Flash STT"
   ; taskkill : tasklist seul dit si le processus est encore là.
   Push "debut"
   Call Log
+  ; L'ancienne version 3.1 (flash-stt-v3.exe, %LOCALAPPDATA%\Flash STT) est
+  ; un programme différent aux yeux de Windows : sans cette étape, elle
+  ; cohabiterait avec la nouvelle et se relancerait au démarrage.
+  nsExec::Exec 'taskkill /IM flash-stt-v3.exe'
+  Pop $0
+  Sleep 1000
+  nsExec::Exec 'taskkill /F /IM flash-stt-v3.exe'
+  Pop $0
+  ${If} ${FileExists} "$LOCALAPPDATA\Flash STT\uninstall.exe"
+    nsExec::Exec '"$LOCALAPPDATA\Flash STT\uninstall.exe" /S'
+    Pop $0
+    ; Le désinstalleur NSIS se copie et rend la main tout de suite : le vrai
+    ; ménage continue en tâche de fond, on lui laisse un instant.
+    Sleep 3000
+    RMDir /r "$LOCALAPPDATA\Flash STT"
+    DetailPrint "L'ancienne version 3.1 a été retirée."
+  ${EndIf}
+  ; Son démarrage automatique ne doit pas survivre.
+  DeleteRegValue HKCU "${RUNKEY}" "Flash STT"
+  DeleteRegValue HKCU "${APPROVEDKEY}" "Flash STT"
+
   nsExec::Exec 'taskkill /IM flash-stt.exe'
   Pop $0
   Sleep 1500
