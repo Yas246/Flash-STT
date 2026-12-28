@@ -6,7 +6,7 @@ Unicode true
 !include "LogicLib.nsh"
 
 !define APPNAME "Flash STT"
-!define VERSION "0.3.1"
+!define VERSION "0.3.2"
 !define APPID "com.flashstt.app"
 !define RUNKEY "Software\Microsoft\Windows\CurrentVersion\Run"
 !define APPROVEDKEY "Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run"
@@ -41,21 +41,80 @@ VIAddVersionKey /LANG=1036 "FileVersion" "${VERSION}.0"
 VIAddVersionKey /LANG=1036 "ProductVersion" "${VERSION}"
 VIAddVersionKey /LANG=1036 "LegalCopyright" "Licence MIT"
 
+Function Log
+  Pop $0
+  FileOpen $9 "$TEMP\fstt-install.log" a
+  FileSeek $9 0 END
+  FileWrite $9 "$0$\r$\n"
+  FileClose $9
+FunctionEnd
+
 Section "Flash STT"
-  ; L'app ouverte verrouille l'exe : fermeture correcte d'abord, forcée ensuite.
+  ; L'app ouverte verrouille l'exe : fermeture correcte, forcée en secours,
+  ; puis attente de sa disparition. On ne dépend pas du code de retour de
+  ; taskkill : tasklist seul dit si le processus est encore là.
+  Push "debut"
+  Call Log
   nsExec::Exec 'taskkill /IM flash-stt.exe'
   Pop $0
-  ${If} $0 == 0
-    DetailPrint "Flash STT a été fermé pour l'installation."
-    Sleep 2000
-    nsExec::Exec 'taskkill /F /IM flash-stt.exe'
+  Sleep 1500
+  nsExec::Exec 'taskkill /F /IM flash-stt.exe'
+  Pop $0
+  StrCpy $1 0
+  ${Do}
+    nsExec::Exec 'tasklist /FI "IMAGENAME eq flash-stt.exe"'
     Pop $0
-  ${EndIf}
+    Push "tasklist code : $0"
+    Call Log
+    ${If} $0 != 0
+      ${ExitDo}
+    ${EndIf}
+    Sleep 500
+    IntOp $1 $1 + 1
+    ${If} $1 > 20
+      MessageBox MB_OK|MB_ICONEXCLAMATION "Flash STT est encore ouvert. Ferme-le, puis attends quelques secondes : l'installation continuera toute seule."
+      StrCpy $1 0
+    ${EndIf}
+  ${Loop}
+  Push "app fermée"
+  Call Log
 
   SetOutPath "$INSTDIR"
-  File "/oname=flash-stt.exe" "..\target\release\flash-stt.exe"
-  File "dlls\cublas64_12.dll"
-  File "dlls\cublasLt64_12.dll"
+  ; Gros fichiers : extraction sous un nom temporaire puis renommage. Un
+  ; antivirus qui scanne le fichier extrait ne bloque pas le renommage,
+  ; alors qu'il fait souvent échouer une écriture directe de 221 Mo.
+  ClearErrors
+  File "/oname=flash-stt.tmp" "target\release\flash-stt.exe"
+  ${If} ${Errors}
+    Push "ERREUR exe"
+    Call Log
+    Quit
+  ${EndIf}
+  Delete /REBOOTOK "$INSTDIR\flash-stt.exe"
+  Rename "$INSTDIR\flash-stt.tmp" "$INSTDIR\flash-stt.exe"
+  ${If} ${Errors}
+    Push "ERREUR renommage exe"
+    Call Log
+    Quit
+  ${EndIf}
+  ClearErrors
+  File "/oname=cublas64_12.tmp" "dlls\cublas64_12.dll"
+  ${If} ${Errors}
+    Push "ERREUR cublas64"
+    Call Log
+    Quit
+  ${EndIf}
+  Delete /REBOOTOK "$INSTDIR\cublas64_12.dll"
+  Rename "$INSTDIR\cublas64_12.tmp" "$INSTDIR\cublas64_12.dll"
+  ClearErrors
+  File "/oname=cublasLt64_12.tmp" "dlls\cublasLt64_12.dll"
+  ${If} ${Errors}
+    Push "ERREUR cublasLt"
+    Call Log
+    Quit
+  ${EndIf}
+  Delete /REBOOTOK "$INSTDIR\cublasLt64_12.dll"
+  Rename "$INSTDIR\cublasLt64_12.tmp" "$INSTDIR\cublasLt64_12.dll"
 
   CreateShortCut "$SMPROGRAMS\${APPNAME}.lnk" "$INSTDIR\flash-stt.exe"
   CreateShortCut "$DESKTOP\${APPNAME}.lnk" "$INSTDIR\flash-stt.exe"
