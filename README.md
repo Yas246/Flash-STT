@@ -1,4 +1,4 @@
-# Flash STT 0.3.1
+# Flash STT 0.3.2
 
 Dictée vocale **100 % locale** pour Windows et macOS : tu appuies sur un
 raccourci n'importe où, tu parles, et ton texte est écrit directement dans
@@ -7,6 +7,15 @@ l'application au focus.
 Tout est en Rust : interface native avec [Rune](https://github.com/anomalyco/rune)
 (ni navigateur embarqué, ni JavaScript), moteur transcribe.cpp (ggml, CUDA sous
 Windows, Metal sur Mac).
+
+## Aperçu
+
+![La page Dictée, apparence Cahier, thème sombre](website/public/captures/dictee-nuit.webp)
+
+| | |
+|---|---|
+| ![Historique, thème clair](website/public/captures/historique-jour-petit.webp) | ![Trois apparences](website/public/captures/apparence-nuit-petit.webp) |
+| **Historique** : tout se recherche, avec ou sans accents. | **Trois apparences** : Cahier, Net, Contraste. |
 
 ## Fonctionnalités
 
